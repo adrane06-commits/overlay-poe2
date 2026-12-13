@@ -5,7 +5,7 @@ Overlay passif pour Path of Exile 2 : copie un objet en jeu (Ctrl+Alt+C), l'over
 Outil non affilié à Grinding Gear Games. Données de jeu © Grinding Gear Games.
 
 ## Installer (joueurs)
-1. Ouvrir l'onglet **Releases** du dépôt (à droite sur GitHub), prendre la dernière version et télécharger `Overlay PoE2 Setup <version>.exe`.
+1. Ouvrir l'onglet **Releases** du dépôt (à droite sur GitHub), prendre la dernière version et télécharger `Overlay.PoE2.Setup.<version>.exe`.
 2. Le lancer. Il n'est pas signé : Windows (SmartScreen) avertit, cliquer « Informations complémentaires » puis « Exécuter quand même ». L'overlay s'installe et démarre, sans autre question.
 3. Jeu en **plein écran fenêtré**, **client en français**. Survoler un objet et appuyer sur **F2** (ou Ctrl+Alt+C) : le panneau s'ouvre à droite de l'écran.
 4. Nouvelle version : le panneau l'annonce (« Télécharger » ouvre sa page), il suffit de lancer le nouvel installateur.
