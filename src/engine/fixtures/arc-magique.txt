@@ -1,0 +1,17 @@
+Classe d'objet: Arcs
+Rareté: Magique
+Arc de milicien du Conquérant de la Repousse
+--------
+Dégâts Physiques: 75-112 (augmented)
+Chances de Touche critique: 5.00%
+Attaques par seconde: 1.20
+--------
+Prérequis : Niveau 62, 109 Dex
+--------
+Niveau de l'objet: 65
+--------
+{ Préfixe : « du Conquérant » (Palier : 3) — Dégâts, Physique, Attaque }
+63(55-64)% d'Augmentation des Dégâts Physiques
++125(124-149) au Score de Précision
+{ Suffixe : « de la Repousse » (Palier : 2) — Vie, Attaque }
+Octroie 4 de Vie par Ennemi Touché

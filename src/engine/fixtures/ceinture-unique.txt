@@ -1,0 +1,29 @@
+Classe d'objet: Ceintures
+Rareté: Unique
+Chasseur de têtes
+Ceinture lourde
+--------
+Prérequis : Niveau 50 (unmet)
+--------
+Niveau de l'objet: 80
+--------
+{ Modificateur Implicite }
+30(20-30)% d'Augmentation du Seuil d'Étourdissement
+{ Modificateur Implicite — Charme }
+Possède 1(1-3) Emplacement de Charme
+--------
+{ Modificateur d'Objet unique — Attribut }
++21(20-40) de Force
+{ Modificateur d'Objet unique — Attribut }
++22(20-40) de Dextérité
+{ Modificateur d'Objet unique — Vie }
++42(40-60) de Vie maximale
+{ Modificateur d'Objet unique }
+Lorsque vous Tuez un Monstre Rare, vous gagnez ses Modificateurs pendant 60 secondes
+--------
+« L'âme d'un homme règne depuis une caverne d'os,
+apprend et juge à travers des fenêtres plantées dans la chair.
+Le cœur est un morceau de viande. La tête est le siège de l'homme. »
+- Lavianga, conseiller de Kaom
+--------
+Commentaire: ~b/o 940 vaal

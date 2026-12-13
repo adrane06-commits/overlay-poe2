@@ -1,0 +1,22 @@
+Classe d'objet: Boucliers
+Rareté: Rare
+ Parade charognarde
+Pavois vaal
+--------
+Chances de Blocage: 26%
+Armure: 400 (augmented)
+--------
+Prérequis : Niveau 75, 107 (unmet) For
+--------
+Niveau de l'objet: 78
+--------
+Octroie l'Aptitude: Lever de bouclier
+--------
+{ Préfixe : « Blindé » (Palier : 5) — Armure }
++156(128-159) à l'Armure
+{ Préfixe : « Épineux » (Palier : 7) — Dégâts, Physique }
+Les Épines ont 2(1-2) à 3(3-4) Dégâts Physiques
+{ Suffixe : « de la Fourrure » (Palier : 2) — Armure, Élémentaire }
++38(38-43)% de l'Armure s'applique également aux Dégâts élémentaires
+{ Suffixe : « du Magma » (Palier : 2) — Élémentaire, Feu, Résistance }
++37(36-40)% à la Résistance au feu

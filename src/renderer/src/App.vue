@@ -1,0 +1,774 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { chanceOf, fractureChances, modChances, modWeight, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
+import { fillRanges, rangesOf, type ParsedItem, type Rolled, type UniqueItem } from '../../engine/parseItem.ts';
+import { itemCost, stepsCost, type Prices } from '../../engine/prices.ts';
+import type { Tier } from '../../engine/types.ts';
+import { higherChance, vaalRange, type VaalOutcome } from '../../engine/vaal.ts';
+import BuildTab from './BuildTab.vue';
+
+// label : texte avec « # » (clé des mods voulus) ; shown : avec les plages de tous les paliers ; all : ces plages ; unknown : poids inconnu (D5)
+type ModInfo = { label: string; shown: string; all: number[][]; side: 'prefix' | 'suffix'; tiers?: Tier[]; unknown?: boolean; estimated?: boolean };
+type Outcomes = { kind: VaalOutcome; p: number }[];
+// Orbe Vaal (null : objet déjà corrompu ou bloqué) : résultats et enchantements possibles
+type Vaal = { outcomes: Outcomes; enchants: { label: string }[] } | null;
+type View =
+  | { error: string }
+  | { unique: UniqueItem; vaal: Vaal }
+  | {
+    item: ParsedItem; itemClass: string; uses: OrbUse[]; essences: (EssenceUse & { en: string })[]; mods: Record<string, ModInfo>;
+    // omens : mods profanés encore possibles avec chaque omen de désécration (null : pas sur cette classe)
+    desecrations: (Desecration & { omens: Record<DesecrationOmen, string[] | null> })[];
+    desecrationOmens: { id: DesecrationOmen; en: string; name: string }[];
+    steps: { orbs: { orb: Orb; strength: Strength; omen?: Omen }[]; essences: { name: string; omen?: Crystal; label: string }[] };
+    coe: string; // lien d'import vers Craft of Exile
+    unknown: string[]; // textes des mods de cette classe au poids inconnu
+    estimated: string[]; // au poids estimé (1.0 : pas encore publié par poe2db)
+    vaal: Vaal;
+  };
+type Crystal = 'sinistral' | 'dextral';
+/** floor : niveau minimum des paliers (null pour une suite d'orbes : il change à chaque étape) ; palier : celui d'une essence. */
+type Choice = {
+  i: number; group: 'orb' | 'essence' | 'suite'; text: string; steps: Step[]; results: Result[]; floor: number | null; verified: boolean; palier?: number;
+};
+type StepOption = { group: 'orb' | 'essence'; step: Step; text: string };
+
+type ItemView = Extract<View, { item: ParsedItem }>;
+const view = ref<View | null>(null);
+const selected = ref(0);
+const wanted = ref<string[]>([]); // textes des mods voulus
+const rankAll = ref(false);
+const maxPalier = ref(0); // palier voulu ou meilleur pour les mods voulus (1 = le meilleur) ; 0 : tous
+const open = ref<string | null>(null); // mod dont les paliers sont affichés
+const desOmen = ref<DesecrationOmen | ''>(''); // omen de désécration choisi : filtre la liste des mods profanés
+const DES_OMEN: Record<DesecrationOmen, string> = {
+  sinistral: 'préfixes seulement', dextral: 'suffixes seulement', liege: 'un mod d\'Amanamu', sovereign: 'un mod d\'Ulaman', blackblooded: 'un mod de Kurgal',
+};
+const desList = (d: { mods: string[]; omens: Record<DesecrationOmen, string[] | null> }) => (desOmen.value && d.omens[desOmen.value]) || d.mods;
+const history = ref<ItemView[]>([]); // 10 derniers objets lus, le plus récent en premier
+const steps = ref<StepOption[]>([]); // suite du simulateur, gardée d'un objet à l'autre
+const stepPick = ref(0);
+const suite = ref<{ text: string; steps: Step[]; results: Result[] } | null>(null); // résultat de la suite pour l'objet affiché
+const simError = ref('');
+const itemKey = ({ item: i }: ItemView) => [i.classId, i.ilvl, i.rarity, i.corrupted, ...i.modIds, ...(i.fractured ?? [])].join('|');
+// Mods voulus et palier voulu retenus par type d'objet (« Boots ») : choisis une fois, retrouvés à chaque objet de ce type.
+// Confort du joueur gardé sur ce PC (localStorage) ; stockage illisible ou indisponible : rien n'est retenu, le panneau marche pareil.
+type Goal = { wanted: string[]; palier: number };
+const GOALS = 'wantedByClass';
+const loadGoals = (): Record<string, Goal> => { try { return JSON.parse(localStorage.getItem(GOALS) ?? '{}'); } catch { return {}; } };
+function saveGoal(cls: string, goal: Goal) {
+  try {
+    const all = loadGoals();
+    if (goal.wanted.length) all[cls] = goal; else delete all[cls];
+    localStorage.setItem(GOALS, JSON.stringify(all));
+  } catch { /* stockage indisponible : rien de retenu */ }
+}
+
+// Mods voulus retenus que l'objet affiché ne peut pas avoir (Évasion voulue sur des bottes Dex, objet affiché : bottes Int) :
+// pas cochés, mais gardés en mémoire pour le prochain objet de ce type.
+let hidden: string[] = [];
+let restoring = false; // show() remet les mods voulus retenus : pas un choix du joueur, rien à enregistrer
+function show(v: View) {
+  view.value = v;
+  selected.value = 0;
+  open.value = null;
+  desOmen.value = '';
+  suite.value = null;
+  simError.value = '';
+  // mods voulus retenus pour ce type d'objet, seulement ceux qu'il a ou peut obtenir
+  const goal = 'item' in v ? loadGoals()[v.itemClass] : undefined;
+  const known = new Set('item' in v ? [...v.item.modIds.map((id) => v.mods[id]!.label), ...reachable.value.map((m) => m.label)] : []);
+  hidden = goal ? goal.wanted.filter((w) => !known.has(w)) : [];
+  restoring = true;
+  wanted.value = goal ? goal.wanted.filter((w) => known.has(w)) : [];
+  maxPalier.value = goal?.palier ?? 0;
+  nextTick(() => (restoring = false)); // après le passage des watchers déclenchés ci-dessus
+}
+watch([() => wanted.value.join('\n'), maxPalier], () => {
+  if (!restoring && ok.value) saveGoal(ok.value.itemClass, { wanted: [...wanted.value, ...hidden], palier: maxPalier.value });
+});
+const clearWanted = () => { hidden = []; wanted.value = []; }; // « Tout décocher » : oublie aussi ceux de l'autre variante
+
+// Suivi de craft : le même objet (même classe, base et niveau) recopié après une orbe. Ce qui a changé ; et si le résultat est l'un
+// de ceux du choix affiché juste avant, la chance qu'avait chaque mod obtenu et le coût estimé cumulé sur cet objet.
+type Track = { key: string; added: string[]; removed: string[]; wantedHit: boolean[]; choice?: string; pAdded?: number[]; spent: number; counted: number };
+const track = ref<Track | null>(null);
+const objKey = ({ item: i }: ItemView) => `${i.classId}|${i.baseName}|${i.ilvl}`;
+function follow(prev: ItemView | null, prevUse: Choice | undefined, next: ItemView) {
+  if (!prev || objKey(prev) !== objKey(next)) return void (track.value = null);
+  const before = new Set(prev.item.modIds), after = new Set(next.item.modIds);
+  const added = next.item.modIds.filter((id) => !before.has(id)), removed = prev.item.modIds.filter((id) => !after.has(id));
+  if (!added.length && !removed.length) return; // même objet recopié sans changement
+  const same = (ids: string[]) => ids.length === after.size && ids.every((id) => after.has(id));
+  const res = prevUse && prevUse.group !== 'suite' ? prevUse.results.find((r) => same(r.item.modIds) && r.item.rarity === next.item.rarity) : undefined;
+  const chances = res ? modChances(prevUse!.results) : null;
+  const cost = res && prices.value ? stepsCost(prices.value, prevUse!.steps)?.div ?? 0 : 0;
+  const old = track.value?.key === objKey(next) ? track.value : null;
+  track.value = {
+    key: objKey(next),
+    added: added.map((id) => next.item.shown[id] ?? next.mods[id]!.shown),
+    removed: removed.map((id) => prev.item.shown[id] ?? prev.mods[id]!.shown),
+    wantedHit: added.map((id) => wanted.value.includes(next.mods[id]!.label)),
+    choice: res ? prevUse!.text : undefined,
+    pAdded: chances ? added.map((id) => chances.get(id) ?? 0) : undefined,
+    spent: (old?.spent ?? 0) + cost, counted: (old?.counted ?? 0) + (res ? 1 : 0),
+  };
+}
+
+// Onglets : « Craft » (l'objet copié) et « Build » (le build suivi). Retenu sur ce PC.
+const tab = ref<'craft' | 'build'>((() => { try { return localStorage.getItem('tab') === 'build' ? 'build' : 'craft'; } catch { return 'craft'; } })());
+watch(tab, (t) => {
+  try { localStorage.setItem('tab', t); } catch { /* stockage indisponible */ }
+  if (t === 'build') window.overlay.refreshBuilds(); // un fichier .build a peut-être été ajouté au dossier du planificateur
+});
+const builds = ref<BuildsView>({ builds: [] });
+window.overlay.onBuilds((s) => {
+  builds.value = s;
+  if (s.open || s.message) tab.value = 'build'; // build qui vient d'être importé, ou message (lien cassé…) : visible seulement là
+});
+
+window.overlay.onItem((v) => {
+  tab.value = 'craft'; // objet copié en jeu : c'est lui que le joueur veut voir
+  const next = v as View;
+  const prev = ok.value, prevUse = use.value; // l'objet et le choix affichés avant cette copie
+  show(next);
+  if ('item' in next) {
+    follow(prev, prevUse, next);
+    history.value = [next, ...history.value.filter((h) => itemKey(h) !== itemKey(next))].slice(0, 10);
+  } else track.value = null;
+});
+const prices = ref<Prices | null>(null);
+window.overlay.onPrices((p) => (prices.value = p as Prices));
+// version plus récente : dans le dossier release du projet, ou publiée sur GitHub (web : page ouverte dans le navigateur)
+const update = ref<{ version: string; web: boolean } | null>(null);
+window.overlay.onUpdate((version, web) => (update.value = { version, web }));
+const patch = ref<{ game: string; data: string } | null>(null); // le jeu a changé de version depuis nos données
+window.overlay.onPatch((p) => (patch.value = p));
+const installUpdate = () => window.overlay.installUpdate();
+const rankBy = ref<'chance' | 'cost'>('chance');
+const hotkey = ref('F2');
+const capturing = ref(false);
+window.overlay.onHotkey((label) => {
+  hotkey.value = label;
+  capturing.value = false;
+});
+const changeHotkey = () => {
+  capturing.value = true;
+  window.overlay.captureHotkey();
+};
+
+// Mode compact : seulement de quoi choisir quoi utiliser ; la fenêtre prend la hauteur du contenu (« fit » du processus principal).
+// Retenu sur ce PC ; stockage indisponible : panneau complet.
+const compact = ref((() => { try { return localStorage.getItem('compact') === '1'; } catch { return false; } })());
+let fitTimer = 0;
+// scrollHeight : hauteur de tout le contenu, même quand il dépasse la fenêtre (main.compact a une hauteur automatique)
+const refit = () => {
+  clearTimeout(fitTimer);
+  fitTimer = window.setTimeout(() => window.overlay.fit(compact.value ? document.querySelector('main')?.scrollHeight ?? null : null), 50);
+};
+watch(compact, (c) => {
+  try { localStorage.setItem('compact', c ? '1' : '0'); } catch { /* stockage indisponible */ }
+  nextTick(refit);
+}, { immediate: true });
+onMounted(() => new MutationObserver(() => compact.value && refit()).observe(document.querySelector('main')!, { childList: true, subtree: true, characterData: true }));
+
+const hide = () => window.overlay.hide(); // `window` n'est pas accessible dans le template Vue
+const quit = () => window.overlay.quit();
+window.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
+
+const ok = computed(() => (view.value && 'item' in view.value ? view.value : null));
+const uniq = computed(() => (view.value && 'unique' in view.value ? view.value.unique : null));
+const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaal : null));
+const VAAL: Record<VaalOutcome, string> = {
+  nothing: "rien : l'objet est seulement corrompu", reroll: '1 à 3 mods remplacés au hasard', values: 'valeurs des mods relancées (78 % à 122 % de l\'actuelle)',
+  enchant: 'un enchantement ajouté', socket: 'une châsse de plus, même au-delà du maximum', quality: "qualité augmentée (jusqu'à 23 %)",
+};
+const enchantShare = () => vaal.value!.outcomes.find((o) => o.kind === 'enchant')!.p / vaal.value!.enchants.length;
+const num = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+const divineText = (m: { values: Rolled[] }) => m.values.map((x) => pct(higherChance(x))).join(' / ');
+const vaalText = (m: { values: Rolled[] }) => m.values.map((x) => vaalRange(x).map(num).join(' à ')).join(' / ');
+
+// Orbes et essences dans une seule liste, toutes recoupées avec Craft of Exile (INCERTITUDES R2 à R4, R6, R9, R13, R14) ;
+// une suite d'étapes aussi depuis la 0.0.25 : enchaînement recoupé par un tirage au hasard répété (suites.test.ts, R11).
+const choices = computed<Choice[]>(() => {
+  if (!ok.value) return [];
+  const orbs = ok.value.uses.map((u) => ({
+    group: 'orb' as const, text: ORB[u.orb] + STRENGTH[u.strength] + omenText(u.orb, u.omen), results: u.results, floor: u.floor,
+    steps: [{ kind: 'orb' as const, orb: u.orb, strength: u.strength, omen: u.omen }],
+    verified: true,
+  }));
+  // alliages : même calcul qu'une essence parfaite, mais pas recoupés (Craft of Exile ne les calcule pas, R6) ;
+  // Infinite : quel attribut elle donne (Force, Dextérité ou Intelligence) n'est publié nulle part (D3)
+  const essences = ok.value.essences.map((e) => ({
+    group: 'essence' as const, text: e.name + crystalText(e.omen), results: e.results, floor: 0, verified: !e.en.includes('Alloy') && !e.en.includes('the Infinite'), palier: e.palier,
+    steps: [{ kind: 'essence' as const, name: e.en, omen: e.omen }],
+  }));
+  const sim = suite.value ? [{ group: 'suite' as const, text: suite.value.text, steps: suite.value.steps, results: suite.value.results, floor: null, verified: true }] : [];
+  return [...orbs, ...essences, ...sim].map((c, i) => ({ ...c, i }));
+});
+
+// Chance d'avoir les mods voulus avec ce choix, au palier voulu (maxPalier, 0 = tous) ; null : pas calculable (suite d'étapes).
+// Mods voulus repérés par leur texte : la Vie d'une essence compte comme la Vie d'une orbe (ids différents).
+function chance(c: Choice, all = false): number | null {
+  const { item, mods } = ok.value!;
+  const max = maxPalier.value;
+  if (max && c.floor === null) return null;
+  const good = (id: string) => {
+    if (!max) return 1;
+    const tiers = mods[id]!.tiers;
+    // Mod déjà sur l'objet : son palier lu en jeu, jamais celui de l'essence choisie ; sans paliers (mod profané ou d'essence), il ne compte pas.
+    // shortcut: un mod retiré puis remis par le Chaos garde ici son palier d'origine (cas rare), à séparer si on suit les étapes.
+    if (item.modIds.includes(id)) return tiers && tiers.length - tiers.findIndex((t) => t.ilvl === item.levels?.[id]) <= max ? 1 : 0;
+    if (!tiers) return (c.palier ?? Infinity) <= max ? 1 : 0; // mod ajouté par l'essence : son palier fixe
+    return tierShares(tiers, item.ilvl, c.floor!).reduce((s, t) => (t.palier <= max ? s + t.share : s), 0);
+  };
+  return chanceOf(c.results, wanted.value, all, good, (id) => mods[id]!.label);
+}
+const GROUPS = [{ id: 'orb', label: 'Orbes' }, { id: 'essence', label: 'Essences et alliages' }, { id: 'suite', label: 'Simulateur' }] as const;
+
+// Liste « Je veux » : chaque amélioration qu'un choix (orbe, omen, essence, suite) peut ajouter, une fois par texte (clé des mods voulus),
+// sans celles déjà sur l'objet. La choisir la rend voulue, sans chercher d'abord le bon choix.
+const reachable = computed(() => {
+  if (!ok.value) return [];
+  const { item, mods } = ok.value;
+  const had = new Set(item.modIds.map((id) => mods[id]!.label));
+  const seen = new Map<string, ModInfo>();
+  for (const c of choices.value) for (const r of c.results) for (const id of r.item.modIds) if (!had.has(mods[id]!.label) && !seen.has(mods[id]!.label)) seen.set(mods[id]!.label, mods[id]!);
+  return [...seen.values()].sort((a, b) => a.shown.localeCompare(b.shown, 'fr'));
+});
+const want = (e: Event) => {
+  const s = e.target as HTMLSelectElement;
+  if (s.value && !wanted.value.includes(s.value)) wanted.value.push(s.value);
+  s.value = '';
+  nextTick(() => document.querySelector('.sum')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); // le classement est sous le tableau
+};
+const shownOf = (label: string) => Object.values(ok.value!.mods).find((m) => m.label === label)?.shown ?? label;
+
+// Mods que le build suivi vise pour ce type d'objet. « Mettre dans Je veux » les ajoute, sans rien retirer ; ceux que cet
+// objet ne peut pas avoir sont gardés pour le prochain objet de ce type, comme les autres mods voulus retenus.
+const buildWant = ref<BuildWanted | null>(null);
+watch([() => ok.value?.itemClass, () => builds.value], async ([cls]) => {
+  buildWant.value = cls ? await window.overlay.buildWanted(cls) : null;
+});
+function addBuildWanted() {
+  const v = ok.value!;
+  const known = new Set([...v.item.modIds.map((id) => v.mods[id]!.label), ...reachable.value.map((m) => m.label)]);
+  for (const l of buildWant.value!.labels) {
+    if (known.has(l)) { if (!wanted.value.includes(l)) wanted.value.push(l); } else if (!hidden.includes(l)) hidden.push(l);
+  }
+  saveGoal(v.itemClass, { wanted: [...wanted.value, ...hidden], palier: maxPalier.value });
+}
+const use = computed(() => choices.value[selected.value]);
+// Objectif atteint : l'objet a déjà tous les mods voulus, au palier voulu (lu en jeu) : plus besoin d'orbe pour eux.
+const reached = computed(() => {
+  if (!ok.value || !wanted.value.length) return false;
+  const { item, mods } = ok.value;
+  return wanted.value.every((w) => item.modIds.some((id) => mods[id]!.label === w && (!maxPalier.value || (item.paliers[id] ?? Infinity) <= maxPalier.value)));
+});
+
+// Mods dont la chance change avec le choix : ceux qu'il peut ajouter, et ceux qu'il peut retirer.
+const rows = computed(() => {
+  if (!ok.value || !use.value) return [];
+  const before = new Set(ok.value.item.modIds);
+  const chances = modChances(use.value.results);
+  for (const id of before) if (!chances.has(id)) chances.set(id, 0); // retiré à coup sûr (Lumière, Whittling) : affiché à 0 %
+  return [...chances]
+    .filter(([id, p]) => !before.has(id) || p < 1 - 1e-9)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, p]) => {
+      const m = ok.value!.mods[id]!;
+      // poids au tirage : pas pour un mod gardé, d'essence (sans paliers) ou d'une suite (niveau minimum différent à chaque étape)
+      const w = before.has(id) || !m.tiers || use.value!.floor === null ? null : modWeight(m.tiers, ok.value!.item.ilvl, use.value!.floor);
+      // valeurs : celles lues en jeu pour un mod gardé, sinon la plage des paliers que ce choix peut donner
+      const tiers = w === null ? [] : tierShares(m.tiers!, ok.value!.item.ilvl, use.value!.floor!).filter((s) => s.share).map((s) => s.tier);
+      const text = before.has(id) ? ok.value!.item.shown[id] ?? m.shown : tiers.length ? fillRanges(m.label, rangesOf(tiers), m.all) : m.shown;
+      return { id, p, kept: before.has(id), w, text, ...m };
+    });
+});
+// Orbe qui ajoute un seul mod : chance d'un mod = son poids ÷ ce total (colonne « Weight % » de Craft of Exile).
+const ONE_ADD: Orb[] = ['transmutation', 'augmentation', 'regal', 'exalted'];
+const totalWeight = computed(() => {
+  const s = use.value?.steps;
+  return s?.length === 1 && s[0]!.kind === 'orb' && ONE_ADD.includes(s[0]!.orb) && s[0]!.omen !== 'greater' ? rows.value.reduce((t, r) => t + (r.w ?? 0), 0) : null;
+});
+
+// Prix d'un essai (orbe + omen, ou essence + omen), d'après poe.ninja ; null si inconnu.
+const costOf = (c: Choice) => (prices.value ? stepsCost(prices.value, c.steps) : null);
+
+// Les choix classés selon la chance d'avoir les mods voulus, ou selon le coût moyen (prix d'un essai ÷ chance).
+const ranking = computed(() => {
+  if (!wanted.value.length) return [];
+  const all = choices.value
+    .map((c) => ({ c, p: chance(c, rankAll.value) ?? 0, cost: costOf(c) }))
+    .filter((x) => x.p > 0)
+    .map((x) => ({ ...x, avg: x.cost ? x.cost.div / x.p : Infinity }));
+  // À chance égale (trois essences à 100 %), la moins chère d'abord ; prix inconnu en dernier.
+  const byCost = (a: { avg: number }, b: { avg: number }) => (a.avg === b.avg ? 0 : a.avg - b.avg);
+  return all.sort((a, b) => (rankBy.value === 'cost' ? byCost(a, b) : 0) || b.p - a.p || byCost(a, b)).slice(0, 5);
+});
+
+// Paliers d'un mod ajouté : chance de chaque palier (chance du mod × part du palier) et cumul « ce palier ou meilleur ».
+function tierRows(r: { p: number; tiers?: Tier[] }) {
+  const ilvl = ok.value!.item.ilvl;
+  let cum = 0;
+  return tierShares(r.tiers!, ilvl, use.value!.floor ?? 0).map(({ palier, tier, share }) => {
+    cum += r.p * share;
+    return {
+      palier, ilvl: tier.ilvl, w: tier.weight, p: r.p * share, cum,
+      values: tier.ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(' / '),
+      why: share ? '' : tier.ilvl > ilvl ? `objet niveau ${tier.ilvl} requis` : 'exclu par cette orbe',
+      unknown: tier.weight <= 1, // poids inconnu (D5) : sa chance affichée est presque nulle
+      estimated: tier.weight > 1 && !!tier.weightSource, // estimé par POE2_HTC (D6)
+    };
+  });
+}
+
+// Simulateur : toutes les orbes et les essences de cette classe, applicables ou non à l'objet actuel.
+const stepOptions = computed<StepOption[]>(() => !ok.value ? [] : [
+  ...ok.value.steps.orbs.map((s) => ({ group: 'orb' as const, step: { kind: 'orb' as const, ...s }, text: ORB[s.orb] + STRENGTH[s.strength] + omenText(s.orb, s.omen) })),
+  ...ok.value.steps.essences.map((e) => ({ group: 'essence' as const, step: { kind: 'essence' as const, name: e.name, omen: e.omen }, text: e.label + crystalText(e.omen) })),
+]);
+const MAX_STEPS = 8;
+async function simulate() {
+  const v = ok.value!;
+  const plain = <T,>(x: T): T => JSON.parse(JSON.stringify(x)); // l'IPC ne copie pas les objets réactifs de Vue
+  const text = 'Suite : ' + steps.value.map((s) => s.text).join(' → ');
+  const r = (await window.overlay.simulate(plain(v.item), plain(steps.value.map((s) => s.step)))) as { results: Result[]; mods: Record<string, ModInfo> } | { error: string };
+  if (ok.value !== v) return; // un autre objet est arrivé pendant le calcul
+  if ('error' in r) return void (simError.value = r.error);
+  Object.assign(v.mods, r.mods);
+  suite.value = { text, steps: steps.value.map((s) => s.step), results: r.results };
+  selected.value = choices.value.length - 1;
+  open.value = null;
+}
+
+// Enchaînements de deux étapes pour les mods voulus, cherchés par le processus principal (bestPairs) dès que les mods voulus changent.
+// Gardés seulement s'ils font mieux que la meilleure étape seule ; sans palier voulu (chaque étape a son propre niveau minimum).
+const pairs = ref<{ steps: Step[]; p: number }[] | null>(null);
+let pairAsk = 0;
+// sources légères : la liste des mods voulus en texte, « tous », l'objet affiché (pas de suivi profond de ses milliers de résultats)
+watch([() => wanted.value.join('\n'), rankAll, ok], async () => {
+  pairs.value = null;
+  const v = ok.value;
+  if (!v || !wanted.value.length) return;
+  const ask = ++pairAsk;
+  const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...wanted.value], rankAll.value)) as { pairs: { steps: Step[]; p: number }[] } | { error: string };
+  if (ask === pairAsk && 'pairs' in r) pairs.value = r.pairs; // sinon une demande plus récente est partie
+});
+const stepText = (s: Step) => s.kind === 'orb' ? ORB[s.orb] + STRENGTH[s.strength] + omenText(s.orb, s.omen)
+  : (ok.value!.steps.essences.find((e) => e.name === s.name)?.label ?? s.name) + crystalText(s.omen);
+const pairRanking = computed(() => {
+  if (!pairs.value || !ok.value) return [];
+  const { mods } = ok.value;
+  const single = Math.max(0, ...choices.value.filter((c) => c.group !== 'suite').map((c) => chanceOf(c.results, wanted.value, rankAll.value, () => 1, (id) => mods[id]!.label)));
+  const byCost = (a: { avg: number }, b: { avg: number }) => (a.avg === b.avg ? 0 : a.avg - b.avg);
+  return pairs.value.filter((x) => x.p > single + 1e-9)
+    .map((x) => { const cost = prices.value ? stepsCost(prices.value, x.steps) : null; return { ...x, cost, avg: cost ? cost.div / x.p : Infinity }; })
+    .sort((a, b) => (rankBy.value === 'cost' ? byCost(a, b) : 0) || b.p - a.p).slice(0, 5);
+});
+// Un enchaînement choisi : mis dans le simulateur et calculé, affiché dans « Choix » comme une suite.
+function usePair(x: { steps: Step[] }) {
+  steps.value = x.steps.map((s) => ({ group: s.kind, step: s, text: stepText(s) }));
+  compact.value = false; // le détail (tableau, Choix) n'est que dans le panneau complet
+  simulate();
+}
+// Un des meilleurs choix cliqué : affiché dans « Choix », donc dans le panneau complet.
+function pick(i: number) {
+  selected.value = i;
+  compact.value = false;
+}
+
+// Orbe de fracture : un mod au hasard, chances égales (non vérifié).
+const fracture = computed(() => (ok.value ? fractureChances(ok.value.item) : []));
+
+const sideCount = (side: ModInfo['side']) => ok.value!.item.modIds.filter((id) => ok.value!.mods[id]!.side === side).length;
+const maxPerSide = computed(() => ({ rare: 3, magic: 1, normal: 0 })[ok.value?.item.rarity ?? 'normal']);
+
+const ORB: Record<Orb, string> = {
+  transmutation: 'Orbe de transmutation', augmentation: "Orbe d'augmentation", regal: 'Orbe royal',
+  alchemy: "Orbe d'alchimie", exalted: 'Orbe exalté', chaos: 'Orbe du chaos', annulment: "Orbe d'annulation",
+};
+const STRENGTH = { base: '', greater: ' majeur', perfect: ' parfait' };
+const RARITY = { normal: 'normal', magic: 'magique', rare: 'rare' };
+function omenText(orb: Orb, omen?: Omen) {
+  if (!omen) return '';
+  if (omen === 'whittling') return ' + omen : retire le mod de plus bas niveau';
+  if (omen === 'light') return ' + omen de Lumière : retire seulement le mod profané';
+  const verb = orb === 'chaos' || orb === 'annulment' ? 'retire' : 'ajoute';
+  return omen === 'greater' ? ` + omen : ${verb} 2 mods` : ` + omen : ${verb} un ${omen === 'sinistral' ? 'préfixe' : 'suffixe'}`;
+}
+// Prix en divines affiché en exaltées, ou en divines au-delà d'une divine.
+function money(div: number) {
+  const [n, unit] = div >= 1 ? [div, 'div'] : [div * prices.value!.exPerDiv, 'ex'];
+  return `${n.toLocaleString('fr-FR', { maximumFractionDigits: n < 1 ? 2 : n < 10 ? 1 : 0 })} ${unit}`;
+}
+const costText = (cost: ReturnType<typeof costOf>) => (cost ? money(cost.div) + (cost.unsure ? ' ?' : '') : 'prix inconnu');
+const crystalText = (omen?: Crystal) => (omen ? ` + omen : retire un ${omen === 'sinistral' ? 'préfixe' : 'suffixe'}` : '');
+const pct = (p: number) => `${(p * 100).toFixed(2).replace('.', ',')} %`;
+const choiceText = (c: Choice) => {
+  const p = wanted.value.length ? chance(c) : null;
+  return c.text + (p === null ? '' : ` — ${pct(p)}`);
+};
+</script>
+
+<template>
+  <main :class="{ compact }">
+    <header>
+      <h1>Overlay PoE2 <span class="drag">glisser ici pour déplacer</span></h1>
+      <span>
+        <button class="small tab" :aria-pressed="tab === 'craft'" @click="tab = 'craft'">Craft</button>
+        <button class="small tab" :aria-pressed="tab === 'build'" @click="tab = 'build'">Build</button>
+        <button class="small" :aria-pressed="compact" title="Compact : seulement de quoi choisir quoi utiliser" @click="compact = !compact">{{ compact ? 'Complet' : 'Compact' }}</button>
+        <button class="close" aria-label="Masquer le panneau (Échap)" @click="hide">×</button>
+      </span>
+    </header>
+    <p v-if="update" class="update">
+      <template v-if="update.web">Version {{ update.version }} disponible : sa page de téléchargement s'ouvre dans ton navigateur.</template>
+      <template v-else>Version {{ update.version }} disponible : l'overlay se ferme, s'installe puis se relance.</template>
+      <button @click="installUpdate">{{ update.web ? 'Télécharger' : 'Installer' }}</button>
+    </p>
+    <p v-if="patch" class="warn">
+      Le jeu est passé en {{ patch.game }}, les données de l'overlay sont celles de la {{ patch.data }} : des chances ou des paliers ont peut-être changé.
+      Demande à Claude de mettre à jour les données.
+    </p>
+
+    <BuildTab v-if="tab === 'build'" :builds="builds" />
+    <template v-else>
+    <label v-if="history.length > 1 && !compact" class="pick">
+      Objets récents
+      <select :value="ok ? history.findIndex((h) => itemKey(h) === itemKey(ok!)) : -1" @change="show(history[($event.target as HTMLSelectElement).selectedIndex]!)">
+        <option v-for="(h, k) in history" :key="itemKey(h)" :value="k">
+          {{ h.item.baseName }} · niv. {{ h.item.ilvl }} · {{ RARITY[h.item.rarity] }} · {{ h.item.modIds.length }} mod(s)
+        </option>
+      </select>
+    </label>
+
+    <p v-if="!view" class="hint">Survole un objet en jeu et appuie sur <kbd>{{ hotkey }}</kbd> (ou <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>) : ce panneau affiche ce que chaque orbe peut faire, avec les probabilités.</p>
+    <p v-else-if="'error' in view" class="error">Objet non lu : {{ view.error }}</p>
+
+    <template v-else-if="uniq">
+      <p class="meta">
+        {{ uniq.name }} · {{ uniq.baseName }} · niveau {{ uniq.ilvl }} · unique<span v-if="uniq.corrupted"> · corrompu</span><span v-if="uniq.locked"> · {{ uniq.locked.toLowerCase() }}</span><span v-if="uniq.corrupted || uniq.locked"> : les orbes ne le modifient plus</span>
+      </p>
+      <table>
+        <thead>
+          <tr><th>Mod</th><template v-if="vaal"><th class="num">Divine : plus haut</th><th class="num">Vaal</th></template></tr>
+        </thead>
+        <tbody>
+          <tr v-for="(m, k) in uniq.mods" :key="k">
+            <td><span v-if="m.implicit" class="tier">implicite </span>{{ m.line }}</td>
+            <template v-if="vaal"><td class="num">{{ divineText(m) }}</td><td class="num">{{ m.implicit ? '' : vaalText(m) }}</td></template>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="vaal" class="meta small">
+        Divine : chance que chaque valeur relancée soit plus haute qu'aujourd'hui, toutes les valeurs de la plage supposées aussi probables ; implicites relancés aussi d'après le texte de l'orbe <span class="nv">non vérifié</span>. Avec le Présage du Béni, la Divine ne relance que les implicites.
+        Vaal : nouvelle valeur possible si l'orbe relance les valeurs, même hors de la plage.
+      </p>
+    </template>
+
+    <template v-else-if="ok">
+      <p class="meta">
+        {{ ok.item.baseName }} · niveau {{ ok.item.ilvl }} · {{ RARITY[ok.item.rarity] }}<span v-if="ok.item.corrupted"> · corrompu</span><span v-if="ok.item.locked"> · {{ ok.item.locked.toLowerCase() }} : les orbes ne le modifient plus</span><span v-if="ok.item.extra?.length"> · rune sertie : {{ ok.item.extra.length }} mods de plus dans les tirages</span>
+        · <a :href="ok.coe" target="_blank" title="Ouvre cet objet dans Craft of Exile (navigateur, site en anglais)">Ouvrir dans Craft of Exile</a>
+      </p>
+      <ul v-if="!compact" class="current">
+        <li v-for="id in ok.item.modIds" :key="id">
+          <span class="side">{{ ok.mods[id]!.side === 'prefix' ? 'P' : 'S' }}</span>{{ ok.item.shown?.[id] ?? ok.mods[id]!.shown }}<span v-if="ok.item.paliers[id]" class="tier">palier {{ ok.item.paliers[id] }}</span><span v-if="ok.item.fractured?.includes(id)" class="nv"> fissuré, jamais retiré</span><span v-if="ok.item.desecrated?.includes(id)" class="nv"> profané</span>
+        </li>
+      </ul>
+      <p v-if="maxPerSide && !compact" class="meta">Préfixes {{ sideCount('prefix') }}/{{ maxPerSide }} · Suffixes {{ sideCount('suffix') }}/{{ maxPerSide }}</p>
+      <p v-if="reached" class="goal">
+        Objectif atteint : cet objet a déjà {{ wanted.map((w) => ok!.item.shown[ok!.item.modIds.find((id) => ok!.mods[id]!.label === w)!] ?? shownOf(w)).join(' · ') }}<template v-if="maxPalier"> (palier {{ maxPalier }} ou meilleur)</template>. Plus besoin d'orbe pour ça.
+      </p>
+      <div v-if="track" class="track">
+        <p>
+          Depuis la copie précédente :
+          <span v-for="(a, k) in track.added" :key="'a' + k" class="gain"> obtenu {{ a }}<b v-if="track.wantedHit[k]"> (voulu)</b></span>
+          <span v-for="(r, k) in track.removed" :key="'r' + k" class="loss"> · perdu {{ r }}</span>
+        </p>
+        <p v-if="track.choice && track.pAdded?.length" class="meta">
+          Avec « {{ track.choice }} », choisi juste avant : {{ track.added.map((a, k) => `${pct(track!.pAdded![k]!)} de chances`).join(', ') }} pour ce que tu as obtenu.
+        </p>
+        <p v-else-if="!track.choice" class="meta">Ce résultat ne vient pas du choix affiché juste avant : chances non calculées.</p>
+        <p v-if="track.spent" class="meta">Dépensé sur cet objet (estimé d'après les choix reconnus, {{ track.counted }} essai{{ track.counted > 1 ? 's' : '' }}) : {{ money(track.spent) }}</p>
+      </div>
+      <p v-for="w in ok.item.warnings" :key="w" class="warn">Données différentes du jeu : {{ w }}</p>
+      <p v-if="ok.estimated.length && !compact" class="warn">
+        Jeu en 1.0 : poids de {{ ok.estimated.length }} mods de cette classe estimés (poe2db ne les publie pas encore). Leurs chances sont non vérifiées.
+      </p>
+      <p v-if="ok.unknown.length && !compact" class="warn">
+        Poids inconnu dans nos données : {{ ok.unknown.join(', ') }}. Leur chance affichée est trop basse (presque nulle si aucun palier n'est connu), et celle des autres mods un peu trop haute.
+      </p>
+
+      <p v-if="buildWant" class="goal">
+        Ton build (« {{ buildWant.build }} », {{ buildWant.stage }}) vise : {{ buildWant.lines.join(' · ') }}
+        <button v-if="buildWant.labels.length" class="small" @click="addBuildWanted">Mettre dans Je veux</button>
+      </p>
+      <label v-if="reachable.length" class="pick">
+        Je veux
+        <select value="" @change="want">
+          <option value="">choisir une amélioration…</option>
+          <template v-for="s in (['prefix', 'suffix'] as const)" :key="s">
+            <optgroup :label="s === 'prefix' ? 'Préfixes' : 'Suffixes'">
+              <option v-for="m in reachable.filter((m) => m.side === s)" :key="m.label" :value="m.label" :disabled="wanted.includes(m.label)">{{ m.shown }}</option>
+            </optgroup>
+          </template>
+        </select>
+      </label>
+
+      <p v-if="compact && !wanted.length && reachable.length" class="hint">Choisis une amélioration dans « Je veux » : les meilleurs moyens de l'obtenir s'affichent ici.</p>
+      <p v-if="!choices.length" class="hint">Aucune orbe ni essence gérée ne s'applique à cet objet.</p>
+      <template v-else>
+        <template v-if="!compact">
+        <label class="pick">
+          Choix
+          <select v-model.number="selected">
+            <template v-for="g in GROUPS" :key="g.id">
+              <optgroup v-if="choices.some((c) => c.group === g.id)" :label="g.label">
+                <option v-for="c in choices.filter((c) => c.group === g.id)" :key="c.i" :value="c.i">{{ choiceText(c) }}</option>
+              </optgroup>
+            </template>
+          </select>
+        </label>
+        <p v-if="use && !use.verified" class="badge">non vérifié</p>
+        <p v-if="use && prices" class="meta">Prix d'un essai : {{ costText(costOf(use)) }}</p>
+
+        <table>
+          <thead><tr><th>Voulu</th><th>Mod après usage</th><th class="num">Poids</th><th>Chance</th></tr></thead>
+          <tbody>
+            <template v-for="r in rows" :key="r.id">
+              <tr>
+                <td><input :id="r.id" v-model="wanted" type="checkbox" :value="r.label" /></td>
+                <td>
+                  <label :for="r.id"><span class="side">{{ r.side === 'prefix' ? 'P' : 'S' }}</span>{{ r.text }}</label>
+                  <span v-if="r.unknown" class="nv">poids inconnu</span>
+                  <span v-else-if="r.estimated" class="nv">poids estimé</span>
+                  <span v-if="r.kept" class="kept">{{ r.p ? ' (gardé)' : ' (retiré à coup sûr)' }}</span>
+                  <button v-else-if="r.tiers && use!.floor !== null" class="small" :aria-expanded="open === r.id" @click="open = open === r.id ? null : r.id">paliers</button>
+                </td>
+                <td class="num">{{ r.w === null ? '' : num(r.w) }}</td>
+                <td class="num">{{ pct(r.p) }}</td>
+              </tr>
+              <tr v-if="open === r.id && r.tiers && !r.kept">
+                <td colspan="4">
+                  <table class="tiers">
+                    <thead><tr><th>Palier</th><th>Niv.</th><th>Valeurs</th><th class="num">Poids</th><th class="num">Chance</th><th class="num">Cumul</th></tr></thead>
+                    <tbody>
+                      <tr v-for="t in tierRows(r)" :key="t.palier" :class="{ off: t.why }">
+                        <td>P{{ t.palier }}</td><td>{{ t.ilvl }}</td><td>{{ t.values }}<span v-if="t.unknown" class="nv"> poids inconnu</span><span v-else-if="t.estimated" class="nv"> poids estimé</span></td><td class="num">{{ num(t.w) }}</td>
+                        <td v-if="t.why" colspan="2" class="num">{{ t.why }}</td>
+                        <template v-else><td class="num">{{ pct(t.p) }}</td><td class="num">{{ pct(t.cum) }}</td></template>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p class="meta">Cumul : ce palier ou un meilleur.</p>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p v-if="totalWeight" class="meta">Poids total des mods possibles : {{ num(totalWeight) }}. Chance d'un mod = son poids ÷ ce total.</p>
+        <p v-else-if="rows.some((r) => r.w !== null)" class="meta">Poids d'un mod : somme de ses paliers possibles. Cette orbe retire un mod ou en ajoute plusieurs : la chance ne se lit pas directement sur le poids.</p>
+        </template>
+        <div v-if="wanted.length && use" class="sum">
+          <p>Voulu : {{ wanted.map(shownOf).join(' · ') }}</p>
+          <label class="pick">
+            Palier voulu
+            <select v-model.number="maxPalier">
+              <option :value="0">tous les paliers</option>
+              <option v-for="k in 5" :key="k" :value="k">{{ k === 1 ? 'palier 1 (le meilleur)' : `palier ${k} ou meilleur` }}</option>
+            </select>
+          </label>
+          <p v-if="wanted.some((w) => ok!.unknown.includes(w))" class="warn">Un mod voulu a un poids inconnu : ses chances ci-dessous ne sont pas fiables.</p>
+          <p v-else-if="wanted.some((w) => ok!.estimated.includes(w))" class="warn">Un mod voulu a un poids estimé : ses chances ci-dessous sont non vérifiées.</p>
+          <p v-if="compact" />
+          <p v-else-if="chance(use) === null" class="meta">Palier non calculé pour une suite d'étapes (niveau minimum différent à chaque étape).</p>
+          <p v-else>
+            Avec ce choix, au moins un des mods voulus : <b>{{ pct(chance(use)!) }}</b><br />
+            Tous : <b>{{ pct(chance(use, true)!) }}</b>
+          </p>
+          <p class="rank-title">
+            Meilleurs choix pour
+            <select v-if="wanted.length > 1" v-model="rankAll" aria-label="Classer selon">
+              <option :value="false">au moins un</option>
+              <option :value="true">tous</option>
+            </select>
+            <span v-else>ce mod</span>,
+            <select v-if="prices" v-model="rankBy" aria-label="Classer par">
+              <option value="chance">par chance</option>
+              <option value="cost">par coût moyen</option>
+            </select>
+            <span v-else>par chance (prix indisponibles)</span> :
+          </p>
+          <ul v-if="ranking.length" class="rank">
+            <li v-for="x in ranking.slice(0, compact ? 3 : 5)" :key="x.c.i">
+              <button class="link" @click="pick(x.c.i)">{{ x.c.text }}</button><b class="pc">{{ pct(x.p) }}</b><span v-if="!x.c.verified" class="nv">non vérifié</span>
+            </li>
+          </ul>
+          <p v-else class="meta">Aucun choix ne donne ces mods en une fois.</p>
+          <p class="rank-title">Enchaînements de 2 étapes qui font mieux :</p>
+          <p v-if="maxPalier" class="meta small">Pas calculés avec un palier voulu : choisis « tous les paliers ».</p>
+          <p v-else-if="!pairs" class="meta">Recherche…</p>
+          <ul v-else-if="pairRanking.length" class="rank">
+            <li v-for="(x, k) in pairRanking.slice(0, compact ? 2 : 5)" :key="k">
+              <button class="link" @click="usePair(x)">{{ x.steps.map(stepText).join(' → ') }}</button><b class="pc">{{ pct(x.p) }}</b>
+            </li>
+          </ul>
+          <p v-else class="meta">Aucun enchaînement de 2 étapes ne fait mieux qu'une seule.</p>
+          <p v-if="pairRanking.length && !compact" class="meta small">Les autres mods de l'objet peuvent changer en route : coche aussi ceux à garder, avec « tous ».</p>
+          <p v-if="maxPalier && !compact" class="meta small">
+            Avec un palier voulu, les suites d'étapes ne sont pas classées, et une essence dont le palier n'est pas connu (parfaite, par exemple) est écartée.
+          </p>
+          <p v-if="prices && rankBy === 'cost' && !compact" class="meta small">
+            Coût moyen = prix d'un essai ÷ chance : juste seulement si chaque essai repart du même objet.
+            « ? » : peu d'échanges sur poe.ninja, prix peu fiable.
+          </p>
+          <button class="small" @click="clearWanted">Tout décocher</button>
+        </div>
+      </template>
+
+      <p v-if="fracture.length && !compact" class="meta">
+        Orbe de fracture : chaque mod a 1 chance sur {{ fracture.length }} ({{ pct(fracture[0]!.p) }}) d'être fracturé, non vérifié<template v-if="prices">
+        · {{ costText(itemCost(prices, 'Fracturing Orb')) }}</template>.
+      </p>
+
+      <details v-if="!compact" class="sim">
+        <summary>Simulateur : plusieurs orbes à la suite</summary>
+        <p class="meta">Chaque étape s'applique à tous les objets possibles après la précédente. Si une étape ne peut pas servir sur l'un d'eux, il reste tel quel : on suppose que tu sautes cette étape.</p>
+        <ol v-if="steps.length" class="steps">
+          <li v-for="(s, k) in steps" :key="k">
+            {{ s.text }}<button class="small" :aria-label="`Retirer l'étape ${k + 1}`" @click="steps.splice(k, 1)">×</button>
+          </li>
+        </ol>
+        <label class="pick">
+          Étape
+          <select v-model.number="stepPick">
+            <template v-for="g in GROUPS" :key="g.id">
+              <optgroup v-if="stepOptions.some((o) => o.group === g.id)" :label="g.label">
+                <template v-for="(o, k) in stepOptions" :key="k">
+                  <option v-if="o.group === g.id" :value="k">{{ o.text }}</option>
+                </template>
+              </optgroup>
+            </template>
+          </select>
+          <button :disabled="steps.length >= MAX_STEPS" @click="steps.push(stepOptions[stepPick]!)">Ajouter</button>
+        </label>
+        <p>
+          <button :disabled="!steps.length" @click="simulate">Calculer la suite</button>
+          <button v-if="steps.length" class="small" @click="steps = []">Vider</button>
+        </p>
+        <p v-if="suite" class="meta">Résultat affiché plus haut, dans « Choix » : {{ suite.text }}.</p>
+        <p v-if="simError" class="error">Calcul impossible : {{ simError }}</p>
+      </details>
+
+      <details v-if="ok.desecrations.length && !compact">
+        <summary>Désécration : chances inconnues</summary>
+        <p class="meta">Poids des mods et nombre de choix au Puits des âmes non publiés ; le Puits peut aussi proposer des mods ordinaires.</p>
+        <label class="pick">
+          Omen
+          <select v-model="desOmen">
+            <option value="">aucun</option>
+            <option v-for="o in ok.desecrationOmens" :key="o.id" :value="o.id" :disabled="!ok.desecrations[0]!.omens[o.id]">
+              {{ o.name }} : {{ DES_OMEN[o.id] }}<template v-if="!ok.desecrations[0]!.omens[o.id]"> (armes et bijoux seulement)</template><template v-if="prices"> · {{ costText(itemCost(prices, o.en)) }}</template>
+            </option>
+          </select>
+        </label>
+        <p v-for="d in ok.desecrations" :key="d.bone">{{ d.bone }} : {{ desList(d).length }} mod(s) profané(s) possible(s)</p>
+        <ul class="current">
+          <li v-for="id in desList(ok.desecrations[0]!)" :key="id">
+            <span class="side">{{ ok.mods[id]!.side === 'prefix' ? 'P' : 'S' }}</span>{{ ok.mods[id]!.shown }}
+          </li>
+        </ul>
+        <p v-if="ok.desecrations[0]!.removal.length" class="meta">
+          Objet plein : un mod actuel est retiré au hasard ({{ pct(ok.desecrations[0]!.removal[0]!.p) }} chacun, non vérifié).
+        </p>
+      </details>
+    </template>
+
+    <details v-if="vaal && !(compact && ok)">
+      <summary>Orbe Vaal : chances non publiées</summary>
+      <p class="meta">GGG ne publie pas les chances : parts égales supposées entre les résultats <span class="nv">non vérifié</span>. L'objet devient corrompu dans tous les cas.</p>
+      <table>
+        <thead><tr><th>Résultat</th><th class="num">Chance</th></tr></thead>
+        <tbody>
+          <tr v-for="o in vaal.outcomes" :key="o.kind"><td>{{ VAAL[o.kind] }}</td><td class="num">{{ pct(o.p) }}</td></tr>
+        </tbody>
+      </table>
+      <template v-if="vaal.enchants.length">
+        <p class="meta">
+          Enchantement : 1 parmi {{ vaal.enchants.length }}, chacun aussi probable comme dans Craft of Exile, soit {{ pct(enchantShare()) }} chacun <span class="nv">non vérifié</span> :
+        </p>
+        <ul class="current">
+          <li v-for="e in vaal.enchants" :key="e.label">{{ e.label }}</li>
+        </ul>
+      </template>
+      <p v-if="prices" class="meta">Prix de l'Orbe Vaal : {{ costText(itemCost(prices, 'Vaal Orb')) }}</p>
+    </details>
+    </template>
+
+    <p v-if="!compact" class="meta hotkey">
+      <span v-if="capturing">Appuie sur la touche ou le bouton de souris voulu (Échap : annuler)…</span>
+      <span v-else>Touche de copie dans le jeu : <kbd>{{ hotkey }}</kbd></span>
+      <button v-if="!capturing" @click="changeHotkey">Changer</button>
+    </p>
+    <footer>
+      <span>
+        Outil non affilié à Grinding Gear Games. Données de jeu © GGG. Builds : codes Path of Building (PoB2, licence MIT).
+        <template v-if="prices"><br />Prix : poe.ninja, ligue {{ prices.league }}, relevés à {{ new Date(prices.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }}.</template>
+      </span>
+      <button @click="quit">Quitter</button>
+    </footer>
+  </main>
+</template>
+
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; background: #15171c; color: #e6e1d6; font: 14px/1.4 'Segoe UI', system-ui, sans-serif; }
+main.compact { height: auto; max-height: 100vh; }
+main { display: flex; flex-direction: column; gap: 8px; height: 100vh; box-sizing: border-box; padding: 12px; overflow-y: auto; overflow-x: hidden; }
+header { display: flex; justify-content: space-between; align-items: center; -webkit-app-region: drag; }
+h1 { margin: 0; font-size: 15px; color: #c8a96b; }
+button { -webkit-app-region: no-drag; background: #2a2e37; color: inherit; border: 1px solid #444a56; border-radius: 4px; padding: 2px 10px; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #c8a96b; }
+.close { font-size: 18px; }
+.drag { font-size: 11px; font-weight: 400; color: #7d796f; margin-left: 6px; }
+p { margin: 0; }
+.meta { color: #a9a49a; }
+.meta a { color: #c8a96b; }
+.hint { color: #a9a49a; }
+.error, .warn { color: #e8846b; }
+.current { margin: 0; padding: 0; list-style: none; }
+.side { display: inline-block; width: 18px; color: #8fa9d6; font-weight: 600; }
+.pick { display: flex; gap: 8px; align-items: center; }
+select { flex: 1; min-width: 0; background: #2a2e37; color: inherit; border: 1px solid #444a56; border-radius: 4px; padding: 3px; }
+.badge { align-self: flex-start; background: #5a3d1e; color: #f0c98a; border-radius: 4px; padding: 1px 8px; font-size: 12px; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-weight: 500; color: #a9a49a; border-bottom: 1px solid #333; padding: 0 4px; }
+td { padding: 2px 4px; border-bottom: 1px solid #23262d; vertical-align: top; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kept { color: #a9a49a; }
+.sum { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: #1f2a1f; border-radius: 4px; padding: 6px 8px; }
+.sum select { flex: none; }
+.rank { margin: 0; padding-left: 20px; }
+.link { background: none; border: none; padding: 0; color: #c8a96b; text-align: left; text-decoration: underline; }
+.pc, .nv { margin-left: 6px; }
+.nv { color: #f0c98a; font-size: 11px; }
+.goal { margin: 0; padding: 6px 8px; border-radius: 4px; background: #24331f; color: #cfe3c0; }
+.track { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 4px; background: #1d2230; }
+.gain { color: #9fd38a; }
+.loss { color: #e8846b; }
+.update { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 8px; border-radius: 4px; background: #24331f; color: #cfe3c0; }
+.tier { margin-left: 6px; color: #a9a49a; font-size: 11px; white-space: nowrap; }
+button.small { font-size: 11px; padding: 0 6px; margin-left: 4px; }
+.tab[aria-pressed="true"] { border-color: #c8a96b; color: #c8a96b; }
+.tiers { font-size: 12px; }
+.tiers .off { color: #7d796f; }
+.steps { margin: 0; padding-left: 20px; }
+.small { font-size: 12px; }
+summary { cursor: pointer; color: #c8a96b; }
+details { display: flex; flex-direction: column; gap: 4px; }
+.hotkey { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+kbd { background: #2a2e37; border: 1px solid #444a56; border-radius: 3px; padding: 0 4px; font: inherit; }
+footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #7d796f; }
+</style>

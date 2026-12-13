@@ -1,0 +1,12 @@
+Classe d'objet: Ceintures
+Rareté: Normal
+Ceinture lourde
+--------
+Prérequis : Niveau 50
+--------
+Niveau de l'objet: 75
+--------
+{ Modificateur Implicite }
+28(20-30)% d'Augmentation du Seuil d'Étourdissement
+{ Modificateur Implicite — Charme }
+Possède 1(1-3) Emplacement de Charme

@@ -1,0 +1,42 @@
+declare module '*.vue' {
+  import type { DefineComponent } from 'vue';
+  const component: DefineComponent;
+  export default component;
+}
+
+/** Un build tel que le processus principal l'envoie (src/main/index.ts, buildView) : textes déjà en français. */
+/** icon, w, h : image officielle (serveur d'images de GGG) et taille dans l'inventaire, si l'objet est connu. */
+interface BuildItemView { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; lines: import('../../engine/build.ts').ItemLine[]; icon?: string; w?: number; h?: number }
+interface StageView { title: string; passives: number; unknownPassives: number; skills: import('../../engine/build.ts').BuildSkill[]; items: BuildItemView[] }
+interface BuildEntry {
+  key: string; name: string; site: string; stage: number;
+  file: boolean; // fichier .build d'un site, mis par le joueur dans le dossier du planificateur (lu, jamais modifié)
+  view: Omit<import('../../engine/build.ts').Build, 'stages'> & { stages: StageView[] };
+}
+/** current : build suivi ; open : build qui vient d'être importé ; message : erreur ou fichiers non écrits ; fileErrors : .build illisibles. */
+interface BuildsView { builds: BuildEntry[]; current?: string; message?: string; open?: string; fileErrors?: string[] }
+/** Mods que le build suivi vise pour un type d'objet : labels (clés de « Je veux »), lines (textes affichés). */
+interface BuildWanted { build: string; stage: string; labels: string[]; lines: string[] }
+
+/** Pont exposé par src/preload/index.ts. */
+interface Window {
+  overlay: {
+    onItem(cb: (view: unknown) => void): void;
+    onHotkey(cb: (label: string) => void): void;
+    onPrices(cb: (prices: unknown) => void): void;
+    onUpdate(cb: (version: string, web: boolean) => void): void;
+    onPatch(cb: (p: { game: string; data: string }) => void): void;
+    onBuilds(cb: (s: BuildsView) => void): void;
+    refreshBuilds(): void;
+    setStage(key: string, stage: number): void;
+    deleteBuild(key: string): void;
+    buildWanted(itemClass: string): Promise<BuildWanted | null>;
+    installUpdate(): void;
+    captureHotkey(): void;
+    simulate(item: unknown, steps: unknown): Promise<unknown>;
+    plan(item: unknown, wanted: string[], all: boolean): Promise<unknown>;
+    hide(): void;
+    fit(height: number | null): void;
+    quit(): void;
+  };
+}

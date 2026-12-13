@@ -1,0 +1,40 @@
+# Overlay PoE2 — probabilités de crafting
+
+Overlay passif pour Path of Exile 2 : copie un objet en jeu (Ctrl+Alt+C), l'overlay affiche ce que chaque orbe peut faire, avec les probabilités.
+
+Outil non affilié à Grinding Gear Games. Données de jeu © Grinding Gear Games.
+
+## Installer (joueurs)
+1. Ouvrir l'onglet **Releases** du dépôt (à droite sur GitHub), prendre la dernière version et télécharger `Overlay PoE2 Setup <version>.exe`.
+2. Le lancer. Il n'est pas signé : Windows (SmartScreen) avertit, cliquer « Informations complémentaires » puis « Exécuter quand même ». L'overlay s'installe et démarre, sans autre question.
+3. Jeu en **plein écran fenêtré**, **client en français**. Survoler un objet et appuyer sur **F2** (ou Ctrl+Alt+C) : le panneau s'ouvre à droite de l'écran.
+4. Nouvelle version : le panneau l'annonce (« Télécharger » ouvre sa page), il suffit de lancer le nouvel installateur.
+
+Ce que fait l'overlay, et ce qu'il ne fait pas : il lit le texte de l'objet copié (presse-papiers) et affiche des chiffres. Jamais de clic, jamais d'orbe appliquée, aucune lecture de la mémoire du jeu ; F2 envoie un seul Ctrl+Alt+C, et seulement si la fenêtre au premier plan est Path of Exile 2.
+
+Jeu 1.0 : une partie des poids des mods ne sont pas encore publiés (épées, dagues, boucliers, armes de lanceur…). Ils sont estimés et marqués « poids estimé » dans le panneau ; ces chances sont non vérifiées jusqu'à la prochaine version.
+
+## État
+Moteur de calcul sans interface : lecture des objets (client français), 7 orbes avec forces et omens (dont Whittling), essences, paliers, suites d'orbes (simulateur), Orbe de fracture et la liste des mods de désécration, objets uniques (Orbe divine) et Orbe Vaal avec ses enchantements (`src/engine`). Prix des orbes, omens et essences d'après poe.ninja. Panneau overlay Electron + Vue (`src/main`, `src/renderer`). Doutes ouverts : [docs/INCERTITUDES.md](docs/INCERTITUDES.md).
+
+## Utilisation
+Lancer l'overlay (`npm run build` puis `npm start`), mettre le jeu en plein écran fenêtré, survoler un objet et appuyer sur F2 (ou Ctrl+Alt+C ; la touche se change dans le panneau, un bouton de souris marche aussi). Le panneau s'ouvre à droite de l'écran (le glisser par son titre pour le déplacer : il restera là) : mods actuels, orbes utilisables, chance de chaque mod ; « paliers » détaille la chance de chaque palier et le niveau d'objet requis. Cocher les mods voulus donne la chance d'en avoir au moins un, ou tous, et classe les 5 meilleurs orbes ou essences pour les obtenir, par chance ou par coût moyen (prix poe.ninja ÷ chance) ; « Palier voulu » ne compte que ce palier ou un meilleur. « Objets récents » rouvre un des 10 derniers objets copiés. « Ouvrir dans Craft of Exile » ouvre l'objet dans ce site, dans le navigateur (le site s'affiche alors en anglais : son import ne lit pas le français). « Simulateur » enchaîne plusieurs orbes ou essences et ajoute le résultat à « Choix ». × ou Échap masque le panneau, « Quitter » ferme l'overlay. Une seule copie de l'overlay tourne à la fois.
+
+## Installer
+`npm run dist` lance d'abord les tests et la vérification des types (une version cassée n'est jamais construite), puis construit l'installateur Windows `release/Overlay PoE2 Setup <version>.exe` (le dossier intermédiaire `release/win-unpacked` est effacé à la fin). Il installe l'overlay pour l'utilisateur courant, sans question, avec un raccourci. Il n'est pas signé : Windows (SmartScreen) avertit au premier lancement, cliquer « Informations complémentaires » puis « Exécuter quand même ». Mise à jour (depuis la 0.0.26) : l'overlay installé regarde le dossier `release` du projet au lancement, à chaque affichage du panneau et toutes les 5 minutes ; s'il y trouve un installateur plus récent et fini (avec son `.blockmap`), le panneau propose « Installer » : l'overlay se ferme, l'installateur le remplace puis le relance. Le dossier est retenu relatif à OneDrive, pour un autre PC synchronisé. Ailleurs (depuis la 1.0.0), il lit la dernière version publiée dans les Releases du dépôt GitHub (au lancement puis toutes les heures, sans clé) et propose « Télécharger », qui ouvre sa page. Publier une version : `gh release create v<version> "release/Overlay PoE2 Setup <version>.exe"`.
+
+## Commandes
+- `npm run dev` : overlay en mode développement (rechargement à chaud).
+- `npm run build` puis `npm start` : compile et lance l'overlay.
+- `npm run fetch-data` : télécharge les données du patch dans `data/patches/` (1.0.0 ; `0.5.0` reste figé pour les tests).
+- `npm run check-data` : compare nos paliers à RePoE (fichiers du jeu à jour), pour voir ce qu'un patch a changé.
+- `node scripts/dev/check-game.ts` : vérifie que les listes de mods de chaque classe (tirages, désécration) sont celles du jeu.
+- `node scripts/dev/fg.ts` : titre de la fenêtre au premier plan (avant une copie de test) ; `node scripts/dev/cdp.mjs eval|shot` pilote une copie de test lancée avec `--remote-debugging-port=9222`.
+- `npm test` : lance les tests ; `npm run typecheck` : vérifie les types.
+
+## Sources et licence
+- Structure des mods, paliers et poids : [POE2_HTC](https://github.com/Dboire9/POE2_HTC) (AGPL-3.0), poids issus de [poe2db](https://poe2db.tw) (« DropChance », estimations communautaires).
+- Prix : [poe.ninja](https://poe.ninja/poe2) (marché d'échange de la ligue en cours), récupérés au lancement puis toutes les heures ; rien du joueur n'est envoyé.
+- Textes du client français : [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, licence dans `data/lang/LICENSE-ExiledExchange2.txt`).
+- Recoupement, et enchantements de corruption de l'Orbe Vaal : [RePoE](https://repoe-fork.github.io/poe2/) (export des fichiers du jeu, version figée dans `scripts/fetch-data.ts`).
+- Licence : AGPL-3.0 (voir [LICENSE](LICENSE)).

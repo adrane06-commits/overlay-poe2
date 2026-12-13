@@ -1,0 +1,27 @@
+Classe d'objet: Bottes
+Rareté: Rare
+ Foulées du Béhémoth
+Chaussures enchantées
+--------
+Score d'Évasion: 183 (augmented)
+Bouclier d'énergie: 56 (augmented)
+--------
+Prérequis : Niveau 70 (unmet), 40 (augmented) Dex, 40 (augmented) Int
+--------
+Niveau de l'objet: 76
+--------
+{ Préfixe : « Athlétiques » (Palier : 1) — Vie }
++133(120-149) de Vie maximale
+{ Profané Préfixe : « Indistinctes » (Palier : 7) — Évasion, Bouclier d'énergie }
+19(15-26)% d'Augmentation de l'Évasion et du Bouclier d'énergie
+{ Préfixe : « du Télépathe » (Palier : 4) }
+24(21-26)% d'Augmentation de l'Évasion et du Bouclier d'énergie
++37(25-40) de Seuil d'Étourdissement
+{ Suffixe : « de l'Hydre » (Palier : 4) — Vie }
+8.5(6.1-9) de Vie Régénérée par seconde
+{ Suffixe : « de l'Apte » (Palier : 4) }
+20% de Réduction du prérequis d'Attributs
+{ Suffixe : « de l'Amortissement » (Palier : 1) — Bouclier d'énergie }
+17(16-19)% d'Augmentation du Taux de recharge du Bouclier d'énergie
+--------
+Commentaire: ~b/o 1 regal

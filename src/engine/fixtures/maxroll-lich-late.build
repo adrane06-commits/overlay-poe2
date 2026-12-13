@@ -1,0 +1,213 @@
+{
+  "name": "Lightning Minion Lich Leveling and Endga - Late",
+  "author": "Helm Breaker",
+  "link": "https://maxroll.gg/poe2/planner/6ke1l0gb",
+  "description": "<s>{- Extrait réduit pour les tests : <rgb(27, 162, 155)>{texte du guide retiré}.}\r\n<b>{Fin}",
+  "ascendancy": "Witch3",
+  "passives": [
+    {
+      "id": "spells18",
+      "level_interval": [
+        92,
+        100
+      ],
+      "additional_text": "<b>{<m>{Allocation Step #1}}\r\n<s>{- }<i>{<s>{Next node: Spell Damage}}"
+    },
+    {
+      "id": "spells15",
+      "level_interval": [
+        92,
+        100
+      ],
+      "additional_text": "<b>{<m>{Allocation Step #2}}\r\n<s>{- }<i>{<s>{Next node: Spell Damage}}"
+    },
+    {
+      "id": "energy_shield23",
+      "level_interval": [
+        92,
+        95
+      ],
+      "additional_text": "<b>{<m>{Allocation Step #106}}\r\n<s>{- }<i>{<s>{Next node: Attribute}}"
+    },
+    {
+      "id": "minion_reservation14",
+      "level_interval": [
+        96,
+        100
+      ],
+      "weapon_set": 1,
+      "additional_text": "<b>{<m>{Allocation Step #18 (Weapon Set 1)}}\r\n<s>{- }<i>{<s>{Next node: Minion Critical Chance}}"
+    }
+  ],
+  "skills": [
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalWarriorWeaponSkill",
+      "level_interval": [
+        92,
+        95
+      ],
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gem/SupportGemSacrificialLamb",
+          "level_interval": [
+            92,
+            95
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemLastGasp",
+          "level_interval": [
+            92,
+            95
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemAmanamusTithe",
+          "level_interval": [
+            92,
+            95
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemDeathmarch",
+          "level_interval": [
+            92,
+            95
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemRefutation",
+      "level_interval": [
+        96,
+        96
+      ],
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemIngenuityTwo",
+          "level_interval": [
+            96,
+            96
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPersistenceTwo",
+          "level_interval": [
+            96,
+            96
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemArcaneTempoTwo",
+          "level_interval": [
+            96,
+            96
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMobility",
+          "level_interval": [
+            96,
+            96
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalSniper",
+      "level_interval": [
+        97,
+        100
+      ],
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gem/SupportGemLastGasp",
+          "level_interval": [
+            97,
+            100
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemChainTwo",
+          "level_interval": [
+            97,
+            100
+          ]
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMaim",
+          "level_interval": [
+            97,
+            100
+          ]
+        }
+      ]
+    }
+  ],
+  "inventory_slots": [
+    {
+      "inventory_id": "Helm1",
+      "slot_x": 0,
+      "slot_y": 0,
+      "level_interval": [
+        92,
+        95
+      ],
+      "additional_text": "<rgb(162, 207, 251)>{<b>{<m>{Kamasan Tiara (Int Base)}}}\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{<b>{Required:}\r\n1. 2 to Level of all Minion Skills\r\n2. # to maximum Energy Shield (local)\r\n3. #% increased Energy Shield (local)\r\n\r\n<b>{Optional:}\r\n1. Pseudo +#% total Resistance\r\n2. # to Intelligence\r\n3. # to maximum Life\r\n4. #% increased Spirit Reservation Efficiency of Skills}"
+    },
+    {
+      "inventory_id": "Helm1",
+      "slot_x": 0,
+      "slot_y": 0,
+      "level_interval": [
+        96,
+        100
+      ],
+      "additional_text": "<rgb(162, 207, 251)>{<b>{<m>{Ancestral Tiara (Int Base)}}}\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{<b>{Required:}\r\n1. 2 to Level of all Minion Skills\r\n2. # to maximum Energy Shield (local)\r\n3. #% increased Energy Shield (local)\r\n4. Pseudo +#% total Resistance\r\n5. #% increased Spirit Reservation Efficiency of Skills\r\n\r\n<b>{Optional:}\r\n1. # to Intelligence\r\n2. # to maximum Life}"
+    },
+    {
+      "inventory_id": "Boots1",
+      "slot_x": 0,
+      "slot_y": 0,
+      "unique_name": "Bones of Ullr",
+      "level_interval": [
+        92,
+        95
+      ],
+      "additional_text": "<rgb(162, 207, 251)>{<b>{<m>{Runemastered Lattice Sandals (Int Base)}}}\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{<b>{Required:}\r\n1. (16-37)% increased Reservation Efficiency of Skills which create Undead Minions}"
+    },
+    {
+      "inventory_id": "Trinket1",
+      "slot_x": 2,
+      "slot_y": 0,
+      "unique_name": "Nascent Hope",
+      "level_interval": [
+        92,
+        95
+      ],
+      "additional_text": "Thawing Charm\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{1. (20-25)% Chance to gain a Charge when you kill an enemy\r\n2. Energy Shield Recharge starts on use (local)}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 0,
+      "slot_y": 0,
+      "level_interval": [
+        92,
+        95
+      ],
+      "additional_text": "Ultimate Life Flask\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{1. Gains # Charges per Second (local)\r\n2. #% increased Recovery rate (local)}"
+    },
+    {
+      "inventory_id": "Offhand1",
+      "slot_x": 0,
+      "slot_y": 0,
+      "unique_name": "Prism Guardian",
+      "level_interval": [
+        92,
+        95
+      ],
+      "additional_text": "Intricate Crest Shield (Str/Int Base)\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{1. +(39-61) to Spirit\r\n2. +(8-24)% to all Elemental Resistances\r\n3. +(16-37) to Dexterity}"
+    }
+  ]
+}

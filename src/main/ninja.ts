@@ -1,0 +1,32 @@
+// Prix du marché d'échange de PoE2 sur poe.ninja (API publique utilisée par son site). Aucune donnée du joueur n'est envoyée.
+import type { Prices } from '../engine/prices.ts';
+
+const API = 'https://poe.ninja/poe2/api';
+const TYPES = ['Currency', 'Ritual', 'Essences']; // orbes ; omens (Ritual) ; essences
+
+async function get(url: string): Promise<any> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`poe.ninja : HTTP ${res.status}`);
+  return res.json();
+}
+
+/** Ligue de défi en cours : la première ligue d'économie qui n'est ni Standard ni hardcore. */
+export async function fetchPrices(): Promise<Prices> {
+  const state = await get(`${API}/data/index-state`);
+  const league = state?.economyLeagues?.find((l: any) => !l.hardcore && l.name !== 'Standard')?.name;
+  if (typeof league !== 'string') throw new Error('poe.ninja : ligue introuvable');
+  const items: Prices['items'] = {};
+  let exPerDiv = 0;
+  for (const type of TYPES) {
+    const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
+    if (j?.core?.primary !== 'divine') throw new Error('poe.ninja : prix pas en divines'); // format attendu, vu le 10/11/2026
+    exPerDiv = Number(j.core.rates?.exalted) || exPerDiv;
+    const names = new Map<string, string>((j.items ?? []).map((i: any) => [i.id, i.name]));
+    for (const l of j.lines ?? []) {
+      const name = names.get(l.id);
+      if (name && Number.isFinite(l.primaryValue) && l.primaryValue > 0) items[name] = { div: l.primaryValue, volume: Number(l.volumePrimaryValue) || 0 };
+    }
+  }
+  if (!exPerDiv) throw new Error('poe.ninja : taux exaltée/divine absent');
+  return { league, at: Date.now(), exPerDiv, items };
+}

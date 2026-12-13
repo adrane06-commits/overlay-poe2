@@ -1,0 +1,230 @@
+import { readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { buildModIds, buildName, classOfItem, decodePob, frLine, iconOf, itemLines, parseBuild, parseBuildFile, parseXml, toBuildFile } from './build.ts';
+import { loadBuildData, loadIcons, loadLang, loadPatch } from './loadPatch.ts';
+
+const bd = loadBuildData('0.5.0');
+const lang = loadLang('fr');
+const fixture = (f: string) => readFileSync(new URL(`fixtures/${f}`, import.meta.url), 'utf8');
+// Builds publics téléchargés sur pobb.in le 24/11/2026 : https://pobb.in/6DPWD6-3huZ5 (Titan Séisme, 5 étapes de leveling)
+// et https://pobb.in/xdW0PHMywVTm (Titan, une seule étape).
+const L = parseBuild(decodePob(fixture('pob-titan-seisme-leveling.txt')), bd, lang);
+const M = parseBuild(decodePob(fixture('pob-titan-midnight.txt')), bd, lang);
+const pobCode = (xml: string) => deflateSync(xml).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+
+// Données reprises de RePoE (passifs, gemmes, ascendances) et d'EE2 (noms français), commits figés dans scripts/fetch-data.ts.
+describe('données de build', () => {
+  it('passif : numéro de l\'arbre vers id du jeu', () => {
+    expect(bd.passives['4']).toBe('lightning14');
+  });
+  it('gemme : nom anglais et type', () => {
+    expect(bd.gems['Metadata/Items/Gems/SkillGemEarthquake']).toEqual({ en: 'Earthquake', type: 'active' });
+  });
+  it('ascendance : nom anglais vers id du jeu, sans celles inutilisées', () => {
+    expect(bd.ascendancies['Titan']).toBe('Warrior1');
+    expect(Object.keys(bd.ascendancies).some((k) => k.startsWith('[DNT'))).toBe(false);
+  });
+  it('noms français des gemmes', () => {
+    expect(lang.gems!['Earthquake']).toBe('Séisme');
+    expect(lang.gems!['Fire Attunement']).toBe('Harmonie avec le feu');
+  });
+});
+
+describe('code PoB', () => {
+  it('étapes du build, sous le nom donné par l\'auteur', () => {
+    expect(L.stages.map((s) => s.title)).toEqual(['Act 2', 'Act 3', 'Act 4', 'Interludes', 'Early Maps']);
+    expect(L.stages.map((s) => s.passives.length)).toEqual([42, 60, 74, 103, 132]);
+    expect(L.stages.every((s) => s.unknownPassives === 0)).toBe(true);
+  });
+  it('passifs des deux jeux d\'armes', () => {
+    const inter = L.stages[3]!.passives;
+    expect(inter.filter((p) => p.weaponSet === 1)).toHaveLength(12);
+    expect(inter.filter((p) => p.weaponSet === 2)).toHaveLength(12);
+  });
+  it('ascendance, niveau et compétence principale', () => {
+    expect(L).toMatchObject({ className: 'Warrior', ascendancy: 'Titan', ascendancyId: 'Warrior1', level: 80, mainSkill: 'Séisme' });
+  });
+  it('gemmes et supports en français, nom anglais à défaut', () => {
+    const skills = L.stages[0]!.skills;
+    expect(skills).toHaveLength(7); // « Thorns » (source="Thorns") est ajouté par PoB, ce n'est pas une gemme
+    expect(skills.find((s) => s.gem.name === 'Séisme')!.supports.map((g) => g.name)).toEqual(['Durée écourtée I', 'Brutalité I', 'Surabondance I']);
+    expect(skills[0]!.gem).toMatchObject({ name: 'Mace Strike', translated: false });
+    expect(skills.find((s) => s.gem.name === 'Séisme')!.gem.translated).toBe(true);
+    expect(skills[0]!.supports[0]!.name).toBe('Harmonie avec le feu');
+    expect(skills.map((s) => s.gem.name)).not.toContain('Thorns');
+  });
+  it('objets de l\'étape : implicites, mods et runes à part', () => {
+    const items = L.stages[0]!.items;
+    expect(items).toHaveLength(12);
+    expect(items.find((i) => i.slot === 'Amulet')).toEqual({
+      slot: 'Amulet', rarity: 'rare', name: 'Rage Heart', base: 'Stellar Amulet',
+      implicits: ['+5 to all Attributes'], mods: ['+13 to maximum Life', '+34 to maximum Mana', '+18 to Strength'], optional: [], runes: [],
+    });
+    const gloves = items.find((i) => i.slot === 'Gloves')!;
+    expect(gloves.runes.some((l) => l.startsWith('Bonded:'))).toBe(true);
+    expect([...gloves.implicits, ...gloves.mods].some((l) => l.startsWith('Bonded:'))).toBe(false);
+  });
+  it('objet magique : le nom seul, sans base ; entités XML décodées', () => {
+    expect(L.stages[0]!.items.find((i) => i.slot === 'Boots')).toMatchObject({ rarity: 'magic', name: "Runner's Padded Leggings of the Seal", base: undefined });
+  });
+  it('build sans étapes nommées : une seule étape « Build complet »', () => {
+    expect(M.stages.map((s) => s.title)).toEqual(['Build complet']);
+    expect(M.stages[0]!.passives).toHaveLength(125);
+    expect(M).toMatchObject({ level: 91, mainSkill: 'Soaring Midnight' });
+  });
+  it('ligne de mod traduite avec ses valeurs, null si inconnue', () => {
+    expect(frLine('+13 to maximum Life', lang)).toBe('13 de Vie maximale');
+    expect(frLine('+5 to all Attributes', lang)).toBe('5 à tous les Attributs');
+    expect(frLine('Ligne inconnue 12', lang)).toBeNull();
+  });
+  it('nom du build, numéroté s\'il est déjà pris', () => {
+    expect(buildName(L, 'pobb.in', [])).toBe('Titan Séisme (pobb.in)');
+    expect(buildName(L, 'pobb.in', ['Titan Séisme (pobb.in)'])).toBe('Titan Séisme (pobb.in) (2)');
+  });
+  it('code illisible ou build de PoE1 : refusés', () => {
+    expect(() => decodePob('bonjour')).toThrow('Code Path of Building illisible');
+    expect(() => decodePob(pobCode('<?xml version="1.0"?><PathOfBuilding><Build/></PathOfBuilding>'))).toThrow('Build de Path of Exile 1 : seul PoE2 est lu');
+  });
+  it('lecteur XML : attributs, texte, entités, éléments vides', () => {
+    const x = parseXml('<?xml version="1.0"?><A k="l&apos;arc &amp; co"><B/>t&lt;1<!-- c --><C x="1">z</C></A>');
+    expect(x).toEqual({ name: 'A', attrs: { k: "l'arc & co" }, text: 't<1', children: [
+      { name: 'B', attrs: {}, text: '', children: [] }, { name: 'C', attrs: { x: '1' }, text: 'z', children: [] },
+    ] });
+    expect(() => parseXml('<A><B></A>')).toThrow();
+  });
+});
+
+describe('craft et fichier .build', () => {
+  const data = loadPatch('0.5.0');
+  const amulet = L.stages[0]!.items.find((i) => i.slot === 'Amulet')!;
+  it('classe d\'objet par la base', () => {
+    expect(classOfItem(amulet, data)!.class).toBe('Amulets');
+    expect(classOfItem({ ...amulet, base: undefined }, data)).toBeUndefined();
+  });
+  it('mods visés : ceux de nos données de craft, sans l\'implicite (relevé le 24/11/2026)', () => {
+    expect(buildModIds(amulet, data).sort()).toEqual(['Amulets/IncreasedLife', 'Amulets/IncreasedMana', 'Amulets/Strength']);
+  });
+  it('lignes affichées : en français, l\'implicite d\'abord', () => {
+    expect(itemLines(amulet, lang)[0]).toEqual({ text: '5 à tous les Attributs', kind: 'implicit', translated: true });
+    expect(itemLines(amulet, lang)).toHaveLength(4);
+  });
+  it('fichier de l\'étape « Act 2 » : ascendance, passifs, gemmes et objets (format de PoB2)', () => {
+    const f = toBuildFile(L, L.stages[0]!, 'Titan Séisme (pobb.in) - Act 2', lang);
+    expect(f.name).toBe('Titan Séisme (pobb.in) - Act 2');
+    expect(f.ascendancy).toBe('Warrior1');
+    expect(f.passives).toHaveLength(42);
+    expect(f.passives.every((p) => p.id)).toBe(true);
+    expect(f.skills).toHaveLength(7);
+    expect(f.skills[0]!.id).toBe('Metadata/Items/Gem/SkillGemPlayerDefault2HMace');
+    expect(f.skills[0]!.support_skills![0]).toBe('Metadata/Items/Gems/SupportGemFireInfusion');
+    const amuletSlot = f.inventory_slots.find((s) => s.inventory_id === 'Amulet1')!;
+    expect(amuletSlot.slot_x).toBe(0);
+    expect(amuletSlot.additional_text).toContain('Rage Heart');
+    expect(amuletSlot.additional_text).toContain('13 de Vie maximale');
+    expect(f.inventory_slots).toContainEqual(expect.objectContaining({ inventory_id: 'Flask1', slot_x: 2 })); // Charm 1
+    expect(JSON.parse(JSON.stringify(f))).toEqual(f);
+  });
+  it('fichier de l\'étape « Interludes » : passifs du jeu d\'armes I', () => {
+    const f = toBuildFile(L, L.stages[3]!, 'x', lang);
+    expect(f.passives.filter((p) => p.weapon_set === 1)).toHaveLength(12);
+  });
+});
+
+// Relecture finale du 24/11/2026 : cas trouvés par le relecteur, sur les vrais builds ou des builds construits ici.
+describe('relecture finale', () => {
+  const data = loadPatch('0.5.0');
+  it('compétences données par un objet ou par PoB (attribut source) : ni affichées, ni dans le .build', () => {
+    const skills = M.stages[0]!.skills;
+    expect(skills.map((s) => s.gem.name)).not.toContain('?');
+    expect(skills).toHaveLength(9); // 8 groupes de gemmes, dont Blasphème + Répulsion
+    const ids = toBuildFile(M, M.stages[0]!, 'x', lang).skills.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('arbres dont le titre n\'a pas de jeu de gemmes ou d\'objets du même nom : gardés, avec le jeu actif', () => {
+    const xml = `<PathOfBuilding2><Build level="1" className="Warrior" ascendClassName="Titan" mainSocketGroup="1"/>
+      <Tree><Spec title="Act 1" nodes="4"/><Spec title="Act 3" nodes="4"/><Spec title="Endgame" nodes="4"/></Tree>
+      <Skills activeSkillSet="1"><SkillSet id="1"/></Skills>
+      <Items activeItemSet="1"><ItemSet id="1" title="Leveling"/><ItemSet id="2" title="Endgame"/></Items></PathOfBuilding2>`;
+    expect(parseBuild(xml, bd, lang).stages.map((s) => s.title)).toEqual(['Act 1', 'Act 3', 'Endgame']);
+  });
+  it('mods visés : pas de mod hybride quand des mods simples couvrent ses lignes', () => {
+    const armour = { slot: 'Body Armour', rarity: 'rare' as const, name: 'x', base: 'Abyssal Cuirass', implicits: [], optional: [], runes: [],
+      mods: ['+50 to maximum Life', '40% increased Armour', '+30% to Fire Resistance'] };
+    expect(buildModIds(armour, data).sort()).toEqual(['Body_Armours_str/FireResistance', 'Body_Armours_str/IncreasedLife', 'Body_Armours_str/LocalPhysicalDamageReductionRatingPercent']);
+  });
+  it('gemme inconnue de nos données : nom anglais, absente du .build', () => {
+    const xml = '<PathOfBuilding2><Build mainSocketGroup="1"/><Tree><Spec nodes="4"/></Tree><Skills activeSkillSet="1"><SkillSet id="1">'
+      + '<Skill enabled="true"><Gem gemId="Metadata/Items/Gems/SkillGemFuture" nameSpec="Future Gem" enabled="true"/></Skill></SkillSet></Skills><Items/></PathOfBuilding2>';
+    const b = parseBuild(xml, bd, lang);
+    expect(b.stages[0]!.skills[0]!.gem).toEqual({ id: undefined, name: 'Future Gem', translated: false, support: false });
+    expect(toBuildFile(b, b.stages[0]!, 'x', lang).skills).toEqual([]);
+  });
+  it('code qui se décompresse en un énorme texte : refusé', () => {
+    const big = deflateSync(Buffer.concat([Buffer.from('<PathOfBuilding2>'), Buffer.alloc(25_000_000, 32), Buffer.from('</PathOfBuilding2>')]));
+    expect(() => decodePob(big.toString('base64'))).toThrow('Code Path of Building illisible');
+  });
+});
+
+// Fichier .build exporté par Maxroll (« Export Build File (GGG) », guide Lich, variante Late), téléchargé par le joueur le
+// 24/11/2026 et réduit pour les tests : mêmes formes, texte du guide retiré (docs/superpowers/specs/2026-11-24-fichiers-build-design.md).
+describe("fichier .build d'un site (Maxroll)", () => {
+  const data = loadPatch('0.5.0');
+  const F = parseBuildFile(fixture('maxroll-lich-late.build'), bd, lang);
+  it('auteur, ascendance, lien', () => {
+    expect(F).toMatchObject({ source: 'file', ascendancy: 'Lich', ascendancyId: 'Witch3', author: 'Helm Breaker', link: 'https://maxroll.gg/poe2/planner/6ke1l0gb', level: 0 });
+    expect(F.notes).toBe('- Extrait réduit pour les tests : texte du guide retiré.\nFin');
+  });
+  it('étapes par niveau : une par niveau de départ', () => {
+    expect(F.stages.map((s) => s.title)).toEqual(['Niveaux 92 à 95', 'Niveau 96', 'Niveaux 97 à 100']);
+    expect(F.stages.map((s) => s.passives.length)).toEqual([3, 3, 3]);
+    expect(F.stages[1]!.skills.map((s) => s.gem.name)).toEqual(['Réfutation']);
+    expect(F.stages[2]!.skills.map((s) => s.gem.name)).toEqual(["Tireurs d'élite squelettiques"]);
+    expect(F.stages.map((s) => s.items.length)).toEqual([5, 1, 1]);
+  });
+  it('objet : base, lignes « Required » visées, « Optional » à part, sans numéro ni « (local) »', () => {
+    expect(F.stages[0]!.items.find((i) => i.slot === 'Helmet')).toEqual({
+      slot: 'Helmet', rarity: 'rare', name: 'Kamasan Tiara', base: 'Kamasan Tiara', implicits: [], runes: [],
+      mods: ['2 to Level of all Minion Skills', '# to maximum Energy Shield', '#% increased Energy Shield'],
+      optional: ['Pseudo +#% total Resistance', '# to Intelligence', '# to maximum Life', '#% increased Spirit Reservation Efficiency of Skills'],
+    });
+    expect(F.stages[1]!.items[0]).toMatchObject({ slot: 'Helmet', base: 'Ancestral Tiara' });
+  });
+  it('uniques, charmes et plages de valeurs', () => {
+    const items = F.stages[0]!.items;
+    expect(items.find((i) => i.slot === 'Boots')).toMatchObject({ rarity: 'unique', name: 'Bones of Ullr', base: 'Runemastered Lattice Sandals' });
+    expect(items.find((i) => i.slot === 'Charm 1')).toMatchObject({ rarity: 'unique', name: 'Nascent Hope' });
+    expect(items.find((i) => i.slot === 'Weapon 2')!.mods[0]).toBe('+(39-61) to Spirit');
+    expect(frLine('+(39-61) to Spirit', lang)).toBe("39–61 d'Esprit");
+  });
+  it('mods visés et lignes affichées', () => {
+    const helm = F.stages[0]!.items.find((i) => i.slot === 'Helmet')!;
+    expect(buildModIds(helm, data).sort()).toEqual(['Helmets_int/GlobalIncreaseMinionSpellSkillGemLevel', 'Helmets_int/LocalEnergyShield', 'Helmets_int/LocalEnergyShieldPercent']);
+    const lines = itemLines(helm, lang);
+    expect(lines[0]).toEqual({ text: '2 au Niveau de toutes les Aptitudes de Créatures', kind: 'mod', translated: true });
+    expect(lines.find((l) => l.kind === 'optional')).toEqual({ text: 'Pseudo +#% total Resistance', kind: 'optional', translated: false });
+  });
+  it('fichier illisible : refusé', () => {
+    expect(() => parseBuildFile('pas du json', bd, lang)).toThrow('Fichier .build illisible');
+  });
+});
+
+// Images et tailles des objets (EE2, serveur d'images de GGG) : onglet Build, équipement comme en jeu.
+describe('icônes des objets', () => {
+  const icons = loadIcons('0.5.0');
+  it("base et unique : adresse de l'image et taille dans l'inventaire", () => {
+    expect(icons.bases['Stellar Amulet']).toMatchObject({ w: 1, h: 1 });
+    expect(icons.bases['Stellar Amulet']!.icon).toMatch(/^https:\/\/web\.poecdn\.com\//);
+    expect(icons.uniques['Bones of Ullr']).toMatchObject({ w: 2, h: 2 });
+  });
+  it("image d'un objet du build : l'unique, sinon la base, sinon rien", () => {
+    const amulet = L.stages[0]!.items.find((i) => i.slot === 'Amulet')!;
+    expect(iconOf(amulet, icons)).toEqual(icons.bases['Stellar Amulet']);
+    const F = parseBuildFile(fixture('maxroll-lich-late.build'), bd, lang);
+    expect(iconOf(F.stages[0]!.items.find((i) => i.slot === 'Boots')!, icons)).toEqual(icons.uniques['Bones of Ullr']);
+    // magique : la base est retrouvée dans le nom (« Runner's Padded Leggings of the Seal »), la plus longue qui y figure
+    expect(iconOf(L.stages[0]!.items.find((i) => i.slot === 'Boots')!, icons)).toEqual(icons.bases['Padded Leggings']);
+    expect(iconOf(L.stages[0]!.items.find((i) => i.slot === 'Flask 1')!, icons)).toEqual(icons.bases['Giant Life Flask']);
+    expect(iconOf({ slot: 'Boots', rarity: 'magic', name: 'Objet inconnu', implicits: [], mods: [], optional: [], runes: [] }, icons)).toBeUndefined();
+  });
+});

@@ -1,0 +1,72 @@
+// Formes des données de patch (data/patches/<patch>/), telles que publiées par POE2_HTC.
+export interface Tier {
+  name: string;
+  ilvl: number;
+  weight: number;
+  ranges: number[][]; // [min, max] par valeur affichée
+  stats: string[]; // ids de stats du jeu
+  weightSource?: string; // poids estimé par POE2_HTC (« inferred:… ») ou inconnu (« placeholder:… ») : poe2db ne l'a pas encore publié
+}
+
+export interface Mod {
+  id: string; // ex. "Rings/IncreasedLife"
+  type: 'prefix' | 'suffix';
+  family: string; // groupe d'exclusion : deux mods de la même famille ne cohabitent pas
+  families?: string[]; // quand un mod appartient à plusieurs familles
+  source: 'normal' | 'essence' | 'perfect_essence' | 'desecrated';
+  tags?: string[]; // ex. « amanamu_mod » : seigneur d'un mod profané
+  text: string;
+  tiers: Tier[]; // du plus bas au plus haut ilvl
+  weightsAssumed?: boolean; // au moins un palier au poids estimé ou inconnu (weightSource)
+}
+
+type Pool = { prefixes: string[]; suffixes: string[] };
+
+export interface BaseClass {
+  id: string; // ex. "Rings"
+  bases: string[]; // noms de bases ("Gold Ring", ...)
+  class: string; // classe d'objet anglaise du jeu (« Body Armours »), lue par l'import de Craft of Exile
+  pools: { normal: Pool; desecrated?: Pool };
+}
+
+/** Essence : nom anglais sans « Essence of » (ex. « the Body ») et, par force, les mods garantis de chaque classe. */
+export interface Essence { name: string; tiers: Record<'LESSER' | 'NORMAL' | 'GREATER' | 'PERFECT', string[]> }
+
+/** Enchantement de corruption (Orbe Vaal), RePoE. spawn : [tag, poids] dans l'ordre du jeu ; le premier tag que la base porte décide. */
+export interface Enchant { id: string; text: string; stats: string[]; ranges: number[][]; spawn: [string, number][] }
+/** Enchantements, et classe et tags de chaque base (nom anglais), pour savoir lesquels elle peut recevoir. */
+export interface Corruption { enchants: Enchant[]; bases: Record<string, { cls: string; tags: string[] }> }
+
+/**
+ * Données du suivi de build (RePoE) : numéro d'un passif de l'arbre → son id du jeu (« lightning14 », clé des fichiers .build),
+ * gemme (id du jeu) → nom anglais et type, ascendance (nom anglais) → id du jeu (« Warrior1 »).
+ */
+export interface BuildData {
+  passives: Record<string, string>;
+  gems: Record<string, { en: string; type: 'active' | 'spirit' | 'support' }>;
+  ascendancies: Record<string, string>;
+}
+
+/** Image officielle d'un objet (serveur d'images de GGG, données d'EE2) et sa taille dans l'inventaire, en cases. */
+export interface Icon { icon: string; w: number; h: number }
+/** Images par nom anglais : des bases et des uniques. */
+export interface Icons { bases: Record<string, Icon>; uniques: Record<string, Icon> }
+
+/** game : version du jeu de ces données (« 0.5.5.8 », export RePoE). */
+export interface PatchData { mods: Map<string, Mod>; classes: BaseClass[]; essences: Essence[]; corruption: Corruption; game: string }
+
+/** Objet tel que lu : sa classe, son niveau, sa rareté, s'il est corrompu et les ids des mods présents. */
+export interface Item {
+  classId: string;
+  ilvl: number;
+  rarity: 'normal' | 'magic' | 'rare';
+  corrupted: boolean; // un objet corrompu ne peut plus être modifié par les orbes
+  extra?: string[]; // mods qu'une rune sertie ajoute aux tirages (« Peut générer des modificateurs de Chronomancie »)
+  locked?: string; // ligne du jeu qui interdit aussi les orbes : « Reflété », « Sanctifié » ou « Non modifiable »
+  modIds: string[];
+  fractured?: string[]; // mods fissurés : « locking it in place », aucune orbe ne les retire
+  desecrated?: string[]; // mods profanés révélés : retirables comme les autres, mais plus de désécration possible
+  crafted?: string[]; // mods d'artisanat (« Artisanat » en jeu, ou ajoutés par un alliage) : un seul par objet depuis la 0.5
+  /** Niveau du palier de chaque mod (« modifier level »), connu pour un objet lu en jeu, pas pour un mod ajouté par le calcul. */
+  levels?: Record<string, number>;
+}

@@ -1,0 +1,34 @@
+Classe d'objet: Bottes
+Rareté: Rare
+ Lieues victorieuses
+Sandales de Sekhema
+--------
+Qualité: +20% (augmented)
+Bouclier d'énergie: 137 (augmented)
+--------
+Prérequis : Niveau 80 (unmet), 108 (unmet) Int
+--------
+Châsses: S S 
+--------
+Niveau de l'objet: 82
+--------
+30% d'Augmentation de la Durée des Effets des Aptitudes avec les Aptitudes de Plante (rune)
+50% d'Augmentation de la Puissance totale affectant les Cris de guerre (rune)
+--------
+{ Préfixe : « du Tourmenteur » (Palier : 1) — Vitesse }
+35% d'Augmentation de la Vitesse de déplacement
+{ Préfixe : « du Djinn » (Palier : 2) }
+38(33-38)% d'Augmentation du Bouclier d'énergie
++65(64-94) de Seuil d'Étourdissement
+{ Préfixe : « Viriles » (Palier : 2) — Vie }
++104(100-119) de Vie maximale
+{ Suffixe : « du Virtuose » (Palier : 1) — Attribut }
++31(31-33) d'Intelligence
+{ Suffixe : « du Maelström » (Palier : 3) — Élémentaire, Foudre, Résistance }
++35(31-35)% à la Résistance à la foudre
+{ Artisanat Suffixe : « de l'Ours polaire » (Palier : 3) — Élémentaire, Froid, Résistance }
++34(31-35)% à la Résistance au froid
+--------
+Corrompu
+--------
+Commentaire: ~b/o 26 divine

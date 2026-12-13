@@ -1,0 +1,27 @@
+Classe d'objet: Armures
+Rareté: Unique
+Étreinte du Paria
+Cotte de mailles dissimulée
+--------
+Armure: 183 (augmented)
+Score d'Évasion: 162 (augmented)
+--------
+Prérequis : Niveau 26, 25 For, 25 Dex
+--------
+Châsses: S S 
+--------
+Niveau de l'objet: 76
+--------
+{ Modificateur d'Objet unique — Armure, Évasion }
+51(50-80)% d'Augmentation de l'Armure et de l'Évasion
+{ Modificateur d'Objet unique — Vie }
+12(10-15) de Vie Régénérée par seconde
+{ Modificateur d'Objet unique }
++50 d'Esprit
+{ Modificateur d'Objet unique — Attribut }
++12(10-15) à tous les Attributs
+{ Modificateur d'Objet unique — Mana }
+Les Coûts en Mana ont 30(20-40)% d'Augmentation d'Efficacité
+--------
+Son isolement lui avait d'autant plus appris
+à apprécier leur compagnie.
