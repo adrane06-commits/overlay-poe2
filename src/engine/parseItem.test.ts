@@ -269,6 +269,11 @@ describe('mods « de Sang » de la ligue de la 1.0 (Fioles de sang)', () => {
     expect(parseItem(blood('Immunité à la Frigorification', '{ Suffixe : « du Sang » (Palier : 1) }'), d10, fr).modIds).toContain('Boots_dex_int/ConquerorsBootsImmuneToChill1');
     expect(d10.classes.find((c) => c.id === 'Boots_dex_int')!.pools.normal.suffixes.some((id) => id.includes('Conquerors'))).toBe(false);
   });
+  it('textes français d’Exiled Exchange 2 quand le site d’échange n’en a pas (ceinture : emplacement de charme)', () => {
+    const belt = fixture('ceinture-normale.txt').replace('Rareté: Normal\nCeinture lourde', 'Rareté: Rare\nÉtreinte Sanglante\nCeinture lourde')
+      + '--------\n{ Fissuré Suffixe : « du Sang » }\n+1 Emplacement de Charme\n';
+    expect(parseItem(belt, d10, fr).modIds).toEqual(['Belts/ConquerorsBeltAdditionalCharmSlot1']);
+  });
   it('un mod de Sang d’une autre classe n’est pas pris', () => {
     expect(() => parseItem(blood("# au Niveau de toutes les Gemmes d'Aptitude de Vent".replace('#', '+1')), d10, fr)).toThrow(/introuvable/);
   });

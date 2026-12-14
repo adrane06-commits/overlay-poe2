@@ -5,7 +5,7 @@
 // site d'échange officiel (www. et fr.pathofexile.com/api/trade2/data/stats), reliés par le texte anglais du mod.
 // Usage : node scripts/fetch-league.ts   → data/patches/1.0.0/conquerors.json
 import { writeFile } from 'node:fs/promises';
-import { loadPatch } from '../src/engine/loadPatch.ts';
+import { loadLang, loadPatch } from '../src/engine/loadPatch.ts';
 
 const REPOE_COMMIT = '5fd57bd592f1d08a9768e3283aa14ba7fbc71511'; // même commit que scripts/fetch-data.ts (jeu 1.0.0.2.8)
 const get = async (url: string) => {
@@ -26,6 +26,10 @@ const strip = (t: string) => t.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace
 const tmpl = (t: string) => strip(t).replace(/[+-]?(\(-?[\d.]+--?[\d.]+\)|\d+(\.\d+)?)/g, '#');
 
 const data = loadPatch('1.0.0');
+// secours : stats dont Exiled Exchange 2 a déjà un texte français (data/lang/fr.json) ; le mod est alors reconnu par ce texte
+const known = new Set(Object.values(loadLang('fr').stats).flat());
+// le site écrit le singulier (« Impales # time ») là où le mod du jeu a le pluriel
+const find = (t: string) => byEn.get(t) ?? byEn.get(t.replace(/\b(times|seconds)\b/g, (w) => w.slice(0, -1)));
 const classes: Record<string, any[]> = {};
 const stats: Record<string, string[]> = {}; // texte français du jeu (un par ligne) → ids de stats du mod
 let linked = 0;
@@ -33,12 +37,13 @@ const missing: string[] = [];
 for (const [key, m] of repoe.filter(([, m]) => m.domain === 'conquerors')) {
   const full = tmpl(m.text ?? '');
   // le site garde parfois deux lignes du jeu en un texte (« … can\nalso be Boosted … »)
-  const ids = full && (byEn.has(full) ? [byEn.get(full)!] : full.split('\n').map((l) => byEn.get(l)));
-  if (!ids || !ids.every(Boolean)) { missing.push(`${key} : ${full.replace(/\n/g, ' / ') || '(sans texte)'}`); continue; }
+  const ids = full ? (find(full) ? [find(full)] : full.split('\n').map(find)) : [];
+  const statIds: string[] = m.stats.map((s: any) => s.id);
+  const viaTrade = ids.length > 0 && ids.every(Boolean);
+  if (!viaTrade && !(full && statIds.every((s) => known.has(s)))) { missing.push(`${key} : ${full.replace(/\n/g, ' / ') || '(sans texte)'}`); continue; }
   linked++;
-  const statIds = m.stats.map((s: any) => s.id);
   // shortcut: chaque ligne pointe vers toutes les stats du mod (le site ne dit pas laquelle) ; suffit pour reconnaître le mod
-  for (const id of ids as string[]) for (const line of fr.get(id)!.split('\n')) stats[line] ??= statIds;
+  if (viaTrade) for (const id of ids as string[]) for (const line of fr.get(id)!.split('\n')) stats[line] ??= statIds;
   for (const cls of data.classes) {
     const base = cls.bases.find((b) => data.corruption.bases[b]);
     const tags = base ? data.corruption.bases[base]!.tags : [];

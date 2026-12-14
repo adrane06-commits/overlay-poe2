@@ -919,6 +919,35 @@
     ]
    },
    {
+    "id": "Daggers/ConquerorsDaggerAmbushingCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBloodFromAmbush",
+    "families": [
+     "CorruptedBloodFromAmbush"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Ambushing Hits inflict Corrupted Blood equal to #% of Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        30,
+        50
+       ]
+      ],
+      "stats": [
+       "ambushing_strikes_inflict_corrupted_blood_%_damage_dealt"
+      ]
+     }
+    ]
+   },
+   {
     "id": "Daggers/ConquerorsGrantsTriggerToxicPustuleOnPoison1",
     "type": "suffix",
     "family": "GrantedSkill",
@@ -2086,6 +2115,35 @@
     ]
    },
    {
+    "id": "OneHand_Maces/ConquerorsMaceSlamsInflictImpales1",
+    "type": "suffix",
+    "family": "SlamsInflictImpales",
+    "families": [
+     "SlamsInflictImpales"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Impales # times on Hit with Slam Skills",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        2
+       ]
+      ],
+      "stats": [
+       "local_slams_inflict_X_impales"
+      ]
+     }
+    ]
+   },
+   {
     "id": "OneHand_Maces/ConquerorsGrantsSpendEnduranceChargeToTriggerCraterOnSlamLanding1",
     "type": "suffix",
     "family": "GrantedSkill",
@@ -2265,6 +2323,35 @@
     ]
    },
    {
+    "id": "Quarterstaves/ConquerorsQuarterstaffDazeOnHitChance1",
+    "type": "suffix",
+    "family": "DazeBuildup",
+    "families": [
+     "DazeBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "#% chance to Daze on Hit",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        20
+       ]
+      ],
+      "stats": [
+       "base_chance_to_daze_%"
+      ]
+     }
+    ]
+   },
+   {
     "id": "Quarterstaves/ConquerorsGrantsTriggerIceFragmentsOnHitVsFrozenEnemy1",
     "type": "suffix",
     "family": "GrantedSkill",
@@ -2359,6 +2446,35 @@
       "ranges": [],
       "stats": [
        "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "TwoHand_Maces/ConquerorsMaceSlamsInflictImpales1",
+    "type": "suffix",
+    "family": "SlamsInflictImpales",
+    "families": [
+     "SlamsInflictImpales"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Impales # times on Hit with Slam Skills",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        2
+       ]
+      ],
+      "stats": [
+       "local_slams_inflict_X_impales"
       ]
      }
     ]
@@ -2492,6 +2608,34 @@
    }
   ],
   "Bows": [
+   {
+    "id": "Bows/ConquerorsBowPoisonOnHit1",
+    "type": "suffix",
+    "family": "ChanceToPoisonWithAttacks",
+    "families": [
+     "ChanceToPoisonWithAttacks"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "poison",
+     "conquerors_karui_mod",
+     "chaos",
+     "attack",
+     "ailment"
+    ],
+    "text": "Always Poison on Hit with Attacks",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "chance_to_poison_on_hit_with_attacks_%"
+      ]
+     }
+    ]
+   },
    {
     "id": "Bows/ConquerorsBowNaturesArchonOnOvergrow1",
     "type": "suffix",
@@ -3708,6 +3852,35 @@
     ]
    },
    {
+    "id": "Gloves_dex/ConquerorsGlovesApplyHauntedOnBlind1",
+    "type": "suffix",
+    "family": "ApplyHauntedOnBlind",
+    "families": [
+     "ApplyHauntedOnBlind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        6000,
+        6000
+       ]
+      ],
+      "stats": [
+       "apply_haunted_for_x_ms_on_blind"
+      ]
+     }
+    ]
+   },
+   {
     "id": "Gloves_dex/ConquerorsGlovesBlindEffect1",
     "type": "suffix",
     "family": "BlindEffect",
@@ -3787,6 +3960,35 @@
       "ranges": [],
       "stats": [
        "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_dex_int/ConquerorsGlovesApplyHauntedOnBlind1",
+    "type": "suffix",
+    "family": "ApplyHauntedOnBlind",
+    "families": [
+     "ApplyHauntedOnBlind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        6000,
+        6000
+       ]
+      ],
+      "stats": [
+       "apply_haunted_for_x_ms_on_blind"
       ]
      }
     ]
@@ -3876,6 +4078,35 @@
     ]
    },
    {
+    "id": "Gloves_int/ConquerorsGlovesApplyHauntedOnBlind1",
+    "type": "suffix",
+    "family": "ApplyHauntedOnBlind",
+    "families": [
+     "ApplyHauntedOnBlind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        6000,
+        6000
+       ]
+      ],
+      "stats": [
+       "apply_haunted_for_x_ms_on_blind"
+      ]
+     }
+    ]
+   },
+   {
     "id": "Gloves_int/ConquerorsGlovesBlindEffect1",
     "type": "suffix",
     "family": "BlindEffect",
@@ -3955,6 +4186,35 @@
       "ranges": [],
       "stats": [
        "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str/ConquerorsGlovesApplyHauntedOnBlind1",
+    "type": "suffix",
+    "family": "ApplyHauntedOnBlind",
+    "families": [
+     "ApplyHauntedOnBlind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        6000,
+        6000
+       ]
+      ],
+      "stats": [
+       "apply_haunted_for_x_ms_on_blind"
       ]
      }
     ]
@@ -4044,6 +4304,35 @@
     ]
    },
    {
+    "id": "Gloves_str_dex/ConquerorsGlovesApplyHauntedOnBlind1",
+    "type": "suffix",
+    "family": "ApplyHauntedOnBlind",
+    "families": [
+     "ApplyHauntedOnBlind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        6000,
+        6000
+       ]
+      ],
+      "stats": [
+       "apply_haunted_for_x_ms_on_blind"
+      ]
+     }
+    ]
+   },
+   {
     "id": "Gloves_str_dex/ConquerorsGlovesBlindEffect1",
     "type": "suffix",
     "family": "BlindEffect",
@@ -4123,6 +4412,35 @@
       "ranges": [],
       "stats": [
        "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str_int/ConquerorsGlovesApplyHauntedOnBlind1",
+    "type": "suffix",
+    "family": "ApplyHauntedOnBlind",
+    "families": [
+     "ApplyHauntedOnBlind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        6000,
+        6000
+       ]
+      ],
+      "stats": [
+       "apply_haunted_for_x_ms_on_blind"
       ]
      }
     ]
@@ -4751,6 +5069,30 @@
     ]
    },
    {
+    "id": "Belts/ConquerorsBeltMagebloodLegacy1",
+    "type": "suffix",
+    "family": "MagesLegacy",
+    "families": [
+     "MagesLegacy"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Legacy of Legacy of &lt;Utility Flask&gt;",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "local_unique_mages_legacy_1"
+      ]
+     }
+    ]
+   },
+   {
     "id": "Belts/ConquerorsBeltGrantsTriggerBloodNovaOnUsingLifeFlask1",
     "type": "suffix",
     "family": "GrantedSkill",
@@ -4770,6 +5112,36 @@
       "ranges": [],
       "stats": [
        "display_trigger_blood_nova_on_using_life_flask"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Belts/ConquerorsBeltAdditionalCharmSlot1",
+    "type": "suffix",
+    "family": "AdditionalCharm",
+    "families": [
+     "AdditionalCharm"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "charm",
+     "conquerors_vampire_mod"
+    ],
+    "text": "+1 Charm Slot",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "num_charm_slots"
       ]
      }
     ]
@@ -4860,6 +5232,9 @@
   "Les Frappes infligent des Dégâts collatéraux": [
    "melee_splash"
   ],
+  "Impales # time on Hit with Slam Skills": [
+   "local_slams_inflict_X_impales"
+  ],
   "#% chance to double Projectiles of Merging Skills": [
    "merging_skills_%_chance_to_fire_doubled_amount_of_projectiles"
   ],
@@ -4901,6 +5276,9 @@
   ],
   "Vos Touches critiques ont Coup de grâce": [
    "crits_have_culling_strike"
+  ],
+  "Inflict Haunted for # second on Blinding an enemy": [
+   "apply_haunted_for_x_ms_on_blind"
   ],
   "L'Aveuglement a #% d'Augmentation d'Effet": [
    "blind_effect_+%"
@@ -4962,15 +5340,8 @@
  },
  "missing": [
   "ConquerorsAmuletNewDazeOnBlind1 : (sans texte)",
-  "ConquerorsDaggerAmbushingCorruptedBlood1 : Ambushing Hits inflict Corrupted Blood equal to #% of Damage",
-  "ConquerorsMaceSlamsInflictImpales1 : Impales # times on Hit with Slam Skills",
-  "ConquerorsBowPoisonOnHit1 : Always Poison on Hit with Attacks",
-  "ConquerorsQuarterstaffDazeOnHitChance1 : #% chance to Daze on Hit",
-  "ConquerorsGlovesApplyHauntedOnBlind1 : Inflict Haunted for # seconds on Blinding an enemy",
   "ConquerorsSceptrePuppetMasterEffect1 : #% increased Effect of Puppet Master",
   "ConquerorsSceptreAlliesGainRage1 : (sans texte)",
-  "ConquerorsBeltMagebloodLegacy1 : Legacy of Legacy of &lt;Utility Flask&gt;",
-  "ConquerorsBeltAdditionalCharmSlot1 : # Charm Slot",
   "ConquerorsGrantsTriggerBoneShrapnelOnPin1 : Trigger Bone Shrapnel when Pinning an enemy",
   "ConquerorsGrantsSpendFrenzyChargeToTriggerBuriedBladeOnHit1 : Spend a Frenzy Charge if able when Hitting an enemy to Trigger Buried Blade"
  ]
