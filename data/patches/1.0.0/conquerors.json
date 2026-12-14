@@ -1,0 +1,4977 @@
+{
+ "source": "https://github.com/repoe-fork/poe2/tree/5fd57bd592f1d08a9768e3283aa14ba7fbc71511/data (mods.json) ; textes : API du site d'échange officiel, 2026-12-14",
+ "classes": {
+  "Rings": [
+   {
+    "id": "Rings/ConquerorsMarakethRingWindSkillLevel1",
+    "type": "suffix",
+    "family": "IncreaseSocketedGemLevel",
+    "families": [
+     "IncreaseSocketedGemLevel"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod",
+     "gem"
+    ],
+    "text": "+1 to Level of all Wind Skill Gems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "wind_skill_gem_level_+"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Rings/ConquerorsMarakethRingEnemyStormElementalResistance1",
+    "type": "suffix",
+    "family": "EnemyElementalResistanceInStorms",
+    "families": [
+     "EnemyElementalResistanceInStorms"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "Enemies in your Storms have -#% to all Elemental Resistances",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -25,
+        -15
+       ]
+      ],
+      "stats": [
+       "enemies_in_your_storms_have_resist_all_elements_%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Rings/ConquerorsMarakethRingSkillSpeedInStorm1",
+    "type": "suffix",
+    "family": "IncreasedSkillSpeed",
+    "families": [
+     "IncreasedSkillSpeed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "#% increased Skill Speed while in Storm Skills you use yourself",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        12
+       ]
+      ],
+      "stats": [
+       "skill_speed_+%_while_in_storm_skills_you_use_yourself"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Rings/ConquerorsMarakethRingBreakArmourOnStun1",
+    "type": "suffix",
+    "family": "ArmourBreak",
+    "families": [
+     "ArmourBreak"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "Break #% of Armour on Heavy Stunning an Enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        25
+       ]
+      ],
+      "stats": [
+       "armour_break_%_of_armour_on_heavy_stunning"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Rings/ConquerorsMarakethRingReservationEfficiency1",
+    "type": "suffix",
+    "family": "ReducedManaReservationsCost",
+    "families": [
+     "ReducedManaReservationsCost"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "#% increased Reservation Efficiency of Skills",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "base_reservation_efficiency_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Amulets": [
+   {
+    "id": "Amulets/ConquerorsAmuletUnleash1",
+    "type": "suffix",
+    "family": "ConquerorsAmuletUnleash1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod",
+     "conquerors_vampire_mod"
+    ],
+    "text": "Grants Skill: Unleash",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_unleash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletImpurty1",
+    "type": "suffix",
+    "family": "ConquerorsAmuletImpurty1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod",
+     "conquerors_vampire_mod"
+    ],
+    "text": "Grants Skill: Impurity",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_impurity"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletSpellslinger1",
+    "type": "suffix",
+    "family": "ConquerorsAmuletSpellslinger1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "Grants Skill: Spellslinger",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_spellslinger"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletSigilOfPower1",
+    "type": "suffix",
+    "family": "ConquerorsAmuletSigilOfPower1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "Grants Skill: Sigil of Power",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_sigil_of_power"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletBloodGroundBoost1",
+    "type": "suffix",
+    "family": "BloodGround",
+    "families": [
+     "BloodGround"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Skills which can be boosted by Elemental Ground Surfaces can\nalso be Boosted by Blood Ground",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "skills_boosted_by_elemental_ground_effects_can_also_be_boosted_by_blood_ground"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletOpeningStrikeLeech1",
+    "type": "suffix",
+    "family": "LifeLeech",
+    "families": [
+     "LifeLeech"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Opening Blows Leech 1% of Physical Attack Damage as Life",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        100,
+        100
+       ]
+      ],
+      "stats": [
+       "base_life_leech_from_physical_attack_damage_permyriad_on_opening_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletBlindOnWarcry1",
+    "type": "suffix",
+    "family": "Blind",
+    "families": [
+     "Blind"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod"
+    ],
+    "text": "Warcries inflict Blind",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "warcries_inflict_blind"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletGainDarknessChaosSkills1",
+    "type": "suffix",
+    "family": "GainDarkness",
+    "families": [
+     "GainDarkness"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Gain 1 Darkness on Hit with Chaos Skills",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "gain_X_darkness_on_hit_with_chaos_skills"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Amulets/ConquerorsAmuletWarcrySkillLevels1",
+    "type": "suffix",
+    "family": "IncreaseSocketedGemLevel",
+    "families": [
+     "IncreaseSocketedGemLevel"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_maraketh_mod",
+     "gem"
+    ],
+    "text": "+# to Level of all Warcry Skill Gems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        2,
+        3
+       ]
+      ],
+      "stats": [
+       "warcry_skill_gem_level_+"
+      ]
+     }
+    ]
+   }
+  ],
+  "Helmets_dex": [
+   {
+    "id": "Helmets_dex/ConquerorsHelmetVampireShrines1",
+    "type": "suffix",
+    "family": "ShrinesBecomeVampireShrines",
+    "families": [
+     "ShrinesBecomeVampireShrines"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_dex/ConquerorsHelmetReducedCurseDuration1",
+    "type": "suffix",
+    "family": "CurseDuration",
+    "families": [
+     "CurseDuration"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "caster",
+     "curse"
+    ],
+    "text": "Curse Skills have #% increased Skill Effect Duration",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -30,
+        50
+       ]
+      ],
+      "stats": [
+       "curse_skill_effect_duration_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_dex/ConquerorsHelmetGainGloryOnWarcry1",
+    "type": "suffix",
+    "family": "GloryOnWarcry",
+    "families": [
+     "GloryOnWarcry"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Skills generate # Glory when you Warcry",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        3,
+        5
+       ]
+      ],
+      "stats": [
+       "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Helmets_dex_int": [
+   {
+    "id": "Helmets_dex_int/ConquerorsHelmetVampireShrines1",
+    "type": "suffix",
+    "family": "ShrinesBecomeVampireShrines",
+    "families": [
+     "ShrinesBecomeVampireShrines"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_dex_int/ConquerorsHelmetReducedCurseDuration1",
+    "type": "suffix",
+    "family": "CurseDuration",
+    "families": [
+     "CurseDuration"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "caster",
+     "curse"
+    ],
+    "text": "Curse Skills have #% increased Skill Effect Duration",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -30,
+        50
+       ]
+      ],
+      "stats": [
+       "curse_skill_effect_duration_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_dex_int/ConquerorsHelmetGainGloryOnWarcry1",
+    "type": "suffix",
+    "family": "GloryOnWarcry",
+    "families": [
+     "GloryOnWarcry"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Skills generate # Glory when you Warcry",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        3,
+        5
+       ]
+      ],
+      "stats": [
+       "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Helmets_int": [
+   {
+    "id": "Helmets_int/ConquerorsHelmetVampireShrines1",
+    "type": "suffix",
+    "family": "ShrinesBecomeVampireShrines",
+    "families": [
+     "ShrinesBecomeVampireShrines"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_int/ConquerorsHelmetReducedCurseDuration1",
+    "type": "suffix",
+    "family": "CurseDuration",
+    "families": [
+     "CurseDuration"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "caster",
+     "curse"
+    ],
+    "text": "Curse Skills have #% increased Skill Effect Duration",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -30,
+        50
+       ]
+      ],
+      "stats": [
+       "curse_skill_effect_duration_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_int/ConquerorsHelmetGainGloryOnWarcry1",
+    "type": "suffix",
+    "family": "GloryOnWarcry",
+    "families": [
+     "GloryOnWarcry"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Skills generate # Glory when you Warcry",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        3,
+        5
+       ]
+      ],
+      "stats": [
+       "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Helmets_str": [
+   {
+    "id": "Helmets_str/ConquerorsHelmetVampireShrines1",
+    "type": "suffix",
+    "family": "ShrinesBecomeVampireShrines",
+    "families": [
+     "ShrinesBecomeVampireShrines"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_str/ConquerorsHelmetReducedCurseDuration1",
+    "type": "suffix",
+    "family": "CurseDuration",
+    "families": [
+     "CurseDuration"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "caster",
+     "curse"
+    ],
+    "text": "Curse Skills have #% increased Skill Effect Duration",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -30,
+        50
+       ]
+      ],
+      "stats": [
+       "curse_skill_effect_duration_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_str/ConquerorsHelmetGainGloryOnWarcry1",
+    "type": "suffix",
+    "family": "GloryOnWarcry",
+    "families": [
+     "GloryOnWarcry"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Skills generate # Glory when you Warcry",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        3,
+        5
+       ]
+      ],
+      "stats": [
+       "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Helmets_str_dex": [
+   {
+    "id": "Helmets_str_dex/ConquerorsHelmetVampireShrines1",
+    "type": "suffix",
+    "family": "ShrinesBecomeVampireShrines",
+    "families": [
+     "ShrinesBecomeVampireShrines"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_str_dex/ConquerorsHelmetReducedCurseDuration1",
+    "type": "suffix",
+    "family": "CurseDuration",
+    "families": [
+     "CurseDuration"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "caster",
+     "curse"
+    ],
+    "text": "Curse Skills have #% increased Skill Effect Duration",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -30,
+        50
+       ]
+      ],
+      "stats": [
+       "curse_skill_effect_duration_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_str_dex/ConquerorsHelmetGainGloryOnWarcry1",
+    "type": "suffix",
+    "family": "GloryOnWarcry",
+    "families": [
+     "GloryOnWarcry"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Skills generate # Glory when you Warcry",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        3,
+        5
+       ]
+      ],
+      "stats": [
+       "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Helmets_str_int": [
+   {
+    "id": "Helmets_str_int/ConquerorsHelmetVampireShrines1",
+    "type": "suffix",
+    "family": "ShrinesBecomeVampireShrines",
+    "families": [
+     "ShrinesBecomeVampireShrines"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_str_int/ConquerorsHelmetReducedCurseDuration1",
+    "type": "suffix",
+    "family": "CurseDuration",
+    "families": [
+     "CurseDuration"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "caster",
+     "curse"
+    ],
+    "text": "Curse Skills have #% increased Skill Effect Duration",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -30,
+        50
+       ]
+      ],
+      "stats": [
+       "curse_skill_effect_duration_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Helmets_str_int/ConquerorsHelmetGainGloryOnWarcry1",
+    "type": "suffix",
+    "family": "GloryOnWarcry",
+    "families": [
+     "GloryOnWarcry"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Skills generate # Glory when you Warcry",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        3,
+        5
+       ]
+      ],
+      "stats": [
+       "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Daggers": [
+   {
+    "id": "Daggers/ConquerorsDaggerEngulfInDarknessChaosSkills1",
+    "type": "suffix",
+    "family": "GainDarkness",
+    "families": [
+     "GainDarkness"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Engulf In Darkness on Hit with Chaos Skills",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_engulfed_in_darkness_on_hit_with_chaos_skills"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Daggers/ConquerorsGrantsTriggerToxicPustuleOnPoison1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Toxic Pustule when you Poison an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_toxic_pustule_on_poison"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Daggers/ConquerorsGrantsTriggerImpalingBladeOnHeavyStun1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_impaling_blade_on_heavy_stun"
+      ]
+     }
+    ]
+   }
+  ],
+  "TwoHand_Swords": [
+   {
+    "id": "TwoHand_Swords/ConquerorsSwordVampiricSandDisks1",
+    "type": "suffix",
+    "family": "VampiricSandDisks",
+    "families": [
+     "VampiricSandDisks"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Your Sand Disks are Vampiric\nTrigger Blood Pool when your Sand Disks expire",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "sand_disks_are_vampiric",
+       "sand_disk_trigger_blood_ground_on_end"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "TwoHand_Swords/ConquerorsMeleeStrikesSplash1",
+    "type": "suffix",
+    "family": "MeleeSplash",
+    "families": [
+     "MeleeSplash"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod",
+     "attack"
+    ],
+    "text": "Strikes deal Splash Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "TwoHand_Swords/ConquerorsGrantsTriggerFleshChunksOnKill1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Flesh Chunks on kill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_flesh_chunks_on_kill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "TwoHand_Swords/ConquerorsGrantsTriggerImpalingBladeOnHeavyStun1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_impaling_blade_on_heavy_stun"
+      ]
+     }
+    ]
+   }
+  ],
+  "Spears": [
+   {
+    "id": "Spears/ConquerorsSpearCorruptedBlood1",
+    "type": "suffix",
+    "family": "PhysicalDamageInflictsCorruptedBlood",
+    "families": [
+     "PhysicalDamageInflictsCorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Inflicts Corrupted Blood equal to #% of Physical Hit Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        25,
+        35
+       ]
+      ],
+      "stats": [
+       "local_inflict_%_of_physical_damage_as_corrupted_blood_on_hit"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Spears/ConquerorsMeleeStrikesSplash1",
+    "type": "suffix",
+    "family": "MeleeSplash",
+    "families": [
+     "MeleeSplash"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod",
+     "attack"
+    ],
+    "text": "Strikes deal Splash Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Spears/ConquerorsGrantsTriggerIceFragmentsOnHitVsFrozenEnemy1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_ice_fragments_on_hit_vs_frozen_enemy"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Spears/ConquerorsGrantsSpendPowerChargeToTriggerMoonbeamOnHit1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Spend a Power Charge if able when you Hit an enemy to Trigger Moonbeams",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "spend_power_charge_to_trigger_moonbeam_on_hit"
+      ]
+     }
+    ]
+   }
+  ],
+  "Staves": [
+   {
+    "id": "Staves/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Staves_chaos": [
+   {
+    "id": "Staves_chaos/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_chaos/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_chaos/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Staves_cold": [
+   {
+    "id": "Staves_cold/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_cold/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_cold/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Staves_fire": [
+   {
+    "id": "Staves_fire/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_fire/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_fire/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Staves_lightning": [
+   {
+    "id": "Staves_lightning/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_lightning/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_lightning/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Staves_physical": [
+   {
+    "id": "Staves_physical/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_physical/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Staves_physical/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Wands": [
+   {
+    "id": "Wands/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Wands_chaos": [
+   {
+    "id": "Wands_chaos/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_chaos/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_chaos/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Wands_cold": [
+   {
+    "id": "Wands_cold/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_cold/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_cold/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Wands_fire": [
+   {
+    "id": "Wands_fire/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_fire/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_fire/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Wands_lightning": [
+   {
+    "id": "Wands_lightning/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_lightning/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_lightning/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "Wands_physical": [
+   {
+    "id": "Wands_physical/ConquerorsCasterPhysicalSpellsInflictBleed1",
+    "type": "suffix",
+    "family": "PhysicalSpellsInflictBleed",
+    "families": [
+     "PhysicalSpellsInflictBleed"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Physical Spell Hits inflict Bleeding",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "physical_spells_inflict_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_physical/ConquerorsGrantsTriggerElementalDischargeOnConsumeIgnite1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "trigger_elemental_discharge_on_consume_ignite"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Wands_physical/ConquerorsGrantsTriggerAcceleratedGrowthOnDrench1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_accelerated_growth_on_drench"
+      ]
+     }
+    ]
+   }
+  ],
+  "OneHand_Maces": [
+   {
+    "id": "OneHand_Maces/ConquerorsMeleeStrikesSplash1",
+    "type": "suffix",
+    "family": "MeleeSplash",
+    "families": [
+     "MeleeSplash"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod",
+     "attack"
+    ],
+    "text": "Strikes deal Splash Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "OneHand_Maces/ConquerorsGrantsSpendEnduranceChargeToTriggerCraterOnSlamLanding1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Spend an Endurance Charge if able when you Slam to Trigger Crater",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "spend_endurance_charge_to_trigger_crater_on_slam_landing"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "OneHand_Maces/ConquerorsGrantsTriggerSkitteringStoneOnSlam1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Skittering Stone on Slam",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_skittering_stone_on_slam"
+      ]
+     }
+    ]
+   }
+  ],
+  "OneHand_Swords": [
+   {
+    "id": "OneHand_Swords/ConquerorsMeleeStrikesSplash1",
+    "type": "suffix",
+    "family": "MeleeSplash",
+    "families": [
+     "MeleeSplash"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod",
+     "attack"
+    ],
+    "text": "Strikes deal Splash Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "OneHand_Swords/ConquerorsGrantsTriggerFleshChunksOnKill1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Flesh Chunks on kill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_flesh_chunks_on_kill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "OneHand_Swords/ConquerorsGrantsTriggerImpalingBladeOnHeavyStun1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_impaling_blade_on_heavy_stun"
+      ]
+     }
+    ]
+   }
+  ],
+  "Quarterstaves": [
+   {
+    "id": "Quarterstaves/ConquerorsMeleeStrikesSplash1",
+    "type": "suffix",
+    "family": "MeleeSplash",
+    "families": [
+     "MeleeSplash"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod",
+     "attack"
+    ],
+    "text": "Strikes deal Splash Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Quarterstaves/ConquerorsQuarterstaffFreezeConsumption1",
+    "type": "suffix",
+    "family": "AdditionalFreezeConsumption",
+    "families": [
+     "AdditionalFreezeConsumption"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Freeze you inflict can be Consumed +1 times before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "freeze_consumptions_+"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Quarterstaves/ConquerorsGrantsTriggerIceFragmentsOnHitVsFrozenEnemy1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_ice_fragments_on_hit_vs_frozen_enemy"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Quarterstaves/ConquerorsGrantsSpendPowerChargeToTriggerMoonbeamOnHit1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Spend a Power Charge if able when you Hit an enemy to Trigger Moonbeams",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "spend_power_charge_to_trigger_moonbeam_on_hit"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Quarterstaves/ConquerorsGrantsTriggerSkitteringStoneOnSlam1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Skittering Stone on Slam",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_skittering_stone_on_slam"
+      ]
+     }
+    ]
+   }
+  ],
+  "TwoHand_Maces": [
+   {
+    "id": "TwoHand_Maces/ConquerorsMeleeStrikesSplash1",
+    "type": "suffix",
+    "family": "MeleeSplash",
+    "families": [
+     "MeleeSplash"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod",
+     "attack"
+    ],
+    "text": "Strikes deal Splash Damage",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "melee_splash"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "TwoHand_Maces/ConquerorsGrantsSpendEnduranceChargeToTriggerCraterOnSlamLanding1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Spend an Endurance Charge if able when you Slam to Trigger Crater",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "spend_endurance_charge_to_trigger_crater_on_slam_landing"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "TwoHand_Maces/ConquerorsGrantsTriggerSkitteringStoneOnSlam1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Skittering Stone on Slam",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_skittering_stone_on_slam"
+      ]
+     }
+    ]
+   }
+  ],
+  "Crossbows": [
+   {
+    "id": "Crossbows/ConquerorsCrossbowMergingProjectiles1",
+    "type": "suffix",
+    "family": "AdditionalProjectiles",
+    "families": [
+     "AdditionalProjectiles"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "#% chance to double Projectiles of Merging Skills",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        25
+       ]
+      ],
+      "stats": [
+       "merging_skills_%_chance_to_fire_doubled_amount_of_projectiles"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Crossbows/ConquerorsCrossbowLastBoltBleeds1",
+    "type": "suffix",
+    "family": "CrossbowLastBoltBleeds",
+    "families": [
+     "CrossbowLastBoltBleeds"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "The final bolt of Crossbow Attacks inflicts Bleeding on Hit",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crossbow_final_bolt_inflicts_bleed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Crossbows/ConquerorsGrantsTriggerIceFragmentsOnHitVsFrozenEnemy1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_ice_fragments_on_hit_vs_frozen_enemy"
+      ]
+     }
+    ]
+   }
+  ],
+  "Bows": [
+   {
+    "id": "Bows/ConquerorsBowNaturesArchonOnOvergrow1",
+    "type": "suffix",
+    "family": "ChanceToGainNaturesArchon",
+    "families": [
+     "ChanceToGainNaturesArchon"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "#% chance to gain Nature's Archon when your Plants Overgrow",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        20,
+        30
+       ]
+      ],
+      "stats": [
+       "chance_%_to_gain_archon_of_nature_on_overgrowing_plant"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Bows/ConquerorsBowAttacksRepeat1",
+    "type": "suffix",
+    "family": "RepeatAttack",
+    "families": [
+     "RepeatAttack"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Repeatable Attacks have #% chance to Repeat an additional time",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        25
+       ]
+      ],
+      "stats": [
+       "repeatable_attacks_repeat_chance_%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Bows/ConquerorsGrantsTriggerToxicPustuleOnPoison1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_karui_mod"
+    ],
+    "text": "Trigger Toxic Pustule when you Poison an enemy",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_toxic_pustule_on_poison"
+      ]
+     }
+    ]
+   }
+  ],
+  "Body_Armours_dex": [
+   {
+    "id": "Body_Armours_dex/ConquerorsBodyArmourWitheringPresence1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourWitheringPresence1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Withering Presence",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_withering_presence"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex/ConquerorsBodyArmourHeartOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourHeartOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Heart of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_heart_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex/ConquerorsBodyArmourImmuneToCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBlood",
+    "families": [
+     "CorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "bleed",
+     "conquerors_ezomyte_mod",
+     "physical",
+     "ailment"
+    ],
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "cannot_be_inflicted_by_corrupted_blood"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex/ConquerorsBodyArmourDexAppliesToEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourDexAppliesToEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        15
+       ]
+      ],
+      "stats": [
+       "elemental_damage_reduction_%_from_evasion_rating"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex/ConquerorsBodyArmourGainLifeAsEnergyShield1",
+    "type": "suffix",
+    "family": "MaximumEnergyShieldAsPercentageOfLife",
+    "families": [
+     "MaximumEnergyShieldAsPercentageOfLife"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "defences",
+     "conquerors_ezomyte_mod",
+     "energy_shield"
+    ],
+    "text": "Gain #% of maximum Life as Extra maximum Energy Shield",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "maximum_life_%_to_gain_as_maximum_energy_shield"
+      ]
+     }
+    ]
+   }
+  ],
+  "Body_Armours_dex_int": [
+   {
+    "id": "Body_Armours_dex_int/ConquerorsBodyArmourWitheringPresence1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourWitheringPresence1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Withering Presence",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_withering_presence"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex_int/ConquerorsBodyArmourHeartOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourHeartOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Heart of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_heart_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex_int/ConquerorsBodyArmourImmuneToCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBlood",
+    "families": [
+     "CorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "bleed",
+     "conquerors_ezomyte_mod",
+     "physical",
+     "ailment"
+    ],
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "cannot_be_inflicted_by_corrupted_blood"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex_int/ConquerorsBodyArmourDexAppliesToEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourDexAppliesToEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        15
+       ]
+      ],
+      "stats": [
+       "elemental_damage_reduction_%_from_evasion_rating"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex_int/ConquerorsBodyArmourManaRecoupFromEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Elemental Damage taken Recouped as Life",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "elemental_damage_taken_%_recouped_as_life"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_dex_int/ConquerorsBodyArmourGainLifeAsEnergyShield1",
+    "type": "suffix",
+    "family": "MaximumEnergyShieldAsPercentageOfLife",
+    "families": [
+     "MaximumEnergyShieldAsPercentageOfLife"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "defences",
+     "conquerors_ezomyte_mod",
+     "energy_shield"
+    ],
+    "text": "Gain #% of maximum Life as Extra maximum Energy Shield",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "maximum_life_%_to_gain_as_maximum_energy_shield"
+      ]
+     }
+    ]
+   }
+  ],
+  "Body_Armours_int": [
+   {
+    "id": "Body_Armours_int/ConquerorsBodyArmourWitheringPresence1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourWitheringPresence1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Withering Presence",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_withering_presence"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_int/ConquerorsBodyArmourHeartOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourHeartOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Heart of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_heart_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_int/ConquerorsBodyArmourImmuneToCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBlood",
+    "families": [
+     "CorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "bleed",
+     "conquerors_ezomyte_mod",
+     "physical",
+     "ailment"
+    ],
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "cannot_be_inflicted_by_corrupted_blood"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_int/ConquerorsBodyArmourManaRecoupFromEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Elemental Damage taken Recouped as Life",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "elemental_damage_taken_%_recouped_as_life"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_int/ConquerorsBodyArmourGainLifeAsEnergyShield1",
+    "type": "suffix",
+    "family": "MaximumEnergyShieldAsPercentageOfLife",
+    "families": [
+     "MaximumEnergyShieldAsPercentageOfLife"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "defences",
+     "conquerors_ezomyte_mod",
+     "energy_shield"
+    ],
+    "text": "Gain #% of maximum Life as Extra maximum Energy Shield",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "maximum_life_%_to_gain_as_maximum_energy_shield"
+      ]
+     }
+    ]
+   }
+  ],
+  "Body_Armours_str": [
+   {
+    "id": "Body_Armours_str/ConquerorsBodyArmourWitheringPresence1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourWitheringPresence1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Withering Presence",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_withering_presence"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str/ConquerorsBodyArmourHeartOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourHeartOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Heart of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_heart_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str/ConquerorsBodyArmourImmuneToCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBlood",
+    "families": [
+     "CorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "bleed",
+     "conquerors_ezomyte_mod",
+     "physical",
+     "ailment"
+    ],
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "cannot_be_inflicted_by_corrupted_blood"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str/ConquerorsBodyArmourAvoidArmourBreak1",
+    "type": "suffix",
+    "family": "ArmourBreakTaken",
+    "families": [
+     "ArmourBreakTaken"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "100% reduced Armour Break taken",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -100,
+        -100
+       ]
+      ],
+      "stats": [
+       "armour_break_taken_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str/ConquerorsBodyArmourGainLifeAsEnergyShield1",
+    "type": "suffix",
+    "family": "MaximumEnergyShieldAsPercentageOfLife",
+    "families": [
+     "MaximumEnergyShieldAsPercentageOfLife"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "defences",
+     "conquerors_ezomyte_mod",
+     "energy_shield"
+    ],
+    "text": "Gain #% of maximum Life as Extra maximum Energy Shield",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "maximum_life_%_to_gain_as_maximum_energy_shield"
+      ]
+     }
+    ]
+   }
+  ],
+  "Body_Armours_str_dex": [
+   {
+    "id": "Body_Armours_str_dex/ConquerorsBodyArmourWitheringPresence1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourWitheringPresence1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Withering Presence",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_withering_presence"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_dex/ConquerorsBodyArmourHeartOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourHeartOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Heart of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_heart_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_dex/ConquerorsBodyArmourImmuneToCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBlood",
+    "families": [
+     "CorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "bleed",
+     "conquerors_ezomyte_mod",
+     "physical",
+     "ailment"
+    ],
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "cannot_be_inflicted_by_corrupted_blood"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_dex/ConquerorsBodyArmourAvoidArmourBreak1",
+    "type": "suffix",
+    "family": "ArmourBreakTaken",
+    "families": [
+     "ArmourBreakTaken"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "100% reduced Armour Break taken",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -100,
+        -100
+       ]
+      ],
+      "stats": [
+       "armour_break_taken_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_dex/ConquerorsBodyArmourDexAppliesToEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourDexAppliesToEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        15
+       ]
+      ],
+      "stats": [
+       "elemental_damage_reduction_%_from_evasion_rating"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_dex/ConquerorsBodyArmourGainLifeAsEnergyShield1",
+    "type": "suffix",
+    "family": "MaximumEnergyShieldAsPercentageOfLife",
+    "families": [
+     "MaximumEnergyShieldAsPercentageOfLife"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "defences",
+     "conquerors_ezomyte_mod",
+     "energy_shield"
+    ],
+    "text": "Gain #% of maximum Life as Extra maximum Energy Shield",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "maximum_life_%_to_gain_as_maximum_energy_shield"
+      ]
+     }
+    ]
+   }
+  ],
+  "Body_Armours_str_int": [
+   {
+    "id": "Body_Armours_str_int/ConquerorsBodyArmourWitheringPresence1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourWitheringPresence1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Withering Presence",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_withering_presence"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_int/ConquerorsBodyArmourHeartOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourHeartOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Heart of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_heart_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_int/ConquerorsBodyArmourImmuneToCorruptedBlood1",
+    "type": "suffix",
+    "family": "CorruptedBlood",
+    "families": [
+     "CorruptedBlood"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "bleed",
+     "conquerors_ezomyte_mod",
+     "physical",
+     "ailment"
+    ],
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "cannot_be_inflicted_by_corrupted_blood"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_int/ConquerorsBodyArmourAvoidArmourBreak1",
+    "type": "suffix",
+    "family": "ArmourBreakTaken",
+    "families": [
+     "ArmourBreakTaken"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "100% reduced Armour Break taken",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -100,
+        -100
+       ]
+      ],
+      "stats": [
+       "armour_break_taken_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_int/ConquerorsBodyArmourManaRecoupFromEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Elemental Damage taken Recouped as Life",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "elemental_damage_taken_%_recouped_as_life"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Body_Armours_str_int/ConquerorsBodyArmourGainLifeAsEnergyShield1",
+    "type": "suffix",
+    "family": "MaximumEnergyShieldAsPercentageOfLife",
+    "families": [
+     "MaximumEnergyShieldAsPercentageOfLife"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "defences",
+     "conquerors_ezomyte_mod",
+     "energy_shield"
+    ],
+    "text": "Gain #% of maximum Life as Extra maximum Energy Shield",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        5,
+        10
+       ]
+      ],
+      "stats": [
+       "maximum_life_%_to_gain_as_maximum_energy_shield"
+      ]
+     }
+    ]
+   }
+  ],
+  "Crest_Shields": [
+   {
+    "id": "Crest_Shields/ConquerorsBodyArmourAvoidArmourBreak1",
+    "type": "suffix",
+    "family": "ArmourBreakTaken",
+    "families": [
+     "ArmourBreakTaken"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "100% reduced Armour Break taken",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -100,
+        -100
+       ]
+      ],
+      "stats": [
+       "armour_break_taken_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Crest_Shields/ConquerorsBodyArmourManaRecoupFromEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Elemental Damage taken Recouped as Life",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "elemental_damage_taken_%_recouped_as_life"
+      ]
+     }
+    ]
+   }
+  ],
+  "Targes": [
+   {
+    "id": "Targes/ConquerorsBodyArmourAvoidArmourBreak1",
+    "type": "suffix",
+    "family": "ArmourBreakTaken",
+    "families": [
+     "ArmourBreakTaken"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "100% reduced Armour Break taken",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -100,
+        -100
+       ]
+      ],
+      "stats": [
+       "armour_break_taken_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Targes/ConquerorsBodyArmourDexAppliesToEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourDexAppliesToEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        15
+       ]
+      ],
+      "stats": [
+       "elemental_damage_reduction_%_from_evasion_rating"
+      ]
+     }
+    ]
+   }
+  ],
+  "Tower_Shields": [
+   {
+    "id": "Tower_Shields/ConquerorsBodyArmourAvoidArmourBreak1",
+    "type": "suffix",
+    "family": "ArmourBreakTaken",
+    "families": [
+     "ArmourBreakTaken"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "100% reduced Armour Break taken",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        -100,
+        -100
+       ]
+      ],
+      "stats": [
+       "armour_break_taken_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Bucklers": [
+   {
+    "id": "Bucklers/ConquerorsBodyArmourDexAppliesToEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourDexAppliesToEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        10,
+        15
+       ]
+      ],
+      "stats": [
+       "elemental_damage_reduction_%_from_evasion_rating"
+      ]
+     }
+    ]
+   }
+  ],
+  "Foci": [
+   {
+    "id": "Foci/ConquerorsBodyArmourManaRecoupFromEle1",
+    "type": "suffix",
+    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% of Elemental Damage taken Recouped as Life",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "elemental_damage_taken_%_recouped_as_life"
+      ]
+     }
+    ]
+   }
+  ],
+  "Gloves_dex": [
+   {
+    "id": "Gloves_dex/ConquerorsGlovesPinConsumption1",
+    "type": "suffix",
+    "family": "PinBuildup",
+    "families": [
+     "PinBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "pinned_consumptions_+_vs_rare_or_unique_enemies"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_dex/ConquerorsGlovesCriticalCullingStrike1",
+    "type": "suffix",
+    "family": "CullingStrikeOnCriticalHit",
+    "families": [
+     "CullingStrikeOnCriticalHit"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Critical Strikes have Culling Strike",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_dex/ConquerorsGlovesBlindEffect1",
+    "type": "suffix",
+    "family": "BlindEffect",
+    "families": [
+     "BlindEffect"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Blind Effect",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        40,
+        50
+       ]
+      ],
+      "stats": [
+       "blind_effect_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Gloves_dex_int": [
+   {
+    "id": "Gloves_dex_int/ConquerorsGlovesPinConsumption1",
+    "type": "suffix",
+    "family": "PinBuildup",
+    "families": [
+     "PinBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "pinned_consumptions_+_vs_rare_or_unique_enemies"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_dex_int/ConquerorsGlovesCriticalCullingStrike1",
+    "type": "suffix",
+    "family": "CullingStrikeOnCriticalHit",
+    "families": [
+     "CullingStrikeOnCriticalHit"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Critical Strikes have Culling Strike",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_dex_int/ConquerorsGlovesBlindEffect1",
+    "type": "suffix",
+    "family": "BlindEffect",
+    "families": [
+     "BlindEffect"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Blind Effect",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        40,
+        50
+       ]
+      ],
+      "stats": [
+       "blind_effect_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Gloves_int": [
+   {
+    "id": "Gloves_int/ConquerorsGlovesPinConsumption1",
+    "type": "suffix",
+    "family": "PinBuildup",
+    "families": [
+     "PinBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "pinned_consumptions_+_vs_rare_or_unique_enemies"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_int/ConquerorsGlovesCriticalCullingStrike1",
+    "type": "suffix",
+    "family": "CullingStrikeOnCriticalHit",
+    "families": [
+     "CullingStrikeOnCriticalHit"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Critical Strikes have Culling Strike",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_int/ConquerorsGlovesBlindEffect1",
+    "type": "suffix",
+    "family": "BlindEffect",
+    "families": [
+     "BlindEffect"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Blind Effect",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        40,
+        50
+       ]
+      ],
+      "stats": [
+       "blind_effect_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Gloves_str": [
+   {
+    "id": "Gloves_str/ConquerorsGlovesPinConsumption1",
+    "type": "suffix",
+    "family": "PinBuildup",
+    "families": [
+     "PinBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "pinned_consumptions_+_vs_rare_or_unique_enemies"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str/ConquerorsGlovesCriticalCullingStrike1",
+    "type": "suffix",
+    "family": "CullingStrikeOnCriticalHit",
+    "families": [
+     "CullingStrikeOnCriticalHit"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Critical Strikes have Culling Strike",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str/ConquerorsGlovesBlindEffect1",
+    "type": "suffix",
+    "family": "BlindEffect",
+    "families": [
+     "BlindEffect"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Blind Effect",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        40,
+        50
+       ]
+      ],
+      "stats": [
+       "blind_effect_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Gloves_str_dex": [
+   {
+    "id": "Gloves_str_dex/ConquerorsGlovesPinConsumption1",
+    "type": "suffix",
+    "family": "PinBuildup",
+    "families": [
+     "PinBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "pinned_consumptions_+_vs_rare_or_unique_enemies"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str_dex/ConquerorsGlovesCriticalCullingStrike1",
+    "type": "suffix",
+    "family": "CullingStrikeOnCriticalHit",
+    "families": [
+     "CullingStrikeOnCriticalHit"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Critical Strikes have Culling Strike",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str_dex/ConquerorsGlovesBlindEffect1",
+    "type": "suffix",
+    "family": "BlindEffect",
+    "families": [
+     "BlindEffect"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Blind Effect",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        40,
+        50
+       ]
+      ],
+      "stats": [
+       "blind_effect_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Gloves_str_int": [
+   {
+    "id": "Gloves_str_int/ConquerorsGlovesPinConsumption1",
+    "type": "suffix",
+    "family": "PinBuildup",
+    "families": [
+     "PinBuildup"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "pinned_consumptions_+_vs_rare_or_unique_enemies"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str_int/ConquerorsGlovesCriticalCullingStrike1",
+    "type": "suffix",
+    "family": "CullingStrikeOnCriticalHit",
+    "families": [
+     "CullingStrikeOnCriticalHit"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Critical Strikes have Culling Strike",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "crits_have_culling_strike"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Gloves_str_int/ConquerorsGlovesBlindEffect1",
+    "type": "suffix",
+    "family": "BlindEffect",
+    "families": [
+     "BlindEffect"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Blind Effect",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        40,
+        50
+       ]
+      ],
+      "stats": [
+       "blind_effect_+%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Boots_dex": [
+   {
+    "id": "Boots_dex/ConquerorsBootsDecompose1",
+    "type": "suffix",
+    "family": "ConquerorsBootsDecompose1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Decompose",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_decompose"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_dex/ConquerorsBootsImmuneToChill1",
+    "type": "suffix",
+    "family": "ImmuneToChill",
+    "families": [
+     "ImmuneToChill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Immune to Chill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_immune_to_chill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_dex/ConquerorsBootsImmuneToFreeze1",
+    "type": "suffix",
+    "family": "CannotBeFrozen",
+    "families": [
+     "CannotBeFrozen"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Cannot be Frozen",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_cannot_be_frozen"
+      ]
+     }
+    ]
+   }
+  ],
+  "Boots_dex_int": [
+   {
+    "id": "Boots_dex_int/ConquerorsBootsDecompose1",
+    "type": "suffix",
+    "family": "ConquerorsBootsDecompose1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Decompose",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_decompose"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_dex_int/ConquerorsBootsImmuneToChill1",
+    "type": "suffix",
+    "family": "ImmuneToChill",
+    "families": [
+     "ImmuneToChill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Immune to Chill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_immune_to_chill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_dex_int/ConquerorsBootsImmuneToFreeze1",
+    "type": "suffix",
+    "family": "CannotBeFrozen",
+    "families": [
+     "CannotBeFrozen"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Cannot be Frozen",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_cannot_be_frozen"
+      ]
+     }
+    ]
+   }
+  ],
+  "Boots_int": [
+   {
+    "id": "Boots_int/ConquerorsBootsDecompose1",
+    "type": "suffix",
+    "family": "ConquerorsBootsDecompose1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Decompose",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_decompose"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_int/ConquerorsBootsImmuneToChill1",
+    "type": "suffix",
+    "family": "ImmuneToChill",
+    "families": [
+     "ImmuneToChill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Immune to Chill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_immune_to_chill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_int/ConquerorsBootsImmuneToFreeze1",
+    "type": "suffix",
+    "family": "CannotBeFrozen",
+    "families": [
+     "CannotBeFrozen"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Cannot be Frozen",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_cannot_be_frozen"
+      ]
+     }
+    ]
+   }
+  ],
+  "Boots_str": [
+   {
+    "id": "Boots_str/ConquerorsBootsDecompose1",
+    "type": "suffix",
+    "family": "ConquerorsBootsDecompose1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Decompose",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_decompose"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_str/ConquerorsBootsImmuneToChill1",
+    "type": "suffix",
+    "family": "ImmuneToChill",
+    "families": [
+     "ImmuneToChill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Immune to Chill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_immune_to_chill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_str/ConquerorsBootsImmuneToFreeze1",
+    "type": "suffix",
+    "family": "CannotBeFrozen",
+    "families": [
+     "CannotBeFrozen"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Cannot be Frozen",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_cannot_be_frozen"
+      ]
+     }
+    ]
+   }
+  ],
+  "Boots_str_dex": [
+   {
+    "id": "Boots_str_dex/ConquerorsBootsDecompose1",
+    "type": "suffix",
+    "family": "ConquerorsBootsDecompose1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Decompose",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_decompose"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_str_dex/ConquerorsBootsImmuneToChill1",
+    "type": "suffix",
+    "family": "ImmuneToChill",
+    "families": [
+     "ImmuneToChill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Immune to Chill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_immune_to_chill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_str_dex/ConquerorsBootsImmuneToFreeze1",
+    "type": "suffix",
+    "family": "CannotBeFrozen",
+    "families": [
+     "CannotBeFrozen"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Cannot be Frozen",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_cannot_be_frozen"
+      ]
+     }
+    ]
+   }
+  ],
+  "Boots_str_int": [
+   {
+    "id": "Boots_str_int/ConquerorsBootsDecompose1",
+    "type": "suffix",
+    "family": "ConquerorsBootsDecompose1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "Grants Skill: Decompose",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_decompose"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_str_int/ConquerorsBootsImmuneToChill1",
+    "type": "suffix",
+    "family": "ImmuneToChill",
+    "families": [
+     "ImmuneToChill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Immune to Chill",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_immune_to_chill"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Boots_str_int/ConquerorsBootsImmuneToFreeze1",
+    "type": "suffix",
+    "family": "CannotBeFrozen",
+    "families": [
+     "CannotBeFrozen"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "elemental",
+     "cold",
+     "ailment"
+    ],
+    "text": "Cannot be Frozen",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "base_cannot_be_frozen"
+      ]
+     }
+    ]
+   }
+  ],
+  "Belts": [
+   {
+    "id": "Belts/ConquerorsBeltPurityOfFire1",
+    "type": "suffix",
+    "family": "ConquerorsBeltPurityOfFire1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Grants Skill: Purity of Fire",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_purity_of_fire"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Belts/ConquerorsBeltPurityOfIce1",
+    "type": "suffix",
+    "family": "ConquerorsBeltPurityOfIce1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Grants Skill: Purity of Ice",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_purity_of_ice"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Belts/ConquerorsBeltPurityOfLightning1",
+    "type": "suffix",
+    "family": "ConquerorsBeltPurityOfLightning1",
+    "families": [],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Grants Skill: Purity of Lightning",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "dummy_display_conquerors_purity_of_lightning"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Belts/ConquerorsBeltLeftRingEffect1",
+    "type": "suffix",
+    "family": "RingBonuses",
+    "families": [
+     "RingBonuses"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "#% increased bonuses gained from left Equipped Ring",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "equipped_ring1_effect_of_bonuses_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Belts/ConquerorsBeltRightRingEffect1",
+    "type": "suffix",
+    "family": "RingBonuses",
+    "families": [
+     "RingBonuses"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "#% increased bonuses gained from right Equipped Ring",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        15,
+        20
+       ]
+      ],
+      "stats": [
+       "equipped_ring2_effect_of_bonuses_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Belts/ConquerorsBeltGrantsTriggerBloodNovaOnUsingLifeFlask1",
+    "type": "suffix",
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_vampire_mod"
+    ],
+    "text": "Trigger Blood Nova when you use a Life Flask",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [],
+      "stats": [
+       "display_trigger_blood_nova_on_using_life_flask"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "stats": {
+  "#% de chances Cumulatives d'extraire un Empalement supplémentaire": [
+   "surpassing_chance_%_to_extract_up_to_an_additional_impale_stack"
+  ],
+  "# au Niveau de toutes les Gemmes d'Aptitude de Vent": [
+   "wind_skill_gem_level_+"
+  ],
+  "Les Ennemis qui se trouvent dans vos Tempêtes ont #% à toutes les Résistances Élémentaires": [
+   "enemies_in_your_storms_have_resist_all_elements_%"
+  ],
+  "#% d'Augmentation de Vitesse des Aptitudes tant que vous vous trouvez dans des Aptitudes de Tempête que vous utilisez vous-même": [
+   "skill_speed_+%_while_in_storm_skills_you_use_yourself"
+  ],
+  "Brise #% de l'Armure en infligeant un Étourdissement massif à un Ennemi": [
+   "armour_break_%_of_armour_on_heavy_stunning"
+  ],
+  "#% d'Augmentation de l'Efficacité de la Réservation des Aptitudes": [
+   "base_reservation_efficiency_+%"
+  ],
+  "Grants Skill: Unleash": [
+   "dummy_display_conquerors_unleash"
+  ],
+  "Grants Skill: Impurity": [
+   "dummy_display_conquerors_impurity"
+  ],
+  "Grants Skill: Spellslinger": [
+   "dummy_display_conquerors_spellslinger"
+  ],
+  "Grants Skill: Sigil of Power": [
+   "dummy_display_conquerors_sigil_of_power"
+  ],
+  "Les Aptitudes qui peuvent être renforcées par du Sol élémentaire peuvent": [
+   "skills_boosted_by_elemental_ground_effects_can_also_be_boosted_by_blood_ground"
+  ],
+  "également être Renforcées par du Sol ensanglanté": [
+   "skills_boosted_by_elemental_ground_effects_can_also_be_boosted_by_blood_ground"
+  ],
+  "Les Coups d'ouverture Drainent #% des Dégâts d'Attaque Physiques sous forme de Vie": [
+   "base_life_leech_from_physical_attack_damage_permyriad_on_opening_strike"
+  ],
+  "Les Cris de guerre infligent l'Aveuglement": [
+   "warcries_inflict_blind"
+  ],
+  "Gain # Darkness on Hit with Chaos Skills": [
+   "gain_X_darkness_on_hit_with_chaos_skills"
+  ],
+  "# au Niveau de toutes les Gemmes d'Aptitude de Cri de guerre": [
+   "warcry_skill_gem_level_+"
+  ],
+  "Les Effets bénéfiques d'Autel que vous gagnez deviennent des Effets bénéfiques d'Autel vampirique": [
+   "shrine_buffs_on_self_are_replaced_with_vampiric_shrine_buffs"
+  ],
+  "Les Aptitudes de Malédiction ont #% d'Augmentation de Durée": [
+   "curse_skill_effect_duration_+%"
+  ],
+  "Skills generate # Glory when you Warcry": [
+   "glory_skills_generate_X_glory_when_you_warcry"
+  ],
+  "Vous Déclenchez Submersion des Ténèbres au Toucher avec les Aptitudes de Chaos": [
+   "trigger_engulfed_in_darkness_on_hit_with_chaos_skills"
+  ],
+  "Your Sand Disks are Vampiric": [
+   "sand_disks_are_vampiric",
+   "sand_disk_trigger_blood_ground_on_end"
+  ],
+  "Vous Déclenchez Mare de sang lorsque vos Disques de sable expirent": [
+   "sand_disks_are_vampiric",
+   "sand_disk_trigger_blood_ground_on_end"
+  ],
+  "Inflicts Corrupted Blood equal to #% of Physical Hit Damage": [
+   "local_inflict_%_of_physical_damage_as_corrupted_blood_on_hit"
+  ],
+  "Physical Spell Hits inflict Bleeding": [
+   "physical_spells_inflict_bleed"
+  ],
+  "Lunar Blessing remains active in Bear and Wyvern Forms": [
+   "lunar_blessing_is_allowed_in_wyvern_and_bear_form"
+  ],
+  "Walking Calamity remains active in Werewolf and Wyvern Forms": [
+   "walking_calamity_is_allowed_in_wolf_and_wyvern_form"
+  ],
+  "Les Frappes infligent des Dégâts collatéraux": [
+   "melee_splash"
+  ],
+  "#% chance to double Projectiles of Merging Skills": [
+   "merging_skills_%_chance_to_fire_doubled_amount_of_projectiles"
+  ],
+  "The final bolt of Crossbow Attacks inflicts Bleeding on Hit": [
+   "crossbow_final_bolt_inflicts_bleed"
+  ],
+  "#% de chances de gagner Archonte de la Nature lorsque vos Plantes deviennent Luxuriantes": [
+   "chance_%_to_gain_archon_of_nature_on_overgrowing_plant"
+  ],
+  "Repeatable Attacks have #% chance to Repeat an additional time": [
+   "repeatable_attacks_repeat_chance_%"
+  ],
+  "Le Gel que vous infligez peut être Consommé # fois avant d'être retiré": [
+   "freeze_consumptions_+"
+  ],
+  "Grants Skill: Withering Presence": [
+   "dummy_display_conquerors_withering_presence"
+  ],
+  "Grants Skill: Heart of Ice": [
+   "dummy_display_conquerors_heart_of_ice"
+  ],
+  "Le Sang corrompu ne peut vous être infligé": [
+   "cannot_be_inflicted_by_corrupted_blood"
+  ],
+  "#% de Réduction du Bris d'armure subis": [
+   "armour_break_taken_+%"
+  ],
+  "#% du Score d'Évasion octroie également une Réduction des Dégâts élémentaires": [
+   "elemental_damage_reduction_%_from_evasion_rating"
+  ],
+  "#% des Dégâts Élémentaires subis sont Recouvrés sous forme de Vie": [
+   "elemental_damage_taken_%_recouped_as_life"
+  ],
+  "Rajoute #% de la Vie maximale sous forme de Bouclier d'énergie": [
+   "maximum_life_%_to_gain_as_maximum_energy_shield"
+  ],
+  "Pinned you inflict on Rare or Unique targets can be Consumed # time before being removed": [
+   "pinned_consumptions_+_vs_rare_or_unique_enemies"
+  ],
+  "Vos Touches critiques ont Coup de grâce": [
+   "crits_have_culling_strike"
+  ],
+  "L'Aveuglement a #% d'Augmentation d'Effet": [
+   "blind_effect_+%"
+  ],
+  "Grants Skill: Decompose": [
+   "dummy_display_conquerors_decompose"
+  ],
+  "Immunité à la Frigorification": [
+   "base_immune_to_chill"
+  ],
+  "Vous ne pouvez pas être Gelé": [
+   "base_cannot_be_frozen"
+  ],
+  "Grants Skill: Purity of Fire": [
+   "dummy_display_conquerors_purity_of_fire"
+  ],
+  "Grants Skill: Purity of Ice": [
+   "dummy_display_conquerors_purity_of_ice"
+  ],
+  "Grants Skill: Purity of Lightning": [
+   "dummy_display_conquerors_purity_of_lightning"
+  ],
+  "#% d'Augmentation des bonus octroyés par la Bague Équipée de gauche": [
+   "equipped_ring1_effect_of_bonuses_+%"
+  ],
+  "#% d'Augmentation des bonus octroyés par la Bague Équipée de droite": [
+   "equipped_ring2_effect_of_bonuses_+%"
+  ],
+  "Trigger Blood Nova when you use a Life Flask": [
+   "display_trigger_blood_nova_on_using_life_flask"
+  ],
+  "Trigger Toxic Pustule when you Poison an enemy": [
+   "display_trigger_toxic_pustule_on_poison"
+  ],
+  "Trigger Flesh Chunks on kill": [
+   "display_trigger_flesh_chunks_on_kill"
+  ],
+  "Trigger Impaling Blade when you Heavy Stun an enemy": [
+   "display_trigger_impaling_blade_on_heavy_stun"
+  ],
+  "Trigger Ice Fragments when you Hit a Frozen enemy": [
+   "display_trigger_ice_fragments_on_hit_vs_frozen_enemy"
+  ],
+  "Trigger Elemental Discharge when you Consume Ignite": [
+   "trigger_elemental_discharge_on_consume_ignite"
+  ],
+  "Trigger Accelerated Growth when you Drench an enemy": [
+   "display_trigger_accelerated_growth_on_drench"
+  ],
+  "Spend a Power Charge if able when you Hit an enemy to Trigger Moonbeams": [
+   "spend_power_charge_to_trigger_moonbeam_on_hit"
+  ],
+  "Spend an Endurance Charge if able when you Slam to Trigger Crater": [
+   "spend_endurance_charge_to_trigger_crater_on_slam_landing"
+  ],
+  "Trigger Skittering Stone on Slam": [
+   "display_trigger_skittering_stone_on_slam"
+  ]
+ },
+ "missing": [
+  "ConquerorsAmuletNewDazeOnBlind1 : (sans texte)",
+  "ConquerorsDaggerAmbushingCorruptedBlood1 : Ambushing Hits inflict Corrupted Blood equal to #% of Damage",
+  "ConquerorsMaceSlamsInflictImpales1 : Impales # times on Hit with Slam Skills",
+  "ConquerorsBowPoisonOnHit1 : Always Poison on Hit with Attacks",
+  "ConquerorsQuarterstaffDazeOnHitChance1 : #% chance to Daze on Hit",
+  "ConquerorsGlovesApplyHauntedOnBlind1 : Inflict Haunted for # seconds on Blinding an enemy",
+  "ConquerorsSceptrePuppetMasterEffect1 : #% increased Effect of Puppet Master",
+  "ConquerorsSceptreAlliesGainRage1 : (sans texte)",
+  "ConquerorsBeltMagebloodLegacy1 : Legacy of Legacy of &lt;Utility Flask&gt;",
+  "ConquerorsBeltAdditionalCharmSlot1 : # Charm Slot",
+  "ConquerorsGrantsTriggerBoneShrapnelOnPin1 : Trigger Bone Shrapnel when Pinning an enemy",
+  "ConquerorsGrantsSpendFrenzyChargeToTriggerBuriedBladeOnHit1 : Spend a Frenzy Charge if able when Hitting an enemy to Trigger Buried Blade"
+ ]
+}

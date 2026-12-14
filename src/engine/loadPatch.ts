@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { BaseClass, BuildData, Essence, Icons, Mod, PatchData } from './types.ts';
 import type { Lang } from './parseItem.ts';
 
@@ -30,7 +30,11 @@ export function loadPatch(patch: string): PatchData {
       (m.type === 'prefix' ? pool.prefixes : pool.suffixes).push(m.id);
     }
   }
-  return { mods: new Map(mods.map((m) => [m.id, m])), classes, essences, corruption: read('corruption.json'), game: read('version.json').game };
+  // Mods « de Sang » de la ligue de la 1.0 (scripts/fetch-league.ts) : hors de toute liste de tirage, pour lire un objet qui en porte un.
+  const league: { classes: Record<string, Mod[]>; stats: Record<string, string[]> } | null =
+    existsSync(new URL(`../../data/patches/${patch}/conquerors.json`, import.meta.url)) ? read('conquerors.json') : null;
+  if (league) mods.push(...Object.values(league.classes).flat());
+  return { mods: new Map(mods.map((m) => [m.id, m])), classes, essences, corruption: read('corruption.json'), game: read('version.json').game, ...(league ? { leagueStats: league.stats } : {}) };
 }
 
 export function loadBuildData(patch: string): BuildData {

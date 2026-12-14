@@ -13,7 +13,7 @@ export interface Mod {
   type: 'prefix' | 'suffix';
   family: string; // groupe d'exclusion : deux mods de la même famille ne cohabitent pas
   families?: string[]; // quand un mod appartient à plusieurs familles
-  source: 'normal' | 'essence' | 'perfect_essence' | 'desecrated';
+  source: 'normal' | 'essence' | 'perfect_essence' | 'desecrated' | 'conquerors'; // conquerors : mods « de Sang » (1.0), lus seulement
   tags?: string[]; // ex. « amanamu_mod » : seigneur d'un mod profané
   text: string;
   tiers: Tier[]; // du plus bas au plus haut ilvl
@@ -53,7 +53,8 @@ export interface Icon { icon: string; w: number; h: number }
 export interface Icons { bases: Record<string, Icon>; uniques: Record<string, Icon> }
 
 /** game : version du jeu de ces données (« 0.5.5.8 », export RePoE). */
-export interface PatchData { mods: Map<string, Mod>; classes: BaseClass[]; essences: Essence[]; corruption: Corruption; game: string }
+/** leagueStats : textes français des mods « de Sang » → ids de stats (absents d'Exiled Exchange 2, scripts/fetch-league.ts). */
+export interface PatchData { mods: Map<string, Mod>; classes: BaseClass[]; essences: Essence[]; corruption: Corruption; game: string; leagueStats?: Record<string, string[]> }
 
 /** Objet tel que lu : sa classe, son niveau, sa rareté, s'il est corrompu et les ids des mods présents. */
 export interface Item {

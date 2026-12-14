@@ -1,6 +1,6 @@
 {
   "name": "overlay-poe2",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Overlay passif de probabilités de crafting pour Path of Exile 2. Non affilié à Grinding Gear Games.",
   "license": "AGPL-3.0-only",
@@ -11,7 +11,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "predist": "npm test && npm run typecheck",
-    "dist": "electron-vite build && electron-builder --win && node -e \"require('fs').rmSync('release/win-unpacked',{recursive:true,force:true})\"",
+    "dist": "electron-vite build && electron-builder --win --publish never && node -e \"require('fs').rmSync('release/win-unpacked',{recursive:true,force:true})\"",
     "fetch-data": "node scripts/fetch-data.ts",
     "check-data": "node scripts/check-repoe.ts",
     "test": "vitest run src",
@@ -29,15 +29,31 @@
     "vue": "^3.5.45"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "uiohook-napi": "^1.5.5"
   },
   "build": {
     "appId": "fr.overlaypoe2.app",
     "productName": "Overlay PoE2",
-    "directories": { "output": "release" },
-    "files": ["out/**", "data/patches/1.0.0/**", "data/lang/**"],
-    "win": { "target": "nsis" },
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "data/patches/1.0.0/**",
+      "data/lang/**"
+    ],
+    "win": {
+      "target": "nsis"
+    },
     "npmRebuild": false,
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "adrane06-commits",
+      "repo": "overlay-poe2"
+    },
+    "nsis": {
+      "artifactName": "Overlay-PoE2-Setup-${version}.${ext}"
+    }
   }
 }

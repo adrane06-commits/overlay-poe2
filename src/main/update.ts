@@ -1,7 +1,5 @@
-// Mises à jour, sans aucune clé (CLAUDE.md, règle 5) : l'overlay installé cherche un installateur plus récent dans le dossier release
-// du projet (PC du joueur) ; chez ses amis, la dernière version publiée sur le dépôt GitHub public (décision du joueur, 13/12/2026).
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+// Mises à jour, sans aucune clé (CLAUDE.md, règle 5) : electron-updater lit la dernière version publiée sur le dépôt GitHub public
+// (src/main/index.ts) ; githubRelease sert de secours si son téléchargement échoue.
 
 /** a plus récent que b (« 0.0.10 » > « 0.0.9 »). */
 function newer(a: string, b: string): boolean {
@@ -32,17 +30,3 @@ export function githubRelease(latest: unknown, current: string): { version: stri
   return version && typeof url === 'string' && url.startsWith(`https://github.com/${REPO}/releases/`) && newer(version, current) ? { version, url } : null;
 }
 
-/**
- * Le plus récent installateur de `dir` plus récent que `current`, ou null.
- * Seulement un installateur fini : electron-builder écrit son .blockmap en dernier.
- */
-export function newestInstaller(dir: string, current: string): { version: string; path: string } | null {
-  let names: string[];
-  try { names = readdirSync(dir); } catch { return null; } // dossier absent (autre PC, projet déplacé) : pas de mise à jour
-  let best: { version: string; path: string } | null = null;
-  for (const name of names) {
-    const version = /^Overlay PoE2 Setup (\d+\.\d+\.\d+)\.exe$/.exec(name)?.[1];
-    if (version && names.includes(`${name}.blockmap`) && newer(version, best?.version ?? current)) best = { version, path: join(dir, name) };
-  }
-  return best;
-}

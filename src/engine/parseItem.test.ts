@@ -256,3 +256,20 @@ describe('parseItem (client français)', () => {
     expect(parseItem(changed, data, fr).warnings).toHaveLength(1);
   });
 });
+
+describe('mods « de Sang » de la ligue de la 1.0 (Fioles de sang)', () => {
+  const d10 = loadPatch('1.0.0');
+  // le Yéti (résistance au froid) remplacé par un mod de Sang fissuré ; en-tête et forme supposés (pas encore vus en jeu, D7)
+  const blood = (line: string, header = '{ Fissuré Suffixe : « du Sang » }') =>
+    fixture('bottes-profanees.txt').replace(/\{ Suffixe : « du Yéti »[^\n]*\n[^\n]*\n/, `${header}\n${line}\n`);
+  it('lus par leur texte français du site d’échange officiel, fissurés, hors des tirages', () => {
+    const item = parseItem(blood('Vous ne pouvez pas être Gelé'), d10, fr);
+    expect(item.modIds).toContain('Boots_dex_int/ConquerorsBootsImmuneToFreeze1');
+    expect(item.fractured).toEqual(['Boots_dex_int/ConquerorsBootsImmuneToFreeze1']);
+    expect(parseItem(blood('Immunité à la Frigorification', '{ Suffixe : « du Sang » (Palier : 1) }'), d10, fr).modIds).toContain('Boots_dex_int/ConquerorsBootsImmuneToChill1');
+    expect(d10.classes.find((c) => c.id === 'Boots_dex_int')!.pools.normal.suffixes.some((id) => id.includes('Conquerors'))).toBe(false);
+  });
+  it('un mod de Sang d’une autre classe n’est pas pris', () => {
+    expect(() => parseItem(blood("# au Niveau de toutes les Gemmes d'Aptitude de Vent".replace('#', '+1')), d10, fr)).toThrow(/introuvable/);
+  });
+});

@@ -430,7 +430,7 @@ const choiceText = (c: Choice) => {
     </header>
     <p v-if="update" class="update">
       <template v-if="update.web">Version {{ update.version }} disponible : sa page de téléchargement s'ouvre dans ton navigateur.</template>
-      <template v-else>Version {{ update.version }} disponible : l'overlay se ferme, s'installe puis se relance.</template>
+      <template v-else>Version {{ update.version }} téléchargée : elle s'installe à la fermeture de l'overlay, ou tout de suite (l'overlay se ferme puis se relance).</template>
       <button @click="installUpdate">{{ update.web ? 'Télécharger' : 'Installer' }}</button>
     </p>
     <p v-if="patch" class="warn">

@@ -175,10 +175,11 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
     const ids = p.lines.map((l) => {
       let values = [...l.matchAll(VALUE)];
       // « + » gardé en milieu de texte par 8 textes d'EE2 (« ont +# Charges d'utilisation »)
-      let found = lang.stats[l.replace(VALUE, '#')] ?? lang.stats[l.replace(VALUE, (v) => (v.startsWith('+') ? '+#' : '#'))];
+      const stat = (t: string) => lang.stats[t] ?? data.leagueStats?.[t];
+      let found = stat(l.replace(VALUE, '#')) ?? stat(l.replace(VALUE, (v) => (v.startsWith('+') ? '+#' : '#')));
       if (!found) {
         values = values.filter((v) => v[1] !== undefined);
-        found = lang.stats[l.replace(VALUE, (v, low) => (low === undefined ? v : '#'))];
+        found = stat(l.replace(VALUE, (v, low) => (low === undefined ? v : '#')));
       }
       if (!found) throw new Error(`ligne de stat non reconnue : « ${l} »`);
       read.push(...values.map((v) => ({ text: v[0].replace(/^\+/, ''), range: v[1] ? [Number(v[1]), Number(v[2])] : [Number(v[0]), Number(v[0])] })));
@@ -207,7 +208,10 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
       : p.desecrated ? own(['normal', 'desecrated'])
       : cls.pools.normal[p.side === 'prefix' ? 'prefixes' : 'suffixes'].map((id) => data.mods.get(id)!);
     // le mod du bon côté qui porte toutes ces stats ; à égalité, celui qui en porte le moins (mod simple > hybride)
-    const sized = candidates.filter((m) => ids.every((alts) => alts.some((i) => statsOf(m).has(i)))).sort((a, b) => statsOf(a).size - statsOf(b).size);
+    const carrying = (ms: Mod[]) => ms.filter((m) => ids.every((alts) => alts.some((i) => statsOf(m).has(i)))).sort((a, b) => statsOf(a).size - statsOf(b).size);
+    let sized = carrying(candidates);
+    // mod « de Sang » (Fiole de sang, ligue de la 1.0) : hors des tirages, essayé en dernier
+    if (!sized.length) sized = carrying(own(['conquerors']));
     if (sized.length === 0) throw new Error(`mod introuvable dans ${cls.id} : « ${p.name} »`);
     let fits = sized.filter((m) => statsOf(m).size === statsOf(sized[0]!).size);
     // Encore à égalité (même texte, ex. mod profané et mod normal) : celui dont ce palier a les plages affichées par le jeu.

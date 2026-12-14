@@ -2,7 +2,6 @@
 // Passif (CLAUDE.md, règle 1) : il lit le presse-papiers et, seulement quand le joueur appuie sur SA touche
 // dans le jeu, envoie UNE copie Ctrl+Alt+C (un appui = une action). Aucune autre touche, rien dans le jeu.
 import { app, BrowserWindow, clipboard, ipcMain, screen, shell } from 'electron';
-import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,11 +16,10 @@ import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFil
 import { foregroundTitle, stopForeground } from './foreground.ts';
 import { DEFAULT_HOTKEY, hotkeyLabel, onePerPress } from './hotkey.ts';
 import { fetchPrices } from './ninja.ts';
-import { gamePatch, githubRelease, newestInstaller, REPO } from './update.ts';
+import electronUpdater from 'electron-updater';
+import { gamePatch, githubRelease, REPO } from './update.ts';
 
 // Dossier release du projet, fixé à la construction (electron.vite.config.ts).
-declare const __RELEASE_DIR__: { oneDrive?: string; abs?: string };
-const RELEASE_DIR = __RELEASE_DIR__.oneDrive && process.env.OneDrive ? join(process.env.OneDrive, __RELEASE_DIR__.oneDrive) : __RELEASE_DIR__.abs;
 
 const GAME_TITLE = 'Path of Exile 2'; // titre de la fenêtre du jeu (INCERTITUDES T5)
 const PATCH = '1.0.0'; // data/patches/0.5.0 reste figé pour les tests
@@ -179,31 +177,31 @@ else app.whenReady().then(async () => {
   checkPatch();
   setInterval(checkPatch, 60 * 60 * 1000);
 
-  // Nouvelle version dans release : au lancement, à chaque affichage du panneau (objet copié, overlay relancé) et toutes les 5 minutes ;
-  // seulement l'overlay installé (pas en développement). Un simple coup d'œil au dossier : rien de lourd.
-  let update: ReturnType<typeof newestInstaller> = null;
-  let web: ReturnType<typeof githubRelease> = null; // version publiée sur GitHub : seule source chez les amis du joueur
+  // Mise à jour automatique (electron-updater, décision du joueur le 14/12/2026) : la dernière version des Releases GitHub du dépôt public
+  // (latest.yml, sans clé), téléchargée en arrière-plan, installée à la fermeture de l'overlay ou tout de suite par « Installer ».
+  // Seulement l'overlay installé (pas en développement). Au lancement puis toutes les heures.
+  const { autoUpdater } = electronUpdater; // module CommonJS : lu par sa valeur par défaut en ESM (doc d'electron-builder)
+  let ready: string | null = null; // version téléchargée, prête à installer
+  let web: ReturnType<typeof githubRelease> = null; // secours si le téléchargement échoue : la page de la version, ouverte dans le navigateur
   const checkUpdate = () => {
-    if (!app.isPackaged) return;
-    update = RELEASE_DIR ? newestInstaller(RELEASE_DIR, app.getVersion()) : null;
-    if (update) win.webContents.send('update', update.version, false);
+    if (ready) win.webContents.send('update', ready, false);
     else if (web) win.webContents.send('update', web.version, true);
   };
-  // GitHub : au lancement puis toutes les heures (sans clé : 60 demandes par heure au plus). Un fichier public lu, rien n'est envoyé.
-  const checkGithub = () => app.isPackaged && fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
-    .then((r) => (r.ok ? r.json() : null))
-    .then((j) => { web = githubRelease(j, app.getVersion()); checkUpdate(); }, (e) => console.error(e.message));
+  autoUpdater.on('update-downloaded', (info) => { ready = info.version; checkUpdate(); });
+  // Échec (réseau, fichier absent de la version) : on se rabat sur la page GitHub, un fichier public lu, rien n'est envoyé.
+  autoUpdater.on('error', (e) => {
+    console.error(e.message);
+    void fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then((r) => (r.ok ? r.json() : null))
+      .then((j) => { web = githubRelease(j, app.getVersion()); checkUpdate(); }, (err) => console.error(err.message));
+  });
+  const checkGithub = () => { if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); }; // l'erreur passe aussi par 'error'
   checkGithub();
   setInterval(checkGithub, 60 * 60 * 1000);
   win.webContents.on('did-finish-load', checkUpdate);
-  setInterval(checkUpdate, 5 * 60 * 1000);
-  // Installateur NSIS « un clic » : il remplace l'overlay puis le relance. Le chemin vient d'ici, jamais du panneau.
-  // Version de GitHub : sa page s'ouvre dans le navigateur, le joueur télécharge et lance l'installateur lui-même.
+  // Installateur NSIS « un clic », en silence, puis l'overlay relancé ; sinon la page de la version dans le navigateur.
   ipcMain.on('install-update', () => {
-    if (update) {
-      spawn(update.path, [], { detached: true, stdio: 'ignore' }).unref();
-      app.quit();
-    } else if (web) void shell.openExternal(web.url);
+    if (ready) autoUpdater.quitAndInstall(true, true);
+    else if (web) void shell.openExternal(web.url);
   });
 
   ipcMain.on('hide', () => win.hide());
