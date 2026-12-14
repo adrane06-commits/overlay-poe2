@@ -1,4 +1,4 @@
-import type { Orb, Step } from './orbs.ts';
+import type { Flux, Orb, Step } from './orbs.ts';
 
 /** Prix poe.ninja (marché d'échange de PoE2), en divines, par nom anglais. volume : échanges récents, en divines. */
 export interface Prices { league: string; at: number; exPerDiv: number; items: Record<string, { div: number; volume: number }> }
@@ -12,10 +12,12 @@ const ORB_EN: Record<Orb, string> = {
 };
 // Omen de chaque orbe (Omen of Sinistral Exaltation, Omen of Greater Exaltation…), voir orbs.ts.
 const OMEN_EN: Partial<Record<Orb, string>> = { exalted: 'Exaltation', chaos: 'Erasure', annulment: 'Annulment' };
+const FLUX_EN: Record<Flux, string> = { fire: 'Blazing Flux', cold: 'Chilling Flux', lightning: 'Crackling Flux', chaos: 'Void Flux' };
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** Noms anglais (ceux de poe.ninja) de ce qu'une étape consomme : l'orbe ou l'essence, puis l'omen. */
 export function stepItems(step: Step): string[] {
+  if (step.kind === 'flux') return [FLUX_EN[step.flux]];
   if (step.kind === 'essence') return step.omen ? [step.name, `Omen of ${cap(step.omen)} Crystallisation`] : [step.name];
   const orb = (step.strength === 'base' ? '' : `${cap(step.strength)} `) + ORB_EN[step.orb];
   if (step.omen === 'whittling') return [orb, 'Omen of Whittling'];

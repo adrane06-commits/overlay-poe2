@@ -2,7 +2,7 @@
 import type { Prices } from '../engine/prices.ts';
 
 const API = 'https://poe.ninja/poe2/api';
-const TYPES = ['Currency', 'Ritual', 'Essences']; // orbes ; omens (Ritual) ; essences
+const TYPES = ['Currency', 'Ritual', 'Essences', 'Expedition']; // orbes ; omens (Ritual) ; essences ; Flux (Expedition, vu le 13/12/2026)
 
 async function get(url: string): Promise<any> {
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) });

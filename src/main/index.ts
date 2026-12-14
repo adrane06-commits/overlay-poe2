@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
-import { allDesecrations, allEssences, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
+import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseUnique, rangesOf } from '../engine/parseItem.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
@@ -76,6 +76,7 @@ function view(text: string) {
     const item = parseItem(text, data, lang);
     const uses = allOrbs(data, item);
     const essences = allEssences(data, item).map((e) => ({ ...e, name: fr(e.name), en: e.name }));
+    const fluxes = allFluxes(data, item);
     // avec chaque omen de désécration : les mods profanés encore possibles (null : omen inutilisable sur cette classe)
     const omenIds = Object.keys(DESECRATION_OMENS) as DesecrationOmen[];
     const desecrations = allDesecrations(data, item).map((d) => ({
@@ -84,7 +85,7 @@ function view(text: string) {
     const desecrationOmens = omenIds.map((id) => ({ id, en: DESECRATION_OMENS[id], name: fr(DESECRATION_OMENS[id]) }));
     const mods = modInfo([
       ...item.modIds,
-      ...[...uses, ...essences].flatMap((u) => u.results.flatMap((r) => r.item.modIds)),
+      ...[...uses, ...essences, ...fluxes].flatMap((u) => u.results.flatMap((r) => r.item.modIds)),
       ...desecrations.flatMap((d) => d.mods),
     ]);
     // Étapes possibles du simulateur (nom anglais de l'essence pour le moteur, français pour l'affichage).
@@ -98,7 +99,7 @@ function view(text: string) {
     // Vaal : pas de résultats publiés pour un objet normal
     const vaal = item.corrupted || item.locked || item.rarity === 'normal' ? null : vaalView(item.baseName, false);
     const itemClass = data.classes.find((c) => c.id === item.classId)!.class; // « Boots » : clé des mods voulus retenus par le panneau
-    return { item: { ...item, baseName: fr(item.baseName) }, itemClass, uses, essences, desecrations, desecrationOmens, mods, steps, unknown, estimated, vaal, coe: COE + encodeURIComponent(item.english) };
+    return { item: { ...item, baseName: fr(item.baseName) }, itemClass, uses, essences, fluxes, desecrations, desecrationOmens, mods, steps, unknown, estimated, vaal, coe: COE + encodeURIComponent(item.english) };
   } catch (e) {
     return { error: (e as Error).message };
   }

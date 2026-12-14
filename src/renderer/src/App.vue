@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { chanceOf, fractureChances, modChances, modWeight, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
+import { chanceOf, fractureChances, modChances, modWeight, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
 import { fillRanges, rangesOf, type ParsedItem, type Rolled, type UniqueItem } from '../../engine/parseItem.ts';
 import { itemCost, stepsCost, type Prices } from '../../engine/prices.ts';
 import type { Tier } from '../../engine/types.ts';
@@ -16,7 +16,7 @@ type View =
   | { error: string }
   | { unique: UniqueItem; vaal: Vaal }
   | {
-    item: ParsedItem; itemClass: string; uses: OrbUse[]; essences: (EssenceUse & { en: string })[]; mods: Record<string, ModInfo>;
+    item: ParsedItem; itemClass: string; uses: OrbUse[]; essences: (EssenceUse & { en: string })[]; fluxes: { flux: Flux; results: Result[] }[]; mods: Record<string, ModInfo>;
     // omens : mods profanés encore possibles avec chaque omen de désécration (null : pas sur cette classe)
     desecrations: (Desecration & { omens: Record<DesecrationOmen, string[] | null> })[];
     desecrationOmens: { id: DesecrationOmen; en: string; name: string }[];
@@ -200,11 +200,15 @@ const choices = computed<Choice[]>(() => {
   // alliages : même calcul qu'une essence parfaite, mais pas recoupés (Craft of Exile ne les calcule pas, R6) ;
   // Infinite : quel attribut elle donne (Force, Dextérité ou Intelligence) n'est publié nulle part (D3)
   const essences = ok.value.essences.map((e) => ({
-    group: 'essence' as const, text: e.name + crystalText(e.omen), results: e.results, floor: 0, verified: !e.en.includes('Alloy') && !e.en.includes('the Infinite'), palier: e.palier,
+    group: 'essence' as const, text: e.name + crystalText(e.omen), results: e.results, floor: 0, verified: !e.en.includes('Alloy') && !e.en.includes('the Infinite') && !e.en.includes('the Breach'), palier: e.palier,
     steps: [{ kind: 'essence' as const, name: e.en, omen: e.omen }],
   }));
+  // Flux : règle des fichiers du jeu 1.0, mais aucun outil de référence ne la calcule encore (D7) ; palier d'arrivée non calculé (floor null)
+  const fluxes = ok.value.fluxes.map((f) => ({
+    group: 'orb' as const, text: FLUX[f.flux], results: f.results, floor: null, verified: false, steps: [{ kind: 'flux' as const, flux: f.flux }],
+  }));
   const sim = suite.value ? [{ group: 'suite' as const, text: suite.value.text, steps: suite.value.steps, results: suite.value.results, floor: null, verified: true }] : [];
-  return [...orbs, ...essences, ...sim].map((c, i) => ({ ...c, i }));
+  return [...orbs, ...fluxes, ...essences, ...sim].map((c, i) => ({ ...c, i }));
 });
 
 // Chance d'avoir les mods voulus avec ce choix, au palier voulu (maxPalier, 0 = tous) ; null : pas calculable (suite d'étapes).
@@ -355,7 +359,7 @@ watch([() => wanted.value.join('\n'), rankAll, ok], async () => {
   const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...wanted.value], rankAll.value)) as { pairs: { steps: Step[]; p: number }[] } | { error: string };
   if (ask === pairAsk && 'pairs' in r) pairs.value = r.pairs; // sinon une demande plus récente est partie
 });
-const stepText = (s: Step) => s.kind === 'orb' ? ORB[s.orb] + STRENGTH[s.strength] + omenText(s.orb, s.omen)
+const stepText = (s: Step) => s.kind === 'orb' ? ORB[s.orb] + STRENGTH[s.strength] + omenText(s.orb, s.omen) : s.kind === 'flux' ? FLUX[s.flux]
   : (ok.value!.steps.essences.find((e) => e.name === s.name)?.label ?? s.name) + crystalText(s.omen);
 const pairRanking = computed(() => {
   if (!pairs.value || !ok.value) return [];
@@ -368,7 +372,7 @@ const pairRanking = computed(() => {
 });
 // Un enchaînement choisi : mis dans le simulateur et calculé, affiché dans « Choix » comme une suite.
 function usePair(x: { steps: Step[] }) {
-  steps.value = x.steps.map((s) => ({ group: s.kind, step: s, text: stepText(s) }));
+  steps.value = x.steps.map((s) => ({ group: s.kind === 'essence' ? 'essence' as const : 'orb' as const, step: s, text: stepText(s) }));
   compact.value = false; // le détail (tableau, Choix) n'est que dans le panneau complet
   simulate();
 }
@@ -389,6 +393,8 @@ const ORB: Record<Orb, string> = {
   alchemy: "Orbe d'alchimie", exalted: 'Orbe exalté', chaos: 'Orbe du chaos', annulment: "Orbe d'annulation",
 };
 const STRENGTH = { base: '', greater: ' majeur', perfect: ' parfait' };
+// noms du jeu en français (site d'échange officiel, fr.pathofexile.com, 13/12/2026)
+const FLUX: Record<Flux, string> = { fire: 'Flux flamboyant', cold: 'Flux glaçant', lightning: 'Flux crépitant', chaos: 'Flux du néant' };
 const RARITY = { normal: 'normal', magic: 'magique', rare: 'rare' };
 function omenText(orb: Orb, omen?: Omen) {
   if (!omen) return '';
@@ -631,6 +637,9 @@ const choiceText = (c: Choice) => {
       <p v-if="fracture.length && !compact" class="meta">
         Orbe de fracture : chaque mod a 1 chance sur {{ fracture.length }} ({{ pct(fracture[0]!.p) }}) d'être fracturé, non vérifié<template v-if="prices">
         · {{ costText(itemCost(prices, 'Fracturing Orb')) }}</template>.
+      </p>
+      <p v-if="ok.item.modIds.length && !ok.item.corrupted && !ok.item.locked && !compact" class="meta">
+        Forge de la ligue (Fer, Peau, Or, Pierre de sang, Fiole de sang) : le mod choisi devient un mod fissuré tiré au hasard. GGG ne publie ni les mods possibles ni leurs chances : pas calculé.
       </p>
 
       <details v-if="!compact" class="sim">

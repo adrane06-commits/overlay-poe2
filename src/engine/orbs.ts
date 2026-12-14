@@ -256,13 +256,15 @@ export function allEssences(data: PatchData, item: Item): EssenceUse[] {
   // mod d'artisanat n'est pas écrit, il n'est pas proposé (R21).
   const hasCrafted = !!item.crafted?.some((id) => item.modIds.includes(id));
   for (const { name, level, mod, mods, alloy } of classEssences(data, item.classId)) {
+    // 1.0.0 : « augments a Rare item with a new guaranteed Fractured Crafted modifier » (fichiers du jeu, RePoE) : fissuré et d'artisanat
+    const breach = name === 'Essence of the Breach';
     const palier = essencePalier(data, item.classId, name, mod);
     const share = 1 / mods.length; // un des mods possibles, à parts égales
     if (level !== 'PERFECT') {
       if (item.rarity === 'magic') uses.push({ name, mod, palier, results: mods.map((m) => ({ item: { ...item, rarity: 'rare' as const, modIds: [...item.modIds, m] }, p: share })) });
       continue;
     }
-    if (item.rarity !== 'rare' || item.modIds.length === 0 || (alloy && hasCrafted)) continue;
+    if (item.rarity !== 'rare' || item.modIds.length === 0 || ((alloy || breach) && hasCrafted)) continue;
     // Crystallisation : « Perfect or Corrupted Essence » seulement, pas les alliages
     for (const omen of alloy ? [undefined] : [undefined, 'sinistral', 'dextral'] as const) {
       const only: Side | undefined = omen === 'sinistral' ? 'prefix' : omen === 'dextral' ? 'suffix' : undefined;
@@ -276,7 +278,11 @@ export function allEssences(data: PatchData, item: Item): EssenceUse[] {
         const removed = remove(data, [{ item, p: 1 }], only ?? (full ? side : undefined), 1);
         if (!removed.length) { possible = false; break; }
         // le mod d'un alliage est un mod d'artisanat (« new crafted modifiers ») : noté, pour qu'un second alliage ne soit pas proposé
-        const add = (it: Item): Item => ({ ...it, modIds: [...it.modIds, m], ...(alloy ? { crafted: [...(it.crafted ?? []), m] } : {}) });
+        const add = (it: Item): Item => ({
+          ...it, modIds: [...it.modIds, m],
+          ...(alloy || breach ? { crafted: [...(it.crafted ?? []), m] } : {}),
+          ...(breach ? { fractured: [...(it.fractured ?? []), m] } : {}),
+        });
         results.push(...removed.map((r) => ({ item: add(r.item), p: r.p * share })));
       }
       if (possible) uses.push({ name, mod, palier, omen, results: merge(results) });
@@ -285,11 +291,55 @@ export function allEssences(data: PatchData, item: Item): EssenceUse[] {
   return uses;
 }
 
+// --- Flux : « Transforms a random Cold or Lightning Resistance modifier on an item to an equivalent Fire Resistance modifier » ---
+// Fichiers du jeu 1.0.0 (RePoE 5fd57bd5) ; en 0.5 « Transforms all […] ». Notes 1.0.0 : « transform a single random modifier to their
+// corresponding type, and can no longer create multiple modifiers of the same type ». Équivalences : poe2db (« Mod Equivalencies »), D7.
+
+export type Flux = 'fire' | 'cold' | 'lightning' | 'chaos';
+export const FLUXES: Flux[] = ['fire', 'cold', 'lightning', 'chaos'];
+/** Familles de chaque élément : résistance, résistance maximale, hybride avec le chaos (undefined : pas d'équivalent écrit). */
+const RES: Record<Flux, (string | undefined)[]> = {
+  fire: ['FireResistance', 'MaximumFireResist', 'FireAndChaosDamageResistance'],
+  cold: ['ColdResistance', 'MaximumColdResist', 'ColdAndChaosDamageResistance'],
+  lightning: ['LightningResistance', 'MaximumLightningResistance', 'LightningAndChaosDamageResistance'],
+  chaos: ['ChaosResistance', 'MaximumChaosResistance', undefined],
+};
+
+/**
+ * Un Flux : un des mods de résistance d'un autre élément, à chances égales (« a random », comme les retraits, R3), devient le mod
+ * équivalent de l'élément du Flux. [] si le Flux ne s'utilise pas, ou si un des mods tirables tombe dans un cas qu'aucune source
+ * n'écrit (D7) : mod d'arrivée déjà sur l'objet, mod fissuré, profané, d'essence ou d'artisanat, pas d'équivalent dans la classe.
+ */
+export function applyFlux(data: PatchData, item: Item, flux: Flux): Result[] {
+  if (frozen(item) || item.rarity === 'normal') return [];
+  const has = new Set(item.modIds.flatMap((id) => familiesOf(getMod(data, id))));
+  const picks: { id: string; to: string }[] = [];
+  for (const id of item.modIds) {
+    const mod = getMod(data, id);
+    const k = Math.max(...FLUXES.filter((e) => e !== flux && e !== 'chaos').map((e) => RES[e].indexOf(mod.family)));
+    if (k < 0) continue;
+    const family = RES[flux][k];
+    const to = [...data.mods.values()].filter((m) => m.id.startsWith(`${item.classId}/`) && m.source === 'normal' && m.family === family);
+    const odd = mod.source !== 'normal' || [item.fractured, item.desecrated, item.crafted].some((l) => l?.includes(id));
+    if (!family || to.length !== 1 || has.has(family) || odd) return [];
+    picks.push({ id, to: to[0]!.id });
+  }
+  return picks.map(({ id, to }) => {
+    const { [id]: _, ...levels } = item.levels ?? {}; // palier d'arrivée : non calculé (Void : autre échelle de valeurs)
+    return { item: { ...item, modIds: item.modIds.map((m) => (m === id ? to : m)), levels }, p: 1 / picks.length };
+  });
+}
+
+/** Flux utilisables sur cet objet. */
+export const allFluxes = (data: PatchData, item: Item) =>
+  FLUXES.flatMap((flux) => { const results = applyFlux(data, item, flux); return results.length ? [{ flux, results }] : []; });
+
 // --- Suite d'étapes (simulateur) ---
 
 export type Step =
   | { kind: 'orb'; orb: Orb; strength: Strength; omen?: Omen }
-  | { kind: 'essence'; name: string; omen?: 'sinistral' | 'dextral' };
+  | { kind: 'essence'; name: string; omen?: 'sinistral' | 'dextral' }
+  | { kind: 'flux'; flux: Flux };
 
 /**
  * Applique les étapes l'une après l'autre sur tous les objets possibles.
@@ -299,8 +349,8 @@ export function applySteps(data: PatchData, item: Item, steps: Step[]): Result[]
   let results: Result[] = [{ item, p: 1 }];
   for (const step of steps) {
     results = merge(results.flatMap(({ item: it, p }) => {
-      const next = step.kind === 'orb'
-        ? applyOrb(data, it, step.orb, step)
+      const next = step.kind === 'orb' ? applyOrb(data, it, step.orb, step)
+        : step.kind === 'flux' ? applyFlux(data, it, step.flux)
         : allEssences(data, it).find((u) => u.name === step.name && u.omen === step.omen)?.results ?? [];
       return next.length ? next.map((r) => ({ item: r.item, p: p * r.p })) : [{ item: it, p }];
     }));
@@ -317,7 +367,7 @@ export function bestPairs(
   data: PatchData, item: Item, wanted: string[], opts: { all?: boolean; key?: (id: string) => string; top?: number } = {},
 ): { steps: Step[]; p: number }[] {
   const chance = (rs: Result[]) => chanceOf(rs, wanted, opts.all, () => 1, opts.key);
-  const sKey = (s: Step) => JSON.stringify([s.kind, s.kind === 'orb' ? [s.orb, s.strength] : s.name, s.omen ?? null]);
+  const sKey = (s: Step) => JSON.stringify([s.kind, s.kind === 'orb' ? [s.orb, s.strength] : s.kind === 'flux' ? s.flux : s.name, s.kind === 'flux' ? null : s.omen ?? null]);
   const uses = (it: Item) => [
     ...allOrbs(data, it).map((u) => ({ step: { kind: 'orb', orb: u.orb, strength: u.strength, omen: u.omen } as Step, results: u.results })),
     ...allEssences(data, it).map((e) => ({ step: { kind: 'essence', name: e.name, omen: e.omen } as Step, results: e.results })),

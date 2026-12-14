@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLang, loadPatch } from './loadPatch.ts';
-import { addDraw, allDesecrations, allEssences, allOrbs, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierShares, type Result } from './orbs.ts';
+import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierShares, type Result } from './orbs.ts';
 import { parseItem } from './parseItem.ts';
 import type { Item } from './types.ts';
 
@@ -487,6 +487,34 @@ describe('données 1.0.0', () => {
     expect(pool('Tower_Shields')).not.toContain('Tower_Shields/Desecrated_ParriedDebuff');
     expect(pool('Crest_Shields')).not.toContain('Crest_Shields/Desecrated_ParriedDebuff');
     expect(pool('Crest_Shields')).toContain('Crest_Shields/Desecrated_EnergyShieldRechargeRateIfBlockedRecently'); // base Force/Int
+  });
+  it('Flux (1.0) : un seul mod de résistance d’un autre élément, au hasard, devient celui du Flux', () => {
+    const ring: Item = { classId: 'Rings', ilvl: 80, rarity: 'rare', corrupted: false, modIds: ['Rings/FireResistance', 'Rings/LightningResistance', 'Rings/IncreasedLife'], levels: { 'Rings/FireResistance': 82 } };
+    const cold = applyFlux(d10, ring, 'cold');
+    expect(cold.map((r) => [r.item.modIds, r.p])).toEqual([
+      [['Rings/ColdResistance', 'Rings/LightningResistance', 'Rings/IncreasedLife'], 0.5],
+      [['Rings/FireResistance', 'Rings/ColdResistance', 'Rings/IncreasedLife'], 0.5],
+    ]);
+    expect(cold[0]!.item.levels).toEqual({}); // palier du mod transformé : non calculé
+    expect(applySteps(d10, ring, [{ kind: 'flux', flux: 'cold' }])).toHaveLength(2);
+    // le mod d'arrivée est déjà là (« can no longer create multiple modifiers of the same type ») : cas non écrit, pas proposé
+    expect(applyFlux(d10, ring, 'fire')).toEqual([]);
+    expect(applyFlux(d10, { ...ring, modIds: ['Rings/FireResistance', 'Rings/ChaosResistance'] }, 'chaos')).toEqual([]);
+    // mod fissuré à transformer : non écrit ; aucune résistance : inutilisable ; objet corrompu : inutilisable
+    expect(applyFlux(d10, { ...ring, fractured: ['Rings/LightningResistance'] }, 'cold')).toEqual([]);
+    expect(applyFlux(d10, { ...ring, modIds: ['Rings/IncreasedLife'] }, 'cold')).toEqual([]);
+    expect(applyFlux(d10, { ...ring, corrupted: true }, 'cold')).toEqual([]);
+    expect(allFluxes(d10, ring).map((f) => f.flux)).toEqual(['cold', 'chaos']);
+    expect(applyFlux(d10, ring, 'chaos').flatMap((r) => r.item.modIds)).toContain('Rings/ChaosResistance');
+  });
+  it('Essence of the Breach (1.0) : son mod garanti est fissuré et d’artisanat, puis jamais retiré', () => {
+    const amulet: Item = { classId: 'Amulets', ilvl: 80, rarity: 'rare', corrupted: false, modIds: ['Amulets/IncreasedLife', 'Amulets/IncreasedMana', 'Amulets/Strength'] };
+    const quality = 'Amulets/PerfectEssence_LocalMaximumQuality';
+    const breach = allEssences(d10, amulet).find((u) => u.name === 'Essence of the Breach' && !u.omen)!;
+    expect(breach.results.length).toBeGreaterThan(0);
+    for (const r of breach.results) expect(r.item).toMatchObject({ fractured: [quality], crafted: [quality] });
+    for (const r of applyOrb(d10, breach.results[0]!.item, 'chaos')) expect(r.item.modIds).toContain(quality);
+    expect(allEssences(d10, { ...amulet, crafted: ['Amulets/Strength'] }).some((u) => u.name === 'Essence of the Breach')).toBe(false);
   });
   it('essences relevées à la main en 0.5 reprises sur les boucliers renommés', () => {
     expect(d10.essences.find((e) => e.name === 'Enhancement')!.tiers.GREATER).toContain('Tower_Shields/Essence_DefencesPercent');

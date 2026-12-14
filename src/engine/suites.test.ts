@@ -83,6 +83,7 @@ function playMany(item: Item, steps: Step[], trials: number, seed: number): Map<
     for (const s of steps) {
       const next = s.kind === 'orb'
         ? useOrb(it, s, rnd)
+        : s.kind === 'flux' ? null // pas de Flux dans ces suites tirées au hasard
         : (() => {
           const use = allEssences(data, it).find((u) => u.name === s.name && u.omen === s.omen);
           return use ? pick(use.results.map((r) => ({ p: r.p, v: r.item })), rnd()) : null;

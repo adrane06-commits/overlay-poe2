@@ -15,6 +15,7 @@ describe('prix poe.ninja', () => {
   it('noms anglais des orbes, forces et omens', () => {
     expect(stepItems({ kind: 'orb', orb: 'exalted', strength: 'greater', omen: 'greater' })).toEqual(['Greater Exalted Orb', 'Omen of Greater Exaltation']);
     expect(stepItems({ kind: 'orb', orb: 'transmutation', strength: 'perfect' })).toEqual(['Perfect Orb of Transmutation']);
+    expect(stepItems({ kind: 'flux', flux: 'chaos' })).toEqual(['Void Flux']); // nom de poe.ninja (type Expedition)
     expect(stepItems({ kind: 'orb', orb: 'chaos', strength: 'base', omen: 'sinistral' })).toEqual(['Chaos Orb', 'Omen of Sinistral Erasure']);
     expect(stepItems({ kind: 'orb', orb: 'chaos', strength: 'greater', omen: 'whittling' })).toEqual(['Greater Chaos Orb', 'Omen of Whittling']);
     expect(stepItems({ kind: 'essence', name: 'Perfect Essence of the Body', omen: 'dextral' })).toEqual(['Perfect Essence of the Body', 'Omen of Dextral Crystallisation']);
