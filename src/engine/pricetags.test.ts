@@ -23,6 +23,12 @@ describe('prix au survol', () => {
     expect(tags.map((t) => [t.count, t.best, t.unsure])).toEqual([[6, false, true], [1, true, false], [1, false, false]]);
     expect(tags[0]!.div).toBeCloseTo(0.06);
   });
+  it('ce que paie le marchand (« Prix de vente : 3x Orbe exalté ») n\'est pas un prix ; positions lues en jeu', () => {
+    const at = (t: string, x: number, y: number, w: number, h: number): ScreenLine => ({ t, x, y, w, h });
+    const sale = [at('DE VENTE :', 1312, 468, 120, 20), at('3X ORBE EXALTÉ', 1234, 505, 190, 20)];
+    expect(priceTags(sale, names, prices)).toEqual([]);
+    expect(priceTags([...sale, at('ORBE DIVIN', 1300, 100, 134, 16)], names, prices).map((t) => t.name)).toEqual(['Divine Orb']);
+  });
   it('rien pour une phrase qui contient le nom, un autre objet ou une ligne vide', () => {
     expect(read('Utilisez un Orbe exalté pour améliorer un objet', 'Masque mortuaire', '', '12x')).toEqual([]);
   });

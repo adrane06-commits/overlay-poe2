@@ -21,7 +21,11 @@ export function pricedNames(prices: Prices, lang: Lang): Map<string, string> {
 
 /** Étiquettes de prix : « 6x Ferraille d'armurier » compte pour 6 ; la plus chère est marquée s'il y en a plusieurs. */
 export function priceTags(lines: ScreenLine[], names: Map<string, string>, prices: Prices): PriceTag[] {
+  // « Prix de vente : 3x Orbe exalté » dans l'info-bulle d'un équipement : ce que paie le marchand, pas un prix du marché
+  const sales = lines.filter((l) => key(l.t).endsWith('DEVENTE'));
+  const mid = (l: ScreenLine) => l.x + l.w / 2;
   const tags = lines.flatMap((line) => {
+    if (sales.some((v) => line.y > v.y && line.y - v.y < 3 * v.h && Math.abs(mid(line) - mid(v)) < 150)) return [];
     // « 1x » souvent lu « lx » ou « Ix »
     const m = line.t.trim().match(/^([\dlI|]{1,4})\s?[xX×]\s+(.+)$/) ?? line.t.trim().match(/^()(.+)$/);
     const name = m && names.get(key(m[2]!));

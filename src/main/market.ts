@@ -1,6 +1,6 @@
 // Annonces du site d'échange officiel dans l'overlay (décision du joueur, 22/12/2026, en connaissance du risque : GGG n'autorise pas
 // officiellement cette API aux outils tiers). Désactivé tant que chaque joueur ne l'active pas lui-même. Sans compte ni cookie, lecture
-// seule, une recherche à l'ouverture de l'onglet Prix, et les limites annoncées par le site sont respectées avant d'être atteintes.
+// seule, une recherche par objet copié, et les limites annoncées par le site sont respectées avant d'être atteintes.
 const API = 'https://fr.pathofexile.com/api/trade2'; // l'adresse qu'utilise Exiled Exchange 2 pour le client français
 const HEADERS = { 'Content-Type': 'application/json', 'User-Agent': 'OverlayPoE2' };
 

@@ -208,7 +208,7 @@ const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaa
 // La ligue vient de poe.ninja : pas de lien tant que les prix ne sont pas lus.
 const tradeUrl = computed(() => (view.value && 'trade' in view.value && prices.value
   ? `${TRADE_URL}${encodeURIComponent(prices.value.league)}?q=${encodeURIComponent(JSON.stringify(view.value.trade))}` : null));
-// Annonces du site d'échange dans l'onglet Prix, si le joueur les a activées : une recherche par objet, gardée pour ne pas la refaire.
+// Annonces du site d'échange, si le joueur les a activées : une recherche par objet copié, gardée pour ne pas la refaire.
 const prefs = ref<Prefs>({ hover: true, market: false, hoverError: '' });
 window.overlay.onPrefs((p) => (prefs.value = p));
 const setPref = (key: 'hover' | 'market', on: boolean) => window.overlay.setPref(key, on);
@@ -225,7 +225,9 @@ async function loadMarket(min?: number) {
   if ('offers' in r) markets.set(key, r);
   if (ask === marketAsk) market.value = r;
 }
-watch([tab, view, () => prefs.value.market, () => !!prices.value], () => { if (tab.value === 'prix') void loadMarket(); });
+watch([view, () => prefs.value.market, () => !!prices.value], () => void loadMarket());
+watch(tab, (t) => { if (t === 'prix' && market.value && 'error' in market.value) void loadMarket(); }); // recherche ratée : rouvrir l'onglet réessaie
+const offerText = (o: { amount: number; currency: string }) => `${num(o.amount)} ${CURRENCY[o.currency] ?? prices.value?.ids[o.currency] ?? o.currency}`;
 // valeur d'une annonce en divines, d'après poe.ninja ; null : monnaie sans prix connu
 const offerDiv = (o: { amount: number; currency: string }) => {
   const p = prices.value!;
@@ -506,6 +508,13 @@ const choiceText = (c: Choice) => {
       <button @click="installUpdate">{{ update.web ? 'Télécharger' : 'Installer' }}</button>
     </p>
     <p v-if="patch" class="warn small">Le jeu est passé en {{ patch.game }}, les données de l'overlay sont celles de la {{ patch.data }} : des chances ou des paliers ont peut-être changé.</p>
+
+    <button v-if="prefs.market && (ok || uniq) && (tab === 'objet' || tab === 'craft')" class="asked" title="Voir les annonces" @click="tab = 'prix'">
+      <template v-if="!market">Recherche des annonces…</template>
+      <template v-else-if="'error' in market">Annonces non lues : {{ market.error }}</template>
+      <template v-else-if="!market.offers.length">Aucune annonce semblable</template>
+      <template v-else>Annonces semblables : <strong>{{ market.offers.slice(0, 3).map(offerText).join(' · ') }}</strong></template>
+    </button>
 
     <template v-if="tab === 'objet'">
     <label v-if="history.length > 1" class="pick">
@@ -860,7 +869,7 @@ const choiceText = (c: Choice) => {
             <thead><tr><th>Prix demandé</th><th class="num">Environ</th><th v-if="market.mods" class="num">Mods</th><th class="num">Depuis</th></tr></thead>
             <tbody>
               <tr v-for="(o, k) in market.offers" :key="k">
-                <td>{{ num(o.amount) }} {{ CURRENCY[o.currency] ?? prices!.ids[o.currency] ?? o.currency }}</td>
+                <td>{{ offerText(o) }}</td>
                 <td class="num">{{ offerDiv(o) === null ? '?' : money(offerDiv(o)!) }}</td>
                 <td v-if="market.mods" class="num">{{ o.common }}/{{ market.mods }}</td>
                 <td class="num">{{ ago(o.indexed) }}</td>
@@ -924,6 +933,8 @@ nav button:hover { color: #e6e1d6; }
 nav button[aria-current] { color: #e3c27e; border-top-color: #e3c27e; background: #1d2027; }
 nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .set { display: flex; gap: 6px; align-items: baseline; }
+.asked { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 6px 10px; }
+.asked strong { color: #e3c27e; }
 .name { font-size: 16px; font-weight: 600; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .big { font-size: 26px; font-weight: 600; line-height: 1.1; color: #e3c27e; white-space: nowrap; }

@@ -223,7 +223,7 @@ else app.whenReady().then(async () => {
   let reader: ReturnType<typeof startScreenReader> | null = null;
   let shown = false; // des étiquettes sont affichées
   const hideTags = () => { if (shown) tags.hide(); shown = false; };
-  let mouse = { x: 0, y: 0 }, asked = 0, inGame = false;
+  let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, inGame = false;
   const watchScreen = async () => {
     if (settings.hover === false || hoverError || !prices) return hideTags();
     inGame = (await foregroundTitle()) === GAME_TITLE;
@@ -232,7 +232,9 @@ else app.whenReady().then(async () => {
     const still = Math.hypot(p.x - mouse.x, p.y - mouse.y) < 8;
     mouse = p;
     // souris en mouvement (combat) : pas de lecture, sauf pour retirer des étiquettes devenues fausses
-    if ((!still && !shown) || Date.now() - asked < 600) return;
+    if (!still && !shown) return;
+    // objet suivant : lecture immédiate ; même endroit : toutes les 600 ms, pour ne pas charger le PC
+    if (Date.now() - asked < 600 && (!still || Math.hypot(p.x - read.x, p.y - read.y) < 20)) return;
     reader ??= startScreenReader((lines) => {
       if (!inGame || !prices || settings.hover === false) return hideTags();
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
@@ -240,9 +242,9 @@ else app.whenReady().then(async () => {
       shown = found.length > 0;
       tags.show(found).catch((e) => console.error(e.message));
     }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); });
-    if (reader.ask(p.x, p.y)) asked = Date.now();
+    if (reader.ask(p.x, p.y)) { asked = Date.now(); read = p; }
   };
-  setInterval(() => void watchScreen(), 300);
+  setInterval(() => void watchScreen(), 200);
   app.on('will-quit', () => reader?.stop());
 
   const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, hoverError });
