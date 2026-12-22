@@ -134,7 +134,7 @@ else app.whenReady().then(async () => {
   // Panneau à l'endroit où le joueur l'a glissé (par son titre), s'il est encore sur un écran ;
   // sinon au bord droit de l'écran où est la souris (celui du jeu quand on vient de copier un objet).
   const MIN_HEIGHT = 300;
-  let fit: number | null = null; // mode compact : hauteur du contenu demandée par le panneau ; null : panneau complet (780 au plus)
+  let fit: number | null = null; // hauteur du contenu demandée par le panneau (780 au plus) ; null : pas encore reçue
   const place = () => {
     const pos = settings.position;
     const home = pos && screen.getAllDisplays().map((d) => d.workArea)
@@ -143,9 +143,9 @@ else app.whenReady().then(async () => {
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     win.setBounds({ x: workArea.x + workArea.width - WIDTH - 16, y: workArea.y + 16, width: WIDTH, height: Math.min(fit ?? 780, 780, workArea.height - 32) });
   };
-  // Le panneau compact demande la hauteur de son contenu : la fenêtre la prend sur place, sans sortir de l'écran.
+  // Le panneau demande la hauteur de son contenu : la fenêtre la prend sur place, sans sortir de l'écran.
   ipcMain.on('fit', (_e, height: number | null) => {
-    fit = typeof height === 'number' && height > 0 ? Math.max(160, Math.ceil(height)) : null;
+    fit = typeof height === 'number' && height > 0 ? Math.max(120, Math.ceil(height)) : null;
     const b = win.getBounds();
     const { workArea: a } = screen.getDisplayMatching(b);
     win.setBounds({ ...b, height: Math.min(fit ?? 780, 780, a.y + a.height - b.y - 16) }); // jamais plus haut que le panneau complet

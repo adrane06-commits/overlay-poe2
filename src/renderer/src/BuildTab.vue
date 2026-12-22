@@ -3,7 +3,7 @@
 // Les textes arrivent déjà en français du processus principal ; l'arbre est dessiné par le planificateur du jeu.
 import { computed, ref, watch } from 'vue';
 
-const props = defineProps<{ builds: BuildsView }>();
+const props = defineProps<{ builds: BuildsView; compact: boolean }>();
 
 const entry = computed(() => props.builds.builds.find((b) => b.key === props.builds.current) ?? props.builds.builds.at(-1));
 const stage = computed(() => entry.value && (entry.value.view.stages[entry.value.stage] ?? entry.value.view.stages[0]));
@@ -84,7 +84,7 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
     </p>
     <p v-else class="meta">{{ entry.view.ascendancy || entry.view.className }} · niveau {{ entry.view.level }} dans PoB</p>
 
-    <template v-if="stage">
+    <template v-if="stage && !compact">
       <p>
         Arbre : {{ stage.passives }} points → dans le jeu : touche <kbd>P</kbd>, build « {{ entry.file ? entry.name : `${entry.name} - ${stage.title}` }} »
         <span class="nv">non vérifié</span>
