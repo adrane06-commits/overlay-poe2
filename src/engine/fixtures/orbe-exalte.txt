@@ -1,0 +1,10 @@
+Classe d'objet: Objets monétaires empilables
+Rareté: Objet monétaire
+Orbe exalté
+--------
+Taille de l'ensemble: 436/20
+--------
+Améliore un objet Rare en lui donnant un nouveau modificateur au hasard
+--------
+Effectuez un clic droit sur cet objet, puis appliquez-le avec un clic gauche sur un objet Rare. Les objets rares peuvent avoir jusqu'à six modificateurs aléatoires.
+Maj-clic pour séparer l'ensemble.

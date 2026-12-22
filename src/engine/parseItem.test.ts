@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLang, loadPatch } from './loadPatch.ts';
 import { allDesecrations, allEssences, allOrbs, fractureChances } from './orbs.ts';
-import { fillRanges, labeler, modText, parseItem, rangesOf } from './parseItem.ts';
+import { fillRanges, labeler, modText, parseItem, parseStack, rangesOf } from './parseItem.ts';
 
 const data = loadPatch('0.5.0');
 const fr = loadLang('fr');
@@ -276,5 +276,22 @@ describe('mods « de Sang » de la ligue de la 1.0 (Fioles de sang)', () => {
   });
   it('un mod de Sang d’une autre classe n’est pas pris', () => {
     expect(() => parseItem(blood("# au Niveau de toutes les Gemmes d'Aptitude de Vent".replace('#', '+1')), d10, fr)).toThrow(/introuvable/);
+  });
+});
+
+describe('pile d’objets monétaires', () => {
+  it('orbe réelle copiée en jeu (22/12/2026)', () => {
+    expect(parseStack(fixture('orbe-exalte.txt'), fr)).toEqual({ name: 'Orbe exalté', en: 'Exalted Orb', count: 436 });
+  });
+  // mêmes lignes que la copie réelle, avec d'autres noms
+  const copy = (name: string, size: string) => `Classe d'objet: Objet monétaire\r\nRareté: Objet monétaire\r\n${name}\r\n--------\r\nTaille de l'ensemble: ${size}\r\n--------\r\n`;
+  it('orbe, essence et omen : nom anglais et quantité', () => {
+    expect(parseStack(copy('Orbe exalté', '11/20'), fr)).toEqual({ name: 'Orbe exalté', en: 'Exalted Orb', count: 11 });
+    expect(parseStack(copy('Essence du Corps mineure', '1/10'), fr)?.en).toBe('Lesser Essence of the Body');
+    expect(parseStack(copy("Présage d'Amenuisement", '2\u202f448/10'), fr)).toMatchObject({ en: 'Omen of Whittling', count: 2448 });
+  });
+  it('équipement ou nom inconnu : null', () => {
+    expect(parseStack(fixture('bouclier-rare.txt'), fr)).toBeNull();
+    expect(parseStack(copy('Objet inventé', '1/1'), fr)).toBeNull();
   });
 });

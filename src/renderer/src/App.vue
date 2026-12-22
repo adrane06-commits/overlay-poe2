@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { chanceOf, fractureChances, modChances, modWeight, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
-import { fillRanges, rangesOf, type ParsedItem, type Rolled, type UniqueItem } from '../../engine/parseItem.ts';
+import { fillRanges, rangesOf, type ParsedItem, type Rolled, type Stack, type UniqueItem } from '../../engine/parseItem.ts';
 import { itemCost, stepsCost, type Prices } from '../../engine/prices.ts';
+import { TRADE_URL } from '../../engine/trade.ts';
 import type { Tier } from '../../engine/types.ts';
 import { higherChance, vaalRange, type VaalOutcome } from '../../engine/vaal.ts';
 import BuildTab from './BuildTab.vue';
@@ -14,7 +15,7 @@ type Outcomes = { kind: VaalOutcome; p: number }[];
 type Vaal = { outcomes: Outcomes; enchants: { label: string }[] } | null;
 type View =
   | { error: string }
-  | { unique: UniqueItem; vaal: Vaal }
+  | { unique: UniqueItem; vaal: Vaal; trade: object }
   | {
     item: ParsedItem; itemClass: string; uses: OrbUse[]; essences: (EssenceUse & { en: string })[]; fluxes: { flux: Flux; results: Result[] }[]; mods: Record<string, ModInfo>;
     // omens : mods profanés encore possibles avec chaque omen de désécration (null : pas sur cette classe)
@@ -22,6 +23,7 @@ type View =
     desecrationOmens: { id: DesecrationOmen; en: string; name: string }[];
     steps: { orbs: { orb: Orb; strength: Strength; omen?: Omen }[]; essences: { name: string; omen?: Crystal; label: string }[] };
     coe: string; // lien d'import vers Craft of Exile
+    trade: object; // recherche à pré-remplir sur le site d'échange
     unknown: string[]; // textes des mods de cette classe au poids inconnu
     estimated: string[]; // au poids estimé (1.0 : pas encore publié par poe2db)
     vaal: Vaal;
@@ -127,8 +129,17 @@ window.overlay.onBuilds((s) => {
   if (s.open || s.message) tab.value = 'build'; // build qui vient d'être importé, ou message (lien cassé…) : visible seulement là
 });
 
+// ESSAI lecture d'écran : ce que l'overlay a lu sur l'info-bulle survolée (copie de développement seulement)
+const ecran = ref<Parameters<Parameters<typeof window.overlay.onEcran>[0]>[0] | null>(null);
+window.overlay.onEcran((t) => { ecran.value = t; tab.value = 'craft'; });
+
+const stack = ref<Stack | null>(null); // pile d'orbes, d'essences ou d'omens copiée en dernier
+const stackCost = computed(() => (stack.value && prices.value ? itemCost(prices.value, stack.value.en) : null));
 window.overlay.onItem((v) => {
   tab.value = 'craft'; // objet copié en jeu : c'est lui que le joueur veut voir
+  // Orbe, essence, omen : son prix au-dessus de l'objet affiché, qui reste en place (suivi et dépenses compris).
+  stack.value = (v as { stack?: Stack }).stack ?? null;
+  if (stack.value) return;
   const next = v as View;
   const prev = ok.value, prevUse = use.value; // l'objet et le choix affichés avant cette copie
   show(next);
@@ -179,6 +190,9 @@ window.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
 const ok = computed(() => (view.value && 'item' in view.value ? view.value : null));
 const uniq = computed(() => (view.value && 'unique' in view.value ? view.value.unique : null));
 const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaal : null));
+// La ligue vient de poe.ninja : pas de lien tant que les prix ne sont pas lus.
+const tradeUrl = computed(() => (view.value && 'trade' in view.value && prices.value
+  ? `${TRADE_URL}${encodeURIComponent(prices.value.league)}?q=${encodeURIComponent(JSON.stringify(view.value.trade))}` : null));
 const VAAL: Record<VaalOutcome, string> = {
   nothing: "rien : l'objet est seulement corrompu", reroll: '1 à 3 mods remplacés au hasard', values: 'valeurs des mods relancées (78 % à 122 % de l\'actuelle)',
   enchant: 'un enchantement ajouté', socket: 'une châsse de plus, même au-delà du maximum', quality: "qualité augmentée (jusqu'à 23 %)",
@@ -438,6 +452,13 @@ const choiceText = (c: Choice) => {
       Demande à Claude de mettre à jour les données.
     </p>
 
+    <section v-if="ecran && tab === 'craft'" class="ecran">
+      <p class="warn">ESSAI lecture d'écran, sans touche : non vérifié. Niveau de l'objet inconnu, valeurs parfois mal lues, aucune probabilité calculée.</p>
+      <p class="meta"><strong>{{ ecran.name }}</strong> · {{ ecran.base }} ({{ ecran.classId }})</p>
+      <ul>
+        <li v-for="(r, k) in ecran.rows" :key="k" :class="{ nv: !r.detail }">{{ r.label ?? r.text }}<span v-if="r.detail" class="meta"> — {{ r.detail }}</span></li>
+      </ul>
+    </section>
     <BuildTab v-if="tab === 'build'" :builds="builds" />
     <template v-else>
     <label v-if="history.length > 1 && !compact" class="pick">
@@ -449,10 +470,18 @@ const choiceText = (c: Choice) => {
       </select>
     </label>
 
-    <p v-if="!view" class="hint">Survole un objet en jeu et appuie sur <kbd>{{ hotkey }}</kbd> (ou <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>) : ce panneau affiche ce que chaque orbe peut faire, avec les probabilités.</p>
-    <p v-else-if="'error' in view" class="error">Objet non lu : {{ view.error }}</p>
+    <p v-if="stack" class="goal">
+      {{ stack.name }} :
+      <template v-if="stackCost"><strong>{{ costText(stackCost) }}</strong><template v-if="stack.count > 1"> l'unité · {{ stack.count }} = <strong>{{ money(stackCost.div * stack.count) }}{{ stackCost.unsure ? ' ?' : '' }}</strong></template>
+        <span class="meta small"> (poe.ninja, {{ prices!.league }}<template v-if="stackCost.unsure"> ; « ? » : peu d'échanges, prix peu fiable</template>)</span></template>
+      <template v-else-if="prices">prix inconnu. L'overlay relève les prix des orbes, essences, omens et Flux échangés sur poe.ninja.</template>
+      <template v-else>prix indisponibles (poe.ninja pas encore lu, ou pas de connexion).</template>
+    </p>
+    <p v-if="!view && !stack" class="hint">Survole un objet en jeu et appuie sur <kbd>{{ hotkey }}</kbd> (ou <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>) : ce panneau affiche ce que chaque orbe peut faire, avec les probabilités. Sur une orbe, une essence ou un omen : son prix.</p>
+    <p v-else-if="view && 'error' in view" class="error">Objet non lu : {{ view.error }}</p>
 
     <template v-else-if="uniq">
+      <p v-if="tradeUrl" class="meta"><a :href="tradeUrl" target="_blank" title="Ouvre la recherche dans ton navigateur : annonces en achat immédiat, les moins chères d'abord">Voir sur le site d'échange</a></p>
       <p class="meta">
         {{ uniq.name }} · {{ uniq.baseName }} · niveau {{ uniq.ilvl }} · unique<span v-if="uniq.corrupted"> · corrompu</span><span v-if="uniq.locked"> · {{ uniq.locked.toLowerCase() }}</span><span v-if="uniq.corrupted || uniq.locked"> : les orbes ne le modifient plus</span>
       </p>
@@ -477,6 +506,7 @@ const choiceText = (c: Choice) => {
       <p class="meta">
         {{ ok.item.baseName }} · niveau {{ ok.item.ilvl }} · {{ RARITY[ok.item.rarity] }}<span v-if="ok.item.corrupted"> · corrompu</span><span v-if="ok.item.locked"> · {{ ok.item.locked.toLowerCase() }} : les orbes ne le modifient plus</span><span v-if="ok.item.extra?.length"> · rune sertie : {{ ok.item.extra.length }} mods de plus dans les tirages</span>
         · <a :href="ok.coe" target="_blank" title="Ouvre cet objet dans Craft of Exile (navigateur, site en anglais)">Ouvrir dans Craft of Exile</a>
+        <template v-if="tradeUrl"> · <a :href="tradeUrl" target="_blank" title="Ouvre dans ton navigateur les objets de même base avec au moins la moitié de ces mods : achat immédiat, les moins chers d'abord">Voir sur le site d'échange</a></template>
       </p>
       <ul v-if="!compact" class="current">
         <li v-for="id in ok.item.modIds" :key="id">

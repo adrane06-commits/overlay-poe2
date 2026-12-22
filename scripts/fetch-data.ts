@@ -49,6 +49,7 @@ const stats: Record<string, string[]> = {};
 const negated = new Set<string>(); // textes d'une valeur négative (« #% de Réduction du prérequis d'Attributs » : marque « negate » d'EE2)
 type Matcher = { string: string; negate?: boolean };
 const frMatchers = new Map<string, Matcher[]>();
+const trade: Record<string, string[]> = {}; // stat du jeu → ses ids de mod sur le site d'échange (lien de recherche, src/engine/trade.ts)
 const tradeToStat = new Map<string, string>(); // id du site de trade (« explicit.stat_789117908 ») → stat du jeu
 // EE2 1.0 regroupe parfois plusieurs stats sous une ligne (« resolve » : Évasion locale ou globale…) : chacune compte.
 const flat = (list: any[]) => list.flatMap((s) => s.stats ?? [s]);
@@ -59,7 +60,10 @@ for (const s of flat(await ndjson('stats.ndjson'))) {
     if (!stats[m.string]?.includes(s.id)) (stats[m.string] ??= []).push(s.id);
     if (m.negate) negated.add(m.string);
   }
-  for (const list of Object.values(s.trade?.ids ?? {}) as string[][]) for (const t of list) tradeToStat.set(t, s.id);
+  for (const list of Object.values(s.trade?.ids ?? {}) as string[][]) for (const t of list) {
+    tradeToStat.set(t, s.id);
+    if (/^(explicit|fractured|desecrated|crafted)\./.test(t) && !trade[s.id]?.includes(t)) (trade[s.id] ??= []).push(t);
+  }
 }
 // shortcut: EE2 1.0 ne marque plus « plus rapide » comme valeur négative, alors que nos données ont -30 à -20 pour « faster Curse
 // Activation » (rune des gants) ; marque remise à la main. Le test « toute valeur négative… » signale tout autre cas.
@@ -90,6 +94,7 @@ await writeFile(new URL('fr.json', langDir), JSON.stringify({
   negated: [...negated],
   gems,
   uniques,
+  trade,
 }));
 // Mods profanés et d'essence : POE2_HTC ne donne pas leurs ids de stats. On les relie par leur texte anglais à ceux d'EE2 (data/en),
 // pour reconnaître un tel mod lu en jeu. Nombres et « + » de tête ignorés des deux côtés (« +1 » = « +# »).

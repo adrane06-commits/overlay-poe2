@@ -2,6 +2,7 @@
 // Passif (CLAUDE.md, règle 1) : il lit le presse-papiers et, seulement quand le joueur appuie sur SA touche
 // dans le jeu, envoie UNE copie Ctrl+Alt+C (un appui = une action). Aucune autre touche, rien dans le jeu.
 import { app, BrowserWindow, clipboard, ipcMain, screen, shell } from 'electron';
+import { readTooltip, startScreenReader } from './screenread.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,8 @@ import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
-import { fillRanges, labeler, parseItem, parseUnique, rangesOf } from '../engine/parseItem.ts';
+import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
+import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
@@ -66,11 +68,13 @@ function vaalView(baseName: string, unique: boolean) {
   };
 }
 
-/** Ce que le panneau affiche : l'objet, les orbes, essences et os utilisables, le texte des mods concernés, ou l'erreur de lecture. */
+/** Ce que le panneau affiche : la pile d'orbes (pour son prix), ou l'objet, les orbes, essences et os utilisables, le texte des mods concernés, ou l'erreur de lecture. */
 function view(text: string) {
   try {
+    const stack = parseStack(text, lang);
+    if (stack) return { stack };
     const unique = parseUnique(text, lang);
-    if (unique) return { unique: { ...unique, baseName: fr(unique.baseName) }, vaal: unique.corrupted || unique.locked ? null : vaalView(unique.baseName, true) };
+    if (unique) return { trade: tradeQuery(unique, data, lang), unique: { ...unique, baseName: fr(unique.baseName) }, vaal: unique.corrupted || unique.locked ? null : vaalView(unique.baseName, true) };
     const item = parseItem(text, data, lang);
     const uses = allOrbs(data, item);
     const essences = allEssences(data, item).map((e) => ({ ...e, name: fr(e.name), en: e.name }));
@@ -97,7 +101,7 @@ function view(text: string) {
     // Vaal : pas de résultats publiés pour un objet normal
     const vaal = item.corrupted || item.locked || item.rarity === 'normal' ? null : vaalView(item.baseName, false);
     const itemClass = data.classes.find((c) => c.id === item.classId)!.class; // « Boots » : clé des mods voulus retenus par le panneau
-    return { item: { ...item, baseName: fr(item.baseName) }, itemClass, uses, essences, fluxes, desecrations, desecrationOmens, mods, steps, unknown, estimated, vaal, coe: COE + encodeURIComponent(item.english) };
+    return { item: { ...item, baseName: fr(item.baseName) }, itemClass, uses, essences, fluxes, desecrations, desecrationOmens, mods, steps, unknown, estimated, vaal, trade: tradeQuery(item, data, lang), coe: COE + encodeURIComponent(item.english) };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -111,9 +115,9 @@ else app.whenReady().then(async () => {
     webPreferences: { preload: fileURLToPath(new URL('../preload/index.mjs', import.meta.url)), sandbox: false }, // preload ESM : sans sandbox (doc electron-vite)
   });
   win.setAlwaysOnTop(true, 'screen-saver'); // au-dessus du jeu en plein écran fenêtré
-  // Lien « Ouvrir dans Craft of Exile » : dans le navigateur du joueur, jamais dans l'overlay ; tout autre lien est ignoré.
+  // Liens « Ouvrir dans Craft of Exile » et « Voir sur le site d'échange » : dans le navigateur du joueur, jamais dans l'overlay ; tout autre lien est ignoré.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(COE)) void shell.openExternal(url);
+    if (url.startsWith(COE) || url.startsWith(TRADE_URL)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -359,6 +363,25 @@ else app.whenReady().then(async () => {
     place();
     win.showInactive();
   }, 300);
+
+  // ESSAI lecture d'écran (copie de développement lancée avec OVERLAY_ECRAN=1 seulement, voir screenread.ts)
+  if (process.env.OVERLAY_ECRAN === '1') {
+    let shown = '';
+    const reader = startScreenReader((lines) => {
+      const t = readTooltip(lines, data, lang);
+      const key = t ? t.base + t.rows.map((r) => r.text).join('|') : '';
+      if (!t || key === shown) return;
+      shown = key;
+      win.webContents.send('ecran', t);
+      place();
+      win.showInactive();
+    });
+    setInterval(async () => {
+      if ((await foregroundTitle()) !== GAME_TITLE) return;
+      const p = screen.dipToScreenPoint(screen.getCursorScreenPoint());
+      reader.ask(p.x, p.y);
+    }, 400);
+  }
 
   async function copyHovered() {
     if ((await foregroundTitle()) !== GAME_TITLE) return; // hors du jeu, la touche ne fait rien

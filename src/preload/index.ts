@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('overlay', {
   onItem: (cb: (view: unknown) => void) => ipcRenderer.on('item', (_e, view) => cb(view)),
+  onEcran: (cb: (t: unknown) => void) => ipcRenderer.on('ecran', (_e, t) => cb(t)),
   onHotkey: (cb: (label: string) => void) => ipcRenderer.on('hotkey', (_e, label) => cb(label)),
   onPrices: (cb: (prices: unknown) => void) => ipcRenderer.on('prices', (_e, prices) => cb(prices)),
   onUpdate: (cb: (version: string, web: boolean) => void) => ipcRenderer.on('update', (_e, version, web) => cb(version, web)),

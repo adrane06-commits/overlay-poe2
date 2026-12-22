@@ -5,8 +5,8 @@ import type { Item, Mod, PatchData, Tier } from './types.ts';
  * negated : textes qui portent une valeur négative (« #% de Réduction du prérequis d'Attributs ») ;
  * en : texte anglais d'EE2 (nombres et « + » de tête remplacés par « # ») → texte local au même rang.
  */
-/** gems, uniques : nom anglais → nom français (suivi de build). */
-export interface Lang { bases: Record<string, string>; stats: Record<string, string[]>; negated?: string[]; en?: Record<string, string>; gems?: Record<string, string>; uniques?: Record<string, string> }
+/** gems, uniques : nom anglais → nom français (suivi de build). trade : id de stat du jeu → ids de mod du site d'échange. */
+export interface Lang { bases: Record<string, string>; stats: Record<string, string[]>; negated?: string[]; en?: Record<string, string>; gems?: Record<string, string>; uniques?: Record<string, string>; trade?: Record<string, string[]> }
 export const enNorm = (t: string) => t.replace(/^\+(?=[#\d])/, '').replace(/\d+(?:\.\d+)?/g, '#'); // comme scripts/fetch-data.ts
 
 /**
@@ -251,6 +251,22 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
   const desecrated = modIds.filter((_, k) => parsed[k]!.desecrated);
   const crafted = modIds.filter((_, k) => parsed[k]!.crafted);
   return { classId: cls.id, ilvl, rarity, corrupted, locked, ...(extra.length ? { extra } : {}), modIds, fractured, desecrated, ...(crafted.length ? { crafted } : {}), levels, paliers, baseName, warnings, english, shown: gameLines };
+}
+
+/** Pile d'un objet monétaire (orbe, essence, omen…) : name en français, en : nom anglais (celui de poe.ninja). */
+export interface Stack { name: string; en: string; count: number }
+
+/** Lit une pile d'objets monétaires, ou null si ce n'en est pas une (équipement, gemme, nom inconnu). */
+export function parseStack(text: string, lang: Lang): Stack | null {
+  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const r = lines.findIndex((l) => /^Rareté\s*:/.test(l));
+  // « Rareté: Objet monétaire », « Taille de l'ensemble: 2 448/40 » : textes français d'Exiled Exchange 2 (INCERTITUDES P2)
+  if (r < 0 || RARITY[lines[r]!.replace(/^Rareté\s*:\s*/, '')]) return null;
+  const name = lines[r + 1] ?? '';
+  const en = lang.bases[name];
+  if (!en) return null;
+  const size = lines.find((l) => /^Taille de l['’]ensemble\s*:/.test(l));
+  return { name, en, count: Number(size?.split(':')[1]!.split('/')[0]!.replace(/\D/g, '')) || 1 };
 }
 
 /** Valeur lue en jeu avec sa plage ; step : plus petit écart affiché (1, ou 0.1 pour « 8.5(6.1-9) »). */

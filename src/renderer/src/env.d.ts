@@ -22,6 +22,7 @@ interface BuildWanted { build: string; stage: string; labels: string[]; lines: s
 interface Window {
   overlay: {
     onItem(cb: (view: unknown) => void): void;
+    onEcran(cb: (t: { name: string; base: string; classId: string; rows: { text: string; label?: string; detail?: string }[] }) => void): void;
     onHotkey(cb: (label: string) => void): void;
     onPrices(cb: (prices: unknown) => void): void;
     onUpdate(cb: (version: string, web: boolean) => void): void;

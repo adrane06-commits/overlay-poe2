@@ -164,6 +164,16 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 - Le 10/11/2026, 24 des 113 objets utilisés n'y sont pas (omens de Coronation et d'Alchemy, Greater Annulment, plusieurs essences) : « prix inconnu ». Les essences s'échangent peu (volume < 1 divine) : prix marqués « ? », souvent absurdes.
 - Coût moyen = prix d'un essai ÷ chance : juste seulement si chaque essai repart du même objet (une base neuve, par exemple), pas pour une Exaltée ratée sur un objet qu'on garde.
 
+### P2. Prix d'une orbe, essence ou omen avec F2 (22/12/2026)
+- Textes « Rareté: Objet monétaire » et « Taille de l'ensemble: 436/20 » : vérifiés sur une vraie copie du jeu (Orbe exalté, 22/12/2026, `src/engine/fixtures/orbe-exalte.txt`). Essences et omens : même forme supposée, pas encore vue.
+- Non vérifié : que Ctrl+Alt+C copie un objet dans la fenêtre des faveurs du Rituel.
+- Runes, catalyseurs, fragments… : poe.ninja a leurs prix (types Runes, Breach, Fragments…), pas relevés ; le panneau dit « prix inconnu ».
+
+### P3. Lien vers le site d'échange (22/12/2026)
+- Adresse `https://pathofexile2.com/fr/trade/search/poe2/<ligue>?q=<recherche>` : ouverte par le joueur le 22/12/2026, recherche remplie. Noms en français et ids de mods repris d'Exiled Exchange 2. Claude n'a pas vu la page lui-même (Cloudflare y demande de cocher « Vérifiez que vous êtes humain ») : chaque filtre reste à contrôler.
+- Choix : achat immédiat, même base, même rareté, corrompu ou non comme l'objet, au moins la moitié des mods au bas de leur palier. Ce sont des prix demandés, pas des prix de vente. Implicites et runes ignorés.
+- Mod à valeur négative ou « réduit » : cherché sans valeur minimale.
+
 ### R12. Omens retirés du jeu (11/11/2026)
 - Notes officielles du patch 0.3.0 (pathofexile.com/forum/view-thread/3826682) : « The following Omens can no longer be obtained » : Greater Annulment, Dextral/Sinistral Alchemy, Dextral/Sinistral Coronation. L'overlay les proposait encore : retirés des choix et du simulateur.
 - Homogenising Exaltation / Coronation : retirés des butins en 0.4 (annonce de GGG reprise sur le forum officiel, fil 3883588, et sur des wikis ; pas trouvé dans le texte des notes officielles). Aucun des deux n'est échangé dans la ligue actuelle (poe.ninja, 11/11/2026) : pas codé.
