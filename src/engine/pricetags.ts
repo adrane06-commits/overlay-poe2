@@ -19,6 +19,11 @@ export function pricedNames(prices: Prices, lang: Lang): Map<string, string> {
   const add = (fr: string, en: string) => { if (prices.items[en] && key(fr).length >= 5) out.set(key(fr), en); };
   for (const [fr, en] of Object.entries(lang.bases)) add(fr, en);
   for (const [en, fr] of Object.entries(lang.gems ?? {})) add(fr, en); // gemmes de lignée
+  const fr = new Map(Object.entries(lang.bases).map(([f, en]) => [en, f]));
+  for (const id of Object.keys(prices.items)) { // uniques : le nom, puis la base sur la ligne d'en dessous
+    const [name, base] = id.split('|');
+    if (base) add(`${lang.uniques?.[name!] ?? name} ${fr.get(base) ?? base}`, id);
+  }
   return out;
 }
 
@@ -58,7 +63,7 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
   // « Prix de vente : 3x Orbe exalté » dans l'info-bulle d'un équipement : ce que paie le marchand, pas un prix du marché
   const sales = lines.filter((l) => key(l.t).endsWith('DEVENTE'));
   const mid = (l: ScreenLine) => l.x + l.w / 2;
-  const rows = mergeRows(lines);
+  const rows = mergeRows(lines), corrupted = rows.filter((l) => key(l.t) === 'CORROMPU'); // les prix des uniques sont ceux d'objets non corrompus
   const read = (line: ScreenLine) => {
     // « 1x » souvent lu « lx » ou « Ix »
     const m = line.t.trim().match(/^([\dlI|]{1,4})\s?[xX×]\s+(.+)$/) ?? line.t.trim().match(/^()(.+)$/);
@@ -70,13 +75,15 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
   const middles = rows.flatMap((row) => { const b = under(row), j = b && join(row, b); return j ? [j.y + j.h / 2] : []; });
   const tags = rows.flatMap((row) => {
     if (sales.some((v) => row.y > v.y && row.y - v.y < 3 * v.h && Math.abs(mid(row) - mid(v)) < 150)) return [];
-    const below = under(row);
+    // info-bulle (tout en capitales, centrée) : dessous vient la base d'un unique ; liste : la suite du nom
+    const caps = row.t === row.t.toUpperCase();
+    const below = caps ? rows.find((l) => l.y > row.y && l.y - row.y < cell * 0.6 && Math.abs(mid(l) - mid(row)) < cell * 0.2) : under(row);
     // une suite alignée juste dessous, qui n'est pas elle-même un nom : le nom entier ou rien (« majeure » change le prix)
-    const hit = (below && read(join(row, below))) ?? (below && !read(below) ? null : read(row));
+    const hit = (below && read(join(row, below))) ?? (below && !caps && !read(below) ? null : read(row));
     if (!hit) return [];
     const cost = itemCost(prices, hit.name)!, line = hit.line;
     const count = Number((hit.amount || '1').replace(/[lI|]/g, '1')) || 1;
-    const tag: PriceTag = { name: hit.name, count, div: cost.div * count, unsure: cost.unsure, best: false, line };
+    const tag: PriceTag = { name: hit.name, count, div: cost.div * count, unsure: cost.unsure || (hit.name.includes('|') && corrupted.some((l) => Math.abs(mid(l) - mid(line)) < cell * 2)), best: false, line };
     // « Rune de la Résolution » seule alors que « … majeure » existe : la 2e ligne a pu ne pas être lue ; sûr seulement si la hauteur le confirme
     const list = !hit.amount && line.t !== line.t.toUpperCase(), full = key(line.t);
     if (list && line === row && [...names.keys()].some((n) => n.length > full.length && n.startsWith(full))) {

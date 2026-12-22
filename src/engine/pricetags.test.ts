@@ -46,6 +46,14 @@ describe('prix au survol', () => {
     expect(priceTags([at('Rune de la Résolution', 1191, 230, 215), ...other], runeNames, runes).map((t) => t.name)).toEqual(['Perfect Iron Rune']);
     expect(priceTags([at('Rune de la Résolution', 1191, 243, 215), ...other], runeNames, runes).map((t) => t.name).sort()).toEqual(['Perfect Iron Rune', 'Resolve Rune']);
   });
+  it('unique : nom et base lus, sinon rien (la base change le prix) ; corrompu : incertain', () => {
+    const u: Prices = { ...prices, items: { 'Tidebreaker|Pointed Maul': { div: 0.02, volume: Infinity }, 'Tidebreaker|Runeforged Pointed Maul': { div: 1.4, volume: Infinity } } };
+    const n = pricedNames(u, lang), base = fr('Pointed Maul').toUpperCase(), name = lang.uniques!['Tidebreaker']!.toUpperCase();
+    const tip = [at(name, 1297, 9, 200, 24), at(base, 1259, 41, 276, 24)];
+    expect(priceTags(tip, n, u).map((t) => [t.div, t.unsure, t.onItem ?? false])).toEqual([[0.02, false, false]]);
+    expect(priceTags([...tip, at('CORROMPU', 1340, 500, 110)], n, u)[0]!.unsure).toBe(true);
+    expect(priceTags([tip[0]!], n, u)).toEqual([]);
+  });
   it('version sans prix connu : rien, surtout pas le prix de la version normale', () => {
     expect(priceTags([at('Rune de la Résolution', 597, 716, 215), at('parfaite', 596, 742, 80)], runeNames, runes)).toEqual([]);
   });

@@ -896,7 +896,7 @@ const choiceText = (c: Choice) => {
       <span v-else>Touche de copie dans le jeu : <kbd>{{ hotkey }}</kbd></span>
       <button v-if="!capturing" @click="changeHotkey">Changer</button>
     </p>
-    <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix affichés sur les objets, sans touche (orbes, essences, présages, runes, liste d'Expédition)</label>
+    <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix affichés sur les objets, sans touche (orbes, essences, présages, runes… ; objets uniques : au survol)</label>
     <p v-if="prefs.hoverError" class="warn small">{{ prefs.hoverError }}</p>
     <label class="set"><input type="checkbox" :checked="prefs.market" @change="setPref('market', ($event.target as HTMLInputElement).checked)" /> Annonces du site d'échange dans l'onglet Prix (non autorisé officiellement par GGG)</label>
     <footer>
