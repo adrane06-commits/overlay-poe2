@@ -5,8 +5,8 @@ import type { PatchData } from './types.ts';
 export const TRADE_URL = 'https://pathofexile2.com/fr/trade/search/poe2/';
 
 /**
- * Recherche à pré-remplir sur le site d'échange, ouverte dans le navigateur par le joueur : l'overlay n'appelle jamais l'API du site
- * (CLAUDE.md). Unique : son nom. Autre objet : sa base, et au moins la moitié de ses mods au même palier ou mieux.
+ * Recherche sur le site d'échange : pré-remplie dans le navigateur du joueur, ou faite dans l'overlay s'il l'a activé
+ * (src/main/market.ts). Unique : son nom. Autre objet : sa base, et au moins la moitié de ses mods au même palier ou mieux.
  */
 export function tradeQuery(item: ParsedItem | UniqueItem, data: PatchData, lang: Lang): object {
   const type = Object.entries(lang.bases).find(([, en]) => en === item.baseName)?.[0] ?? item.baseName;

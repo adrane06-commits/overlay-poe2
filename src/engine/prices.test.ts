@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stepItems, stepsCost, type Prices } from './prices.ts';
 
 const prices: Prices = {
-  league: 'Test', at: 0, exPerDiv: 660,
+  league: 'Test', at: 0, exPerDiv: 660, ids: {},
   items: {
     'Exalted Orb': { div: 0.0015, volume: 300 },
     'Greater Exalted Orb': { div: 0.02, volume: 50 },

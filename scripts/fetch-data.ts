@@ -128,14 +128,62 @@ for (const [id, list] of enMatchers) {
     if (same) en[enNorm(m.string)] ??= (fresh ?? same.string).replace(/\u00a0/g, ' '); // EE2 1.0 : parfois une espace insécable
   });
 }
+// EE2 range les variantes d'une même stat dans un ordre différent en anglais et en français : « même rang » donne alors un autre nom
+// (« Arc » → « Orage », « Allocates Bounty Hunter » → « Chair augmentée » ; vu le 22/12/2026, onglet Build). Les fichiers du jeu (RePoE,
+// anglais et français) font foi : textes reliés par stat et condition, noms de gemmes et de passifs par identifiant.
+// Pas pour les mods de craft : leur texte est vérifié sur de vrais objets, et une même phrase anglaise y couvre plusieurs stats.
+const repoe = async (file: string): Promise<Record<string, any>> => JSON.parse(await get(`https://raw.githubusercontent.com/repoe-fork/poe2/${REPOE_COMMIT}/data/${file}`));
+const strip = (t: string) => t.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1'); // « [Resistances|Fire Resistance] » → « Fire Resistance »
+const gameText = (t: string) => enNorm(strip(t).replace(/\u00a0/g, ' ').replace(/\{\d+[^}]*\}/g, '#'));
+const holes = (t: string) => [...t.matchAll(/\{(\d+)/g)].map((m) => m[1]).join();
+const [descEn, descFr] = (await Promise.all(['', 'French/'].map((d) => repoe(`${d}stat_translations/stat_descriptions.json`)))) as [any[], any[]];
+const gameFr = new Map<string, Set<string>>();
+descEn.forEach((e, i) => {
+  if (e.ids.join() !== descFr[i]?.ids.join()) return;
+  for (const x of e.English ?? []) {
+    const f = descFr[i].French?.find((y: any) => JSON.stringify(y.condition) === JSON.stringify(x.condition));
+    if (f && holes(f.string) === holes(x.string)) gameFr.set(gameText(x.string), (gameFr.get(gameText(x.string)) ?? new Set()).add(gameText(f.string)));
+  }
+});
+const pairNames = (a: Record<string, any>, b: Record<string, any>, name: (x: any) => string | undefined) => {
+  const out: Record<string, string> = {};
+  for (const k of Object.keys(a)) { const e = name(a[k]), f = b[k] && name(b[k]); if (e && f) out[e] ??= f.trim(); }
+  return out;
+};
+const [gemEn, gemFr, treeEn, treeFr] = await Promise.all(['skill_gems.json', 'French/skill_gems.json', 'passive_skill_trees/Default.json', 'French/passive_skill_trees/Default.json'].map(repoe));
+const gameGems = pairNames(gemEn!, gemFr!, (g) => g.base_item?.display_name);
+const passiveNames = pairNames(treeEn!.passives, treeFr!.passives, (p) => p.name);
+for (const [k, fr] of Object.entries(gameGems)) if (!gems[k] || gems[k] === k) gems[k] = fr; // noms restés en anglais dans EE2
+// « Legacy of X » : pas de liste appariée dans RePoE ; les 14 noms français d'EE2, remis en face du bon mot anglais
+const LEGACY: Record<string, string> = {
+  Gold: 'Or', Jade: 'Jade', Ruby: 'Rubis', Topaz: 'Topaze', Basalt: 'Basalte', Silver: 'Argent', Bismuth: 'Bismuth', Diamond: 'Diamant',
+  Granite: 'Granite', Sulphur: 'Soufre', Amethyst: 'Améthyste', Sapphire: 'Saphir', Stibnite: 'Stibnite', Quicksilver: 'Vif-argent',
+};
+let fixed = 0;
+for (const k of Object.keys(en)) {
+  if (craftable.has(k)) continue;
+  let m, fr: string | undefined;
+  if ((m = k.match(/^# to Level of all (.+) Skills$/)) && gems[m[1]!]) fr = `# au Niveau de toutes les Aptitudes de ${gems[m[1]!]}`;
+  else if ((m = k.match(/^Allocates (.+)$/)) && passiveNames[m[1]!]) fr = `Attribue ${passiveNames[m[1]!]}`;
+  else if ((m = k.match(/^Legacy of (.+)$/)) && LEGACY[m[1]!]) fr = `Héritage de ${LEGACY[m[1]!]}`;
+  else if ((m = k.match(/^Passives in Radius of (.+) can be Allocated\nwithout being connected to your tree$/)) && passiveNames[m[1]!]) {
+    fr = `Les Talents situés dans le Rayon de ${passiveNames[m[1]!]} peuvent être Attribués sans être connectés à votre Arbre des Talents`;
+  } else {
+    const all = gameFr.get(k);
+    if (all?.size === 1 && !all.has(gameText(en[k]!))) fr = [...all][0];
+    // aptitude sans gemme (« Summon Spectre », « Tamed Companion ») : rang EE2 non fiable, on garde l'anglais, marqué « non traduit »
+    else if (/^# to Level of all (Summon Spectre|Tamed Companion) Skills$/.test(k)) { delete en[k]; fixed++; }
+  }
+  if (fr && fr !== en[k]) { en[k] = fr; fixed++; }
+}
+console.log(`fr.json : ${fixed} textes corrigés d'après les fichiers du jeu`);
 const frFile = new URL('fr.json', langDir);
-await writeFile(frFile, JSON.stringify({ ...JSON.parse(await readFile(frFile, 'utf8')), en }));
+await writeFile(frFile, JSON.stringify({ ...JSON.parse(await readFile(frFile, 'utf8')), gems, en }));
 console.log(`fr.json : ${Object.keys(en).length} textes anglais traduits`);
 console.log(`stats_by_text.json : ${Object.keys(byText).length} textes de mods profanés ou d'essence reliés sur ${texts.size}`);
 
 // Enchantements de corruption (Orbe Vaal) et tags des bases qui décident lesquels sont possibles : absents de POE2_HTC,
 // repris de RePoE (export des fichiers du jeu). Bases limitées à celles que le client français peut afficher.
-const repoe = async (file: string): Promise<Record<string, any>> => JSON.parse(await get(`https://raw.githubusercontent.com/repoe-fork/poe2/${REPOE_COMMIT}/data/${file}`));
 const known = new Set(Object.values(bases));
 const corrBases: Record<string, { cls: string; tags: string[] }> = {};
 const repoeBases = Object.values(await repoe('base_items.json'));
@@ -143,7 +191,6 @@ for (const b of repoeBases) {
   if (b.domain === 'item' && b.release_state === 'released' && known.has(b.name)) corrBases[b.name] ??= { cls: b.item_class, tags: b.tags };
 }
 const repoeMods = Object.entries(await repoe('mods.json'));
-const strip = (t: string) => t.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1'); // « [Resistances|Fire Resistance] » → « Fire Resistance »
 const enchants = repoeMods.filter(([, m]) => m.domain === 'item' && m.generation_type === 'corrupted').map(([id, m]) => ({
   id,
   text: strip(m.text),

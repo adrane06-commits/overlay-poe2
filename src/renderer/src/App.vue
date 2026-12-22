@@ -6,6 +6,7 @@ import { itemCost, stepsCost, type Prices } from '../../engine/prices.ts';
 import { TRADE_URL } from '../../engine/trade.ts';
 import type { Tier } from '../../engine/types.ts';
 import { higherChance, vaalRange, type VaalOutcome } from '../../engine/vaal.ts';
+import type { Market } from '../../main/market.ts';
 import BuildTab from './BuildTab.vue';
 
 // label : texte avec « # » (clé des mods voulus) ; shown : avec les plages de tous les paliers ; all : ces plages ; unknown : poids inconnu (D5)
@@ -207,6 +208,34 @@ const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaa
 // La ligue vient de poe.ninja : pas de lien tant que les prix ne sont pas lus.
 const tradeUrl = computed(() => (view.value && 'trade' in view.value && prices.value
   ? `${TRADE_URL}${encodeURIComponent(prices.value.league)}?q=${encodeURIComponent(JSON.stringify(view.value.trade))}` : null));
+// Annonces du site d'échange dans l'onglet Prix, si le joueur les a activées : une recherche par objet, gardée pour ne pas la refaire.
+const prefs = ref<Prefs>({ hover: true, market: false, hoverError: '' });
+window.overlay.onPrefs((p) => (prefs.value = p));
+const setPref = (key: 'hover' | 'market', on: boolean) => window.overlay.setPref(key, on);
+const market = ref<Market | { error: string } | null>(null);
+const markets = new Map<string, Market>();
+let marketAsk = 0;
+async function loadMarket(min?: number) {
+  const v = view.value;
+  const ask = ++marketAsk;
+  market.value = null;
+  if (!v || !('trade' in v) || !prefs.value.market || !prices.value) return;
+  const query = JSON.stringify(v.trade), key = `${query}|${min ?? ''}`;
+  const r = markets.get(key) ?? await window.overlay.market(JSON.parse(query), min);
+  if ('offers' in r) markets.set(key, r);
+  if (ask === marketAsk) market.value = r;
+}
+watch([tab, view, () => prefs.value.market, () => !!prices.value], () => { if (tab.value === 'prix') void loadMarket(); });
+// valeur d'une annonce en divines, d'après poe.ninja ; null : monnaie sans prix connu
+const offerDiv = (o: { amount: number; currency: string }) => {
+  const p = prices.value!;
+  const unit = o.currency === 'divine' ? 1 : o.currency === 'exalted' ? 1 / p.exPerDiv : p.items[p.ids[o.currency] ?? '']?.div;
+  return unit ? o.amount * unit : null;
+};
+const ago = (iso: string) => {
+  const h = (Date.now() - Date.parse(iso)) / 3_600_000;
+  return !Number.isFinite(h) ? '' : h < 1 ? 'moins d\'1 h' : h < 48 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} j`;
+};
 const VAAL: Record<VaalOutcome, string> = {
   nothing: "rien : l'objet est seulement corrompu", reroll: '1 à 3 mods remplacés au hasard', values: 'valeurs des mods relancées (78 % à 122 % de l\'actuelle)',
   enchant: 'un enchantement ajouté', socket: 'une châsse de plus, même au-delà du maximum', quality: "qualité augmentée (jusqu'à 23 %)",
@@ -437,6 +466,7 @@ const ORB: Record<Orb, string> = {
 const STRENGTH = { base: '', greater: ' majeur', perfect: ' parfait' };
 // noms du jeu en français (site d'échange officiel, fr.pathofexile.com, 13/12/2026)
 const FLUX: Record<Flux, string> = { fire: 'Flux flamboyant', cold: 'Flux glaçant', lightning: 'Flux crépitant', chaos: 'Flux du néant' };
+const CURRENCY: Record<string, string> = { exalted: 'ex', divine: 'div', chaos: 'chaos', regal: 'royale', annul: 'annulation', vaal: 'vaal', alch: 'alchimie', aug: 'augmentation', transmute: 'transmutation' };
 const RARITY = { normal: 'normal', magic: 'magique', rare: 'rare' };
 function omenText(orb: Orb, omen?: Omen) {
   if (!omen) return '';
@@ -811,11 +841,38 @@ const choiceText = (c: Choice) => {
       <template v-else>prix indisponibles (poe.ninja pas encore lu, ou pas de connexion).</template>
     </p>
       <p v-else class="hint">Survole une orbe, une essence ou un omen et appuie sur <kbd>{{ hotkey }}</kbd> : son prix s'affiche ici.</p>
-      <p v-if="ok || uniq" class="card">
-        {{ uniq ? uniq.name : ok!.item.baseName }}<br />
+      <div v-if="ok || uniq" class="card">
+        <p class="name">{{ uniq ? uniq.name : ok!.item.baseName }}</p>
+        <template v-if="!prefs.market">
+          <p class="meta small">Voir ici les annonces d'objets semblables : l'overlay interroge le site d'échange officiel, sans ton compte. GGG n'autorise pas officiellement les outils tiers à le faire : c'est à toi de choisir.</p>
+          <p><button @click="setPref('market', true)">Activer les prix des annonces</button></p>
+        </template>
+        <p v-else-if="!market" class="meta">Recherche des annonces…</p>
+        <p v-else-if="'error' in market" class="warn">Annonces non lues : {{ market.error }}</p>
+        <template v-else>
+          <p v-if="market.mods" class="meta small">
+            <select :value="market.min" aria-label="Mods en commun au moins" @change="loadMarket(Number(($event.target as HTMLSelectElement).value))">
+              <option v-for="k in market.mods" :key="k" :value="k">au moins {{ k }} mod{{ k > 1 ? 's' : '' }} sur {{ market.mods }}</option>
+            </select>
+            au même palier ou mieux
+          </p>
+          <table v-if="market.offers.length">
+            <thead><tr><th>Prix demandé</th><th class="num">Environ</th><th v-if="market.mods" class="num">Mods</th><th class="num">Depuis</th></tr></thead>
+            <tbody>
+              <tr v-for="(o, k) in market.offers" :key="k">
+                <td>{{ num(o.amount) }} {{ CURRENCY[o.currency] ?? prices!.ids[o.currency] ?? o.currency }}</td>
+                <td class="num">{{ offerDiv(o) === null ? '?' : money(offerDiv(o)!) }}</td>
+                <td v-if="market.mods" class="num">{{ o.common }}/{{ market.mods }}</td>
+                <td class="num">{{ ago(o.indexed) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="meta">Aucune annonce. Essaie avec moins de mods en commun.</p>
+          <p v-if="market.offers.length" class="meta small">{{ market.total }} annonce{{ market.total > 1 ? 's' : '' }}, les moins chères d'abord : prix demandés, pas prix de vente.</p>
+        </template>
         <a v-if="tradeUrl" :href="tradeUrl" target="_blank" title="Ouvre la recherche dans ton navigateur : achat immédiat, les moins chers d'abord">Voir sur le site d'échange</a>
         <span v-else class="meta">Lien indisponible : la ligue n'est pas encore lue sur poe.ninja.</span>
-      </p>
+      </div>
     </template>
 
     <template v-else-if="tab === 'build'">
@@ -833,6 +890,9 @@ const choiceText = (c: Choice) => {
       <span v-else>Touche de copie dans le jeu : <kbd>{{ hotkey }}</kbd></span>
       <button v-if="!capturing" @click="changeHotkey">Changer</button>
     </p>
+    <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix au survol, sans touche (orbes, essences, runes, liste d'Expédition)</label>
+    <p v-if="prefs.hoverError" class="warn small">{{ prefs.hoverError }}</p>
+    <label class="set"><input type="checkbox" :checked="prefs.market" @change="setPref('market', ($event.target as HTMLInputElement).checked)" /> Annonces du site d'échange dans l'onglet Prix (non autorisé officiellement par GGG)</label>
     <footer>
       <span>
         Outil non affilié à Grinding Gear Games. Données de jeu © GGG. Builds : codes Path of Building (PoB2, licence MIT).
@@ -863,6 +923,7 @@ nav button { flex: 1; display: flex; flex-direction: column; align-items: center
 nav button:hover { color: #e6e1d6; }
 nav button[aria-current] { color: #e3c27e; border-top-color: #e3c27e; background: #1d2027; }
 nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.set { display: flex; gap: 6px; align-items: baseline; }
 .name { font-size: 16px; font-weight: 600; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .big { font-size: 26px; font-weight: 600; line-height: 1.1; color: #e3c27e; white-space: nowrap; }

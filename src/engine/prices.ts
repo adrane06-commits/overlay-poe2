@@ -1,7 +1,7 @@
 import type { Flux, Orb, Step } from './orbs.ts';
 
-/** Prix poe.ninja (marché d'échange de PoE2), en divines, par nom anglais. volume : échanges récents, en divines. */
-export interface Prices { league: string; at: number; exPerDiv: number; items: Record<string, { div: number; volume: number }> }
+/** Prix poe.ninja (marché d'échange de PoE2), en divines, par nom anglais. volume : échanges récents, en divines ; ids : id du site d'échange (« exalted ») → nom. */
+export interface Prices { league: string; at: number; exPerDiv: number; ids: Record<string, string>; items: Record<string, { div: number; volume: number }> }
 
 /** En dessous de ce volume d'échanges (en divines), le prix est jugé peu fiable. */
 const MIN_VOLUME = 1;

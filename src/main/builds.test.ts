@@ -41,7 +41,7 @@ describe('liste des builds', () => {
     const one = importBuild([], a, 'pobb.in', bd, lang);
     expect(importBuild(one, a, 'pobb.in', bd, lang)).toHaveLength(1);
     const two = importBuild(one, b, 'pobb.in', bd, lang);
-    expect(two.map((s) => s.name)).toEqual(['Titan Séisme (pobb.in)', 'Titan Soaring Midnight (pobb.in)']);
+    expect(two.map((s) => s.name)).toEqual(['Titan Séisme (pobb.in)', 'Titan Envol de minuit (pobb.in)']);
     expect(two[0]).toMatchObject({ site: 'pobb.in', code: a, stage: 0 });
   });
   it('deux codes au même nom : numérotés', () => {

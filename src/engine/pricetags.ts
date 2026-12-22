@@ -1,0 +1,35 @@
+// Prix au survol (décision du joueur, 22/12/2026) : les lignes lues à l'écran qui sont exactement le nom d'un objet coté sur poe.ninja.
+// Seulement des noms entiers comparés à une liste connue : jamais de valeur de mod (lecture pas assez fiable, voir CLAUDE.md).
+import type { Lang } from './parseItem.ts';
+import { itemCost, type Prices } from './prices.ts';
+
+/** Ligne lue à l'écran et son cadre, en pixels physiques. */
+export interface ScreenLine { t: string; x: number; y: number; w: number; h: number }
+export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine }
+
+// sans accents, espaces ni ponctuation : ce que la reconnaissance de Windows confond le plus souvent
+const key = (s: string) => s.normalize('NFD').toUpperCase().replace(/Œ/g, 'OE').replace(/[^A-Z0-9]/g, '');
+
+/** Nom lu → nom anglais (celui de poe.ninja), pour tout ce qui a un prix. */
+export function pricedNames(prices: Prices, lang: Lang): Map<string, string> {
+  const out = new Map<string, string>();
+  const add = (fr: string, en: string) => { if (prices.items[en] && key(fr).length >= 5) out.set(key(fr), en); };
+  for (const [fr, en] of Object.entries(lang.bases)) add(fr, en);
+  for (const [en, fr] of Object.entries(lang.gems ?? {})) add(fr, en); // gemmes de lignée
+  return out;
+}
+
+/** Étiquettes de prix : « 6x Ferraille d'armurier » compte pour 6 ; la plus chère est marquée s'il y en a plusieurs. */
+export function priceTags(lines: ScreenLine[], names: Map<string, string>, prices: Prices): PriceTag[] {
+  const tags = lines.flatMap((line) => {
+    // « 1x » souvent lu « lx » ou « Ix »
+    const m = line.t.trim().match(/^([\dlI|]{1,4})\s?[xX×]\s+(.+)$/) ?? line.t.trim().match(/^()(.+)$/);
+    const name = m && names.get(key(m[2]!));
+    if (!name) return [];
+    const cost = itemCost(prices, name)!;
+    const count = Number((m[1] || '1').replace(/[lI|]/g, '1')) || 1;
+    return [{ name, count, div: cost.div * count, unsure: cost.unsure, best: false, line }];
+  });
+  if (tags.length > 1) tags.reduce((a, b) => (b.div > a.div ? b : a)).best = true;
+  return tags;
+}

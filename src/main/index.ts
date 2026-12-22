@@ -11,13 +11,16 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
+import { pricedNames, priceTags } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
 import { foregroundTitle, stopForeground } from './foreground.ts';
 import { DEFAULT_HOTKEY, hotkeyLabel, onePerPress } from './hotkey.ts';
+import { searchMarket } from './market.ts';
 import { fetchPrices } from './ninja.ts';
+import { tagWindow } from './tagwindow.ts';
 import electronUpdater from 'electron-updater';
 import { gamePatch, githubRelease, REPO } from './update.ts';
 
@@ -125,8 +128,9 @@ else app.whenReady().then(async () => {
 
   // Réglages gardés entre deux lancements : touche de copie, position du panneau si le joueur l'a déplacé.
   const settingsFile = join(app.getPath('userData'), 'settings.json');
+  // hover : prix au survol (oui par défaut) ; market : annonces du site d'échange dans l'overlay (non tant que le joueur ne l'active pas).
   // buildFiles : fichiers .build écrits par l'overlay dans le dossier du planificateur du jeu, avec leur empreinte.
-  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written } = { hotkey: DEFAULT_HOTKEY };
+  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written; hover?: boolean; market?: boolean } = { hotkey: DEFAULT_HOTKEY };
   try { settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) }; } catch { /* premier lancement */ }
   const save = () => writeFileSync(settingsFile, JSON.stringify(settings));
   let hotkey = settings.hotkey;
@@ -164,8 +168,9 @@ else app.whenReady().then(async () => {
 
   // Prix poe.ninja : au lancement puis toutes les heures ; sans connexion, le panneau affiche les chances sans les prix.
   let prices: Awaited<ReturnType<typeof fetchPrices>> | null = null;
+  let names = new Map<string, string>(); // noms lisibles à l'écran qui ont un prix
   const sendPrices = () => prices && win.webContents.send('prices', prices);
-  const refreshPrices = () => fetchPrices().then((p) => { prices = p; sendPrices(); }, (e) => console.error(e.message));
+  const refreshPrices = () => fetchPrices().then((p) => { prices = p; names = pricedNames(p, lang); sendPrices(); }, (e) => console.error(e.message));
   win.webContents.on('did-finish-load', sendPrices);
   refreshPrices();
   setInterval(refreshPrices, 60 * 60 * 1000);
@@ -206,6 +211,51 @@ else app.whenReady().then(async () => {
   ipcMain.on('install-update', () => {
     if (ready) autoUpdater.quitAndInstall(true, true);
     else if (web) void shell.openExternal(web.url);
+  });
+
+  // Prix au survol (décision du joueur, 22/12/2026) : quand le jeu est au premier plan et que la souris s'arrête, l'overlay lit l'écran
+  // autour d'elle et pose le prix à côté des noms qu'il connaît (info-bulle d'une orbe, liste d'Expédition). Aucune touche, aucun clic.
+  let hoverError = '';
+  const tags = tagWindow((t) => {
+    const p = prices!, v = t.div >= 1 ? t.div : t.div * p.exPerDiv;
+    return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} ${t.div >= 1 ? 'div' : 'ex'}${t.unsure ? ' ?' : ''}`;
+  });
+  let reader: ReturnType<typeof startScreenReader> | null = null;
+  let shown = false; // des étiquettes sont affichées
+  const hideTags = () => { if (shown) tags.hide(); shown = false; };
+  let mouse = { x: 0, y: 0 }, asked = 0, inGame = false;
+  const watchScreen = async () => {
+    if (settings.hover === false || hoverError || !prices) return hideTags();
+    inGame = (await foregroundTitle()) === GAME_TITLE;
+    if (!inGame) return hideTags();
+    const p = screen.dipToScreenPoint(screen.getCursorScreenPoint());
+    const still = Math.hypot(p.x - mouse.x, p.y - mouse.y) < 8;
+    mouse = p;
+    // souris en mouvement (combat) : pas de lecture, sauf pour retirer des étiquettes devenues fausses
+    if ((!still && !shown) || Date.now() - asked < 600) return;
+    reader ??= startScreenReader((lines) => {
+      if (!inGame || !prices || settings.hover === false) return hideTags();
+      const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
+      const found = priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices);
+      shown = found.length > 0;
+      tags.show(found).catch((e) => console.error(e.message));
+    }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); });
+    if (reader.ask(p.x, p.y)) asked = Date.now();
+  };
+  setInterval(() => void watchScreen(), 300);
+  app.on('will-quit', () => reader?.stop());
+
+  const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, hoverError });
+  win.webContents.on('did-finish-load', sendPrefs);
+  ipcMain.on('pref', (_e, key: unknown, on: unknown) => {
+    if ((key !== 'hover' && key !== 'market') || typeof on !== 'boolean') return;
+    settings[key] = on;
+    save();
+    sendPrefs();
+  });
+  ipcMain.handle('market', async (_e, query: Parameters<typeof searchMarket>[0], min?: number) => {
+    if (!settings.market || !prices) return { error: 'Annonces désactivées, ou ligue pas encore lue sur poe.ninja.' };
+    try { return await searchMarket(query, prices.league, min); } catch (e) { return { error: (e as Error).message }; }
   });
 
   ipcMain.on('hide', () => win.hide());
@@ -366,12 +416,12 @@ else app.whenReady().then(async () => {
 
   // ESSAI lecture d'écran (copie de développement lancée avec OVERLAY_ECRAN=1 seulement, voir screenread.ts)
   if (process.env.OVERLAY_ECRAN === '1') {
-    let shown = '';
-    const reader = startScreenReader((lines) => {
-      const t = readTooltip(lines, data, lang);
+    let last = '';
+    const trial = startScreenReader((lines) => {
+      const t = readTooltip(lines.map((l) => l.t), data, lang);
       const key = t ? t.base + t.rows.map((r) => r.text).join('|') : '';
-      if (!t || key === shown) return;
-      shown = key;
+      if (!t || key === last) return;
+      last = key;
       win.webContents.send('ecran', t);
       place();
       win.showInactive();
@@ -379,7 +429,7 @@ else app.whenReady().then(async () => {
     setInterval(async () => {
       if ((await foregroundTitle()) !== GAME_TITLE) return;
       const p = screen.dipToScreenPoint(screen.getCursorScreenPoint());
-      reader.ask(p.x, p.y);
+      trial.ask(p.x, p.y);
     }, 400);
   }
 

@@ -49,7 +49,9 @@ describe('code PoB', () => {
     const skills = L.stages[0]!.skills;
     expect(skills).toHaveLength(7); // « Thorns » (source="Thorns") est ajouté par PoB, ce n'est pas une gemme
     expect(skills.find((s) => s.gem.name === 'Séisme')!.supports.map((g) => g.name)).toEqual(['Durée écourtée I', 'Brutalité I', 'Surabondance I']);
-    expect(skills[0]!.gem).toMatchObject({ name: 'Mace Strike', translated: false });
+    expect(skills[0]!.gem).toMatchObject({ name: 'Frappe à la masse', translated: true });
+    const noGems = parseBuild(decodePob(fixture('pob-titan-seisme-leveling.txt')), bd, { ...lang, gems: {} });
+    expect(noGems.stages[0]!.skills[0]!.gem).toMatchObject({ name: 'Mace Strike', translated: false });
     expect(skills.find((s) => s.gem.name === 'Séisme')!.gem.translated).toBe(true);
     expect(skills[0]!.supports[0]!.name).toBe('Harmonie avec le feu');
     expect(skills.map((s) => s.gem.name)).not.toContain('Thorns');
@@ -71,7 +73,7 @@ describe('code PoB', () => {
   it('build sans étapes nommées : une seule étape « Build complet »', () => {
     expect(M.stages.map((s) => s.title)).toEqual(['Build complet']);
     expect(M.stages[0]!.passives).toHaveLength(125);
-    expect(M).toMatchObject({ level: 91, mainSkill: 'Soaring Midnight' });
+    expect(M).toMatchObject({ level: 91, mainSkill: 'Envol de minuit' });
   });
   it('ligne de mod traduite avec ses valeurs, null si inconnue', () => {
     expect(frLine('+13 to maximum Life', lang)).toBe('13 de Vie maximale');
@@ -226,5 +228,22 @@ describe('icônes des objets', () => {
     expect(iconOf(L.stages[0]!.items.find((i) => i.slot === 'Boots')!, icons)).toEqual(icons.bases['Padded Leggings']);
     expect(iconOf(L.stages[0]!.items.find((i) => i.slot === 'Flask 1')!, icons)).toEqual(icons.bases['Giant Life Flask']);
     expect(iconOf({ slot: 'Boots', rarity: 'magic', name: 'Objet inconnu', implicits: [], mods: [], optional: [], runes: [] }, icons)).toBeUndefined();
+  });
+});
+
+// EE2 mélange les variantes d'une même stat entre l'anglais et le français : scripts/fetch-data.ts les remet d'après les fichiers du jeu.
+describe('noms propres des lignes de mod', () => {
+  it.each([
+    ['+3 to Level of all Arc Skills', '3 au Niveau de toutes les Aptitudes de Arc électrique'],
+    ['+2 to Level of all Snipe Skills', "2 au Niveau de toutes les Aptitudes de Tir d'élite"],
+    ['Allocates Bounty Hunter', 'Attribue Chasseur de primes'],
+    ['Legacy of Topaz', 'Héritage de Topaze'],
+  ])('%s', (en, fr) => expect(frLine(en, lang)).toBe(fr));
+  it('chaque « Level of all X Skills » porte le nom français de la gemme X', () => {
+    const wrong = Object.entries(lang.en!).filter(([k, v]) => {
+      const gem = k.match(/^# to Level of all (.+) Skills$/)?.[1];
+      return gem && lang.gems?.[gem] && !v.endsWith(lang.gems[gem]!);
+    });
+    expect(wrong).toEqual([]);
   });
 });

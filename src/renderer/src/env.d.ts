@@ -18,6 +18,9 @@ interface BuildsView { builds: BuildEntry[]; current?: string; message?: string;
 /** Mods que le build suivi vise pour un type d'objet : labels (clés de « Je veux »), lines (textes affichés). */
 interface BuildWanted { build: string; stage: string; labels: string[]; lines: string[] }
 
+/** hover : prix au survol ; market : annonces du site d'échange dans l'overlay ; hoverError : pourquoi le survol ne marche pas. */
+interface Prefs { hover: boolean; market: boolean; hoverError: string }
+
 /** Pont exposé par src/preload/index.ts. */
 interface Window {
   overlay: {
@@ -36,6 +39,9 @@ interface Window {
     captureHotkey(): void;
     simulate(item: unknown, steps: unknown): Promise<unknown>;
     plan(item: unknown, wanted: string[], all: boolean): Promise<unknown>;
+    onPrefs(cb: (p: Prefs) => void): void;
+    setPref(key: 'hover' | 'market', on: boolean): void;
+    market(query: unknown, min?: number): Promise<import('../../main/market.ts').Market | { error: string }>;
     hide(): void;
     fit(height: number | null): void;
     quit(): void;

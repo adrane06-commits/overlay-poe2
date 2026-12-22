@@ -1,10 +1,12 @@
-// ESSAI (14/12/2026, demandé par le joueur) : lecture de l'info-bulle à l'écran, sans touche. Seulement en copie de développement
-// lancée avec OVERLAY_ECRAN=1 ; jamais dans l'overlay installé (CLAUDE.md : refusé, pas assez fiable — niveau d'objet absent,
-// valeurs parfois mal lues). Passif : une capture d'écran autour de la souris et la reconnaissance de texte de Windows (français).
+// Lecture de l'écran autour de la souris, par la reconnaissance de texte de Windows (français). Passif : une capture d'écran, gardée en
+// mémoire et jamais enregistrée ni envoyée. Sert au prix au survol (src/engine/pricetags.ts : des noms entiers, décision du 22/12/2026).
+// readTooltip, plus bas, est l'ESSAI du 14/12/2026 sur les mods : copie de développement lancée avec OVERLAY_ECRAN=1 seulement,
+// jamais dans l'overlay installé (CLAUDE.md : refusé, niveau d'objet absent, valeurs parfois mal lues).
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ScreenLine } from '../engine/pricetags.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import type { PatchData } from '../engine/types.ts';
 
@@ -14,7 +16,7 @@ const SCRIPT = String.raw`
 Add-Type -AssemblyName System.Drawing, System.Runtime.WindowsRuntime
 Add-Type 'using System.Runtime.InteropServices; public static class Dpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
 [Dpi]::SetProcessDPIAware() | Out-Null
-$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
 $null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
@@ -23,26 +25,30 @@ function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($nu
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new('fr-FR'))
 Add-Type -AssemblyName System.Windows.Forms
 $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
-$png = Join-Path $env:TEMP 'overlay-ecran.png'
+if ($null -eq $engine) { [Console]::Out.WriteLine('"langue"') }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $x, $y = $line.Split(' ') | ForEach-Object { [int]$_ }
   $l = [Math]::Max($v.Left, $x - 1000); $t = [Math]::Max($v.Top, $y - 1200)
   $r = [Math]::Min($v.Right, $x + 1000); $b = [Math]::Min($v.Bottom, $y + 400)
   $bmp = New-Object System.Drawing.Bitmap ($r - $l), ($b - $t)
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($l, $t, 0, 0, $bmp.Size); $g.Dispose()
-  $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
-  $f = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($png)) ([Windows.Storage.StorageFile])
-  $s = Await ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+  $ms = New-Object System.IO.MemoryStream
+  $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp); $bmp.Dispose(); $ms.Position = 0
+  $s = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
   $d = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder])
   $sb = Await ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
   $res = Await ($engine.RecognizeAsync($sb)) ([Windows.Media.Ocr.OcrResult])
-  $s.Dispose()
-  [Console]::Out.WriteLine((ConvertTo-Json -Compress @($res.Lines | ForEach-Object { $_.Text })))
+  $s.Dispose(); $ms.Dispose(); $sb.Dispose()
+  [Console]::Out.WriteLine((ConvertTo-Json -Compress @($res.Lines | ForEach-Object {
+    $a = 1e9; $c = 1e9; $d2 = 0; $e = 0
+    foreach ($w in $_.Words) { $q = $w.BoundingRect; $a = [Math]::Min($a, $q.X); $c = [Math]::Min($c, $q.Y); $d2 = [Math]::Max($d2, $q.X + $q.Width); $e = [Math]::Max($e, $q.Y + $q.Height) }
+    @{ t = $_.Text; x = [int]($l + $a); y = [int]($t + $c); w = [int]($d2 - $a); h = [int]($e - $c) }
+  })))
 }
 `.replace('IAsyncOperation@1', 'IAsyncOperation`1');
 
 /** Lance le lecteur ; `ask(x, y)` demande une lecture autour de ce point, `onLines` reçoit les lignes lues. */
-export function startScreenReader(onLines: (lines: string[]) => void): { ask: (x: number, y: number) => boolean } {
+export function startScreenReader(onLines: (lines: ScreenLine[]) => void, onMissing: () => void = () => {}): { ask: (x: number, y: number) => boolean; stop: () => void } {
   const file = join(tmpdir(), 'overlay-ecran.ps1');
   writeFileSync(file, '﻿' + SCRIPT, 'utf8');
   const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
@@ -52,11 +58,12 @@ export function startScreenReader(onLines: (lines: string[]) => void): { ask: (x
     buf += chunk;
     for (let k; (k = buf.indexOf('\n')) >= 0; buf = buf.slice(k + 1)) {
       busy = false;
-      try { const v = JSON.parse(buf.slice(0, k)); onLines(Array.isArray(v) ? v : v ? [v] : []); } catch { /* ligne d'erreur : ignorée */ }
+      try { const v = JSON.parse(buf.slice(0, k)); if (v === 'langue') { ps.kill(); onMissing(); return; } onLines(Array.isArray(v) ? v : v ? [v] : []); } catch { /* ligne d'erreur : ignorée */ }
     }
   });
   ps.stderr.on('data', (e) => console.error(String(e)));
-  return { ask: (x, y) => { if (busy) return false; busy = true; ps.stdin.write(`${Math.round(x)} ${Math.round(y)}\n`); return true; } };
+  ps.on('error', (e) => console.error(e.message));
+  return { stop: () => ps.kill(), ask: (x, y) => { if (busy || ps.exitCode !== null || ps.killed) return false; busy = true; ps.stdin.write(`${Math.round(x)} ${Math.round(y)}\n`); return true; } };
 }
 
 export interface TooltipRow { text: string; label?: string; detail?: string }

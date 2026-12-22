@@ -2,7 +2,8 @@
 import type { Prices } from '../engine/prices.ts';
 
 const API = 'https://poe.ninja/poe2/api';
-const TYPES = ['Currency', 'Ritual', 'Essences', 'Expedition']; // orbes ; omens (Ritual) ; essences ; Flux (Expedition, vu le 13/12/2026)
+// orbes ; omens (Ritual) ; essences ; Flux (Expedition) ; puis tout ce que le prix au survol peut reconnaître (vus le 22/12/2026)
+const TYPES = ['Currency', 'Ritual', 'Essences', 'Expedition', 'Runes', 'SoulCores', 'Idols', 'Verisium', 'Breach', 'Delirium', 'Abyss', 'Fragments', 'UncutGems', 'LineageSupportGems'];
 
 async function get(url: string): Promise<any> {
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -16,6 +17,7 @@ export async function fetchPrices(): Promise<Prices> {
   const league = state?.economyLeagues?.find((l: any) => !l.hardcore && l.name !== 'Standard')?.name;
   if (typeof league !== 'string') throw new Error('poe.ninja : ligue introuvable');
   const items: Prices['items'] = {};
+  const ids: Prices['ids'] = {};
   let exPerDiv = 0;
   for (const type of TYPES) {
     const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
@@ -24,9 +26,10 @@ export async function fetchPrices(): Promise<Prices> {
     const names = new Map<string, string>((j.items ?? []).map((i: any) => [i.id, i.name]));
     for (const l of j.lines ?? []) {
       const name = names.get(l.id);
+      if (name) ids[l.id] = name;
       if (name && Number.isFinite(l.primaryValue) && l.primaryValue > 0) items[name] = { div: l.primaryValue, volume: Number(l.volumePrimaryValue) || 0 };
     }
   }
   if (!exPerDiv) throw new Error('poe.ninja : taux exaltée/divine absent');
-  return { league, at: Date.now(), exPerDiv, items };
+  return { league, at: Date.now(), exPerDiv, ids, items };
 }
