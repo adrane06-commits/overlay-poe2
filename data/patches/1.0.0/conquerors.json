@@ -1,5 +1,5 @@
 {
- "source": "https://github.com/repoe-fork/poe2/tree/5fd57bd592f1d08a9768e3283aa14ba7fbc71511/data (mods.json) ; textes : API du site d'échange officiel, 2026-12-14",
+ "source": "https://github.com/repoe-fork/poe2/tree/789d4e61846b0926a1ceb3c53b8d91ad9c3f730a/data (mods.json) ; textes : site d'échange officiel, 2026-12-14",
  "classes": {
   "Rings": [
    {
@@ -275,7 +275,7 @@
     "tags": [
      "conquerors_vampire_mod"
     ],
-    "text": "Opening Blows Leech 1% of Physical Attack Damage as Life",
+    "text": "Opening Blows Leech 30% of Physical Attack Damage as Life",
     "tiers": [
      {
       "name": "of Blood",
@@ -283,8 +283,8 @@
       "weight": 0,
       "ranges": [
        [
-        100,
-        100
+        3000,
+        3000
        ]
       ],
       "stats": [
@@ -3587,211 +3587,6 @@
       ],
       "stats": [
        "maximum_life_%_to_gain_as_maximum_energy_shield"
-      ]
-     }
-    ]
-   }
-  ],
-  "Crest_Shields": [
-   {
-    "id": "Crest_Shields/ConquerorsBodyArmourAvoidArmourBreak1",
-    "type": "suffix",
-    "family": "ArmourBreakTaken",
-    "families": [
-     "ArmourBreakTaken"
-    ],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "100% reduced Armour Break taken",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        -100,
-        -100
-       ]
-      ],
-      "stats": [
-       "armour_break_taken_+%"
-      ]
-     }
-    ]
-   },
-   {
-    "id": "Crest_Shields/ConquerorsBodyArmourManaRecoupFromEle1",
-    "type": "suffix",
-    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
-    "families": [],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "#% of Elemental Damage taken Recouped as Life",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        15,
-        20
-       ]
-      ],
-      "stats": [
-       "elemental_damage_taken_%_recouped_as_life"
-      ]
-     }
-    ]
-   }
-  ],
-  "Targes": [
-   {
-    "id": "Targes/ConquerorsBodyArmourAvoidArmourBreak1",
-    "type": "suffix",
-    "family": "ArmourBreakTaken",
-    "families": [
-     "ArmourBreakTaken"
-    ],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "100% reduced Armour Break taken",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        -100,
-        -100
-       ]
-      ],
-      "stats": [
-       "armour_break_taken_+%"
-      ]
-     }
-    ]
-   },
-   {
-    "id": "Targes/ConquerorsBodyArmourDexAppliesToEle1",
-    "type": "suffix",
-    "family": "ConquerorsBodyArmourDexAppliesToEle1",
-    "families": [],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        10,
-        15
-       ]
-      ],
-      "stats": [
-       "elemental_damage_reduction_%_from_evasion_rating"
-      ]
-     }
-    ]
-   }
-  ],
-  "Tower_Shields": [
-   {
-    "id": "Tower_Shields/ConquerorsBodyArmourAvoidArmourBreak1",
-    "type": "suffix",
-    "family": "ArmourBreakTaken",
-    "families": [
-     "ArmourBreakTaken"
-    ],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "100% reduced Armour Break taken",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        -100,
-        -100
-       ]
-      ],
-      "stats": [
-       "armour_break_taken_+%"
-      ]
-     }
-    ]
-   }
-  ],
-  "Bucklers": [
-   {
-    "id": "Bucklers/ConquerorsBodyArmourDexAppliesToEle1",
-    "type": "suffix",
-    "family": "ConquerorsBodyArmourDexAppliesToEle1",
-    "families": [],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "#% of Evasion Rating also grants Elemental Damage reduction",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        10,
-        15
-       ]
-      ],
-      "stats": [
-       "elemental_damage_reduction_%_from_evasion_rating"
-      ]
-     }
-    ]
-   }
-  ],
-  "Foci": [
-   {
-    "id": "Foci/ConquerorsBodyArmourManaRecoupFromEle1",
-    "type": "suffix",
-    "family": "ConquerorsBodyArmourManaRecoupFromEle1",
-    "families": [],
-    "source": "conquerors",
-    "tags": [
-     "conquerors_ezomyte_mod"
-    ],
-    "text": "#% of Elemental Damage taken Recouped as Life",
-    "tiers": [
-     {
-      "name": "of Blood",
-      "ilvl": 65,
-      "weight": 0,
-      "ranges": [
-       [
-        15,
-        20
-       ]
-      ],
-      "stats": [
-       "elemental_damage_taken_%_recouped_as_life"
       ]
      }
     ]

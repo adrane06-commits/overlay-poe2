@@ -6,9 +6,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 // Versions figées : les sources changent sans changer de numéro de patch (0.5.0/mods.json a changé 16 fois).
 // Pour passer à des données plus récentes : remplacer le commit, relancer, relire le diff git, relancer les tests.
 // essences_extra.json (écrit à part, depuis poe2db 0.5, repris pour la 1.0.0) complète les essences de ce commit : à revoir si on le change (INCERTITUDES D3).
-const HTC_COMMIT = '622e4e8c827920672f482be38a5b3c5a23719672'; // Dboire9/POE2_HTC, branche beta, 13/12/2026 (« Ship the 1.0.0 game data », poids estimés marqués)
-const EE2_COMMIT = '275b5aa1325c86c0326adce2a10cf88d2c98c15f'; // Kvan7/Exiled-Exchange-2, 13/12/2026 (données 1.0)
-const REPOE_COMMIT = '5fd57bd592f1d08a9768e3283aa14ba7fbc71511'; // repoe-fork/poe2, 12/12/2026 (« Export 1.0.0.2.8 », même client que POE2_HTC)
+const HTC_COMMIT = 'edfe733f2d7fdcda5b2cceb52b52abe94b0d8c02'; // Dboire9/POE2_HTC, branche beta, 22/12/2026 (mods de rune séparés, poids toujours en partie estimés)
+const EE2_COMMIT = '153d8ecf23a97d9e053d5af62962456b66f603e9'; // Kvan7/Exiled-Exchange-2, 17/12/2026 (données 1.0)
+const REPOE_COMMIT = '789d4e61846b0926a1ceb3c53b8d91ad9c3f730a'; // repoe-fork/poe2, 22/12/2026 (« Export 1.0.0.5.3 »)
 
 async function get(url: string): Promise<string> {
   const res = await fetch(url);
@@ -50,7 +50,6 @@ const negated = new Set<string>(); // textes d'une valeur négative (« #% de R�
 type Matcher = { string: string; negate?: boolean };
 const frMatchers = new Map<string, Matcher[]>();
 const trade: Record<string, string[]> = {}; // stat du jeu → ses ids de mod sur le site d'échange (lien de recherche, src/engine/trade.ts)
-const tradeToStat = new Map<string, string>(); // id du site de trade (« explicit.stat_789117908 ») → stat du jeu
 // EE2 1.0 regroupe parfois plusieurs stats sous une ligne (« resolve » : Évasion locale ou globale…) : chacune compte.
 const flat = (list: any[]) => list.flatMap((s) => s.stats ?? [s]);
 for (const s of flat(await ndjson('stats.ndjson'))) {
@@ -61,34 +60,29 @@ for (const s of flat(await ndjson('stats.ndjson'))) {
     if (m.negate) negated.add(m.string);
   }
   for (const list of Object.values(s.trade?.ids ?? {}) as string[][]) for (const t of list) {
-    tradeToStat.set(t, s.id);
     if (/^(explicit|fractured|desecrated|crafted)\./.test(t) && !trade[s.id]?.includes(t)) (trade[s.id] ??= []).push(t);
   }
 }
 // shortcut: EE2 1.0 ne marque plus « plus rapide » comme valeur négative, alors que nos données ont -30 à -20 pour « faster Curse
 // Activation » (rune des gants) ; marque remise à la main. Le test « toute valeur négative… » signale tout autre cas.
 negated.add("L'Activation des Malédictions est #% plus rapide");
-// Textes changés par le jeu après ces données d'EE2 (0.5.5.9 : « d'Augmentation du Taux de Régénération de Mana » devenu
-// « …de Taux… », 102 textes au 16/11/2026) : on reconnaît aussi ceux du site de trade officiel en français. Seulement les textes
-// nouveaux : un texte déjà connu garde ses stats.
-// shortcut: le site ne donne que la forme positive ; une forme « de Réduction » changée reste inconnue, à revoir si EE2 se met à jour.
-const tradeRes = await fetch('https://fr.pathofexile.com/api/trade2/data/stats', { headers: { 'User-Agent': 'OverlayPoE2-fetch-data' } });
-if (!tradeRes.ok) throw new Error(`site de trade : HTTP ${tradeRes.status}`);
+// Textes changés par le jeu après les données d'EE2 (0.5.5.9 : « d'Augmentation du Taux de Régénération de Mana » devenu
+// « …de Taux… ») : relevés sur le site d'échange jusqu'au 13/12/2026, figés dans fr-site.json (GGG n'autorise pas son API aux outils
+// tiers). Seulement les textes nouveaux : un texte déjà connu garde ses stats.
+// shortcut: textes positifs seulement, plus de nouveau relevé ; si le jeu en change d'autres, les prendre dans RePoE (data/French).
+const langDir = new URL('../data/lang/', import.meta.url);
 let tradeAdded = 0;
 const tradeText = new Map<string, string>(); // stat → son nouveau texte, pour l'affichage (plus bas, `en`)
-for (const g of (await tradeRes.json()).result) for (const e of g.entries) {
-  const id = tradeToStat.get(e.id);
-  const text = e.text.replace(/ \([^()]*\)$/, ''); // « (Local) », « (Joyau) » : précisions du site, absentes du jeu
-  if (!id || stats[text]) continue;
+for (const [text, id] of Object.entries(JSON.parse(await readFile(new URL('fr-site.json', langDir), 'utf8')).texts as Record<string, string>)) {
+  if (stats[text]) continue;
   stats[text] = [id];
   if (!tradeText.has(id)) tradeText.set(id, text);
   tradeAdded++;
 }
-const langDir = new URL('../data/lang/', import.meta.url);
 await mkdir(langDir, { recursive: true });
 await writeFile(new URL('fr.json', langDir), JSON.stringify({
   source: `https://github.com/Kvan7/Exiled-Exchange-2/tree/${EE2_COMMIT}/renderer/public/data/fr (MIT, voir LICENSE-ExiledExchange2.txt) ; `
-    + `${tradeAdded} textes de https://fr.pathofexile.com/api/trade2/data/stats relevés le ${new Date().toISOString().slice(0, 10)}`,
+    + `${tradeAdded} textes de fr-site.json`,
   bases,
   stats,
   negated: [...negated],
