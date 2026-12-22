@@ -9,14 +9,15 @@ const prices: Prices = {
   items: { 'Exalted Orb': { div: 1 / 300, volume: 50 }, 'Divine Orb': { div: 1, volume: 50 }, "Armourer's Scrap": { div: 0.01, volume: 0 } },
 };
 const names = pricedNames(prices, lang);
-const line = (t: string): ScreenLine => ({ t, x: 0, y: 0, w: 10, h: 10 });
+let row = 0; // chaque ligne loin de la précédente
+const line = (t: string): ScreenLine => ({ t, x: 0, y: (row += 100), w: 10, h: 10 });
 const fr = (en: string) => Object.entries(lang.bases).find(([, e]) => e === en)![0];
 const read = (...t: string[]) => priceTags(t.map(line), names, prices);
 
 describe('prix au survol', () => {
   it('nom entier, en capitales ou avec un accent mal lu', () => {
     expect(read('ORBE EXALTÉ')[0]).toMatchObject({ name: 'Exalted Orb', count: 1, best: false });
-    expect(read('Orbe exalte')).toHaveLength(1);
+    expect(read('ORBE EXALTE')).toHaveLength(1);
   });
   it('quantité devant le nom, « 1x » lu « lx » ; la plus chère est marquée ; peu d\'échanges : incertain', () => {
     const tags = read(`6x ${fr("Armourer's Scrap")}`, 'lx Orbe divin', '1x Orbe exalté');
@@ -24,10 +25,37 @@ describe('prix au survol', () => {
     expect(tags[0]!.div).toBeCloseTo(0.06);
   });
   it('ce que paie le marchand (« Prix de vente : 3x Orbe exalté ») n\'est pas un prix ; positions lues en jeu', () => {
-    const at = (t: string, x: number, y: number, w: number, h: number): ScreenLine => ({ t, x, y, w, h });
     const sale = [at('DE VENTE :', 1312, 468, 120, 20), at('3X ORBE EXALTÉ', 1234, 505, 190, 20)];
     expect(priceTags(sale, names, prices)).toEqual([]);
     expect(priceTags([...sale, at('ORBE DIVIN', 1300, 100, 134, 16)], names, prices).map((t) => t.name)).toEqual(['Divine Orb']);
+  });
+  // positions et textes lus sur l'écran d'échange du joueur, 22/12/2026
+  const at = (t: string, x: number, y: number, w: number, h = 22): ScreenLine => ({ t, x, y, w, h });
+  const runes: Prices = { ...prices, items: { 'Resolve Rune': { div: 0.01, volume: 9 }, 'Greater Resolve Rune': { div: 0.03, volume: 9 }, 'Perfect Iron Rune': { div: 0.5, volume: 9 } } };
+  const runeNames = pricedNames(runes, lang);
+  it('nom sur deux lignes : prix du nom entier, posé sur l\'image à gauche', () => {
+    const tags = priceTags([at('Rune de la Résolution', 1191, 230, 215), at('majeure', 1190, 258, 80), at('Rune de la Résolution', 894, 243, 215)], runeNames, runes);
+    expect(tags.map((t) => [t.name, t.onItem, t.line.x])).toEqual([['Resolve Rune', true, 838], ['Greater Resolve Rune', true, 1134]]);
+    expect(Math.abs(tags[1]!.line.y + tags[1]!.line.h / 2 - 254)).toBeLessThan(5);
+  });
+  it('texte plus gros que prévu pour l\'écran : jamais le prix de la version normale', () => {
+    expect(priceTags([at('Rune de la Résolution', 1191, 230, 215), at('majeure', 1190, 258, 80)], runeNames, runes, 53).map((t) => t.name)).toEqual(['Greater Resolve Rune']);
+  });
+  it('« majeure » pas lue du tout : rien, sauf si la hauteur montre que le nom tient sur une ligne', () => {
+    const other = [at('Rune du Fer', 894, 230, 120), at('parfaite', 893, 258, 80)];
+    expect(priceTags([at('Rune de la Résolution', 1191, 230, 215), ...other], runeNames, runes).map((t) => t.name)).toEqual(['Perfect Iron Rune']);
+    expect(priceTags([at('Rune de la Résolution', 1191, 243, 215), ...other], runeNames, runes).map((t) => t.name).sort()).toEqual(['Perfect Iron Rune', 'Resolve Rune']);
+  });
+  it('version sans prix connu : rien, surtout pas le prix de la version normale', () => {
+    expect(priceTags([at('Rune de la Résolution', 597, 716, 215), at('parfaite', 596, 742, 80)], runeNames, runes)).toEqual([]);
+  });
+  it('ligne lue en deux morceaux', () => {
+    expect(priceTags([at('Run', 597, 605, 35), at('e du Fer parfaite', 635, 603, 165)], runeNames, runes).map((t) => t.name)).toEqual(['Perfect Iron Rune']);
+  });
+  it('une lettre perdue à la lecture : le seul nom possible ; un chiffre perdu : rien', () => {
+    expect(priceTags([at('une de la Résolution', 609, 1140, 205), at('majeure', 596, 1165, 80)], runeNames, runes).map((t) => t.name)).toEqual(['Greater Resolve Rune']);
+    const gems = new Map([['GEMMEBRUTEDAPTITUDENIVEAU19', 'Resolve Rune']]);
+    expect(priceTags([line("Gemme brute d'aptitude (niveau 1)")], gems, runes)).toEqual([]);
   });
   it('objet reconnu à son image : prix à l\'unité sur sa case, la plus chère marquée, rien sans prix', () => {
     const icons = [{ name: 'Exalted Orb', x: 5, y: 6 }, { name: 'Divine Orb', x: 75, y: 6 }, { name: 'Inconnu', x: 145, y: 6 }];

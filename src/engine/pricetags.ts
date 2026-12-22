@@ -22,20 +22,73 @@ export function pricedNames(prices: Prices, lang: Lang): Map<string, string> {
   return out;
 }
 
-/** Étiquettes de prix : « 6x Ferraille d'armurier » compte pour 6 ; la plus chère est marquée s'il y en a plusieurs. */
-export function priceTags(lines: ScreenLine[], names: Map<string, string>, prices: Prices): PriceTag[] {
+/** Nom exact, ou le seul nom auquel il manque une lettre, perdue à la lecture (« Rune de l' té de Thane Myrk »). */
+function lookup(text: string, names: Map<string, string>): string | undefined {
+  const k = key(text), exact = names.get(k);
+  if (exact || k.length < 15) return exact;
+  const near = [...names.keys()].filter((n) => {
+    if (n.length !== k.length + 1) return false;
+    let i = 0;
+    while (i < k.length && n[i] === k[i]) i++;
+    return /[A-Z]/.test(n[i]!) && n.slice(i + 1) === k.slice(i); // un chiffre perdu changerait le niveau : refusé
+  });
+  return near.length === 1 ? names.get(near[0]!) : undefined;
+}
+
+const join = (a: ScreenLine, b: ScreenLine): ScreenLine => {
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { t: `${a.t} ${b.t}`, x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+/** Morceaux d'une même ligne que la reconnaissance a séparés (« Run » + « e du Fer parfaite ») : recollés. */
+function mergeRows(lines: ScreenLine[]): ScreenLine[] {
+  const out: ScreenLine[] = [];
+  for (const l of [...lines].sort((a, b) => a.x - b.x)) {
+    const k = out.findIndex((o) => Math.abs(o.y + o.h / 2 - l.y - l.h / 2) < 8 && l.x - o.x - o.w > -5 && l.x - o.x - o.w < 25);
+    if (k < 0) out.push(l); else out[k] = join(out[k]!, l);
+  }
+  return out;
+}
+
+/**
+ * Étiquettes de prix : « 6x Ferraille d'armurier » compte pour 6 ; la plus chère est marquée s'il y en a plusieurs.
+ * Un nom peut tenir sur deux lignes (échange de monnaies : « Rune de la Résolution » / « majeure ») ; cell : côté d'une case, pour l'échelle.
+ */
+export function priceTags(lines: ScreenLine[], names: Map<string, string>, prices: Prices, cell = 70): PriceTag[] {
   // « Prix de vente : 3x Orbe exalté » dans l'info-bulle d'un équipement : ce que paie le marchand, pas un prix du marché
   const sales = lines.filter((l) => key(l.t).endsWith('DEVENTE'));
   const mid = (l: ScreenLine) => l.x + l.w / 2;
-  const tags = lines.flatMap((line) => {
-    if (sales.some((v) => line.y > v.y && line.y - v.y < 3 * v.h && Math.abs(mid(line) - mid(v)) < 150)) return [];
+  const rows = mergeRows(lines);
+  const read = (line: ScreenLine) => {
     // « 1x » souvent lu « lx » ou « Ix »
     const m = line.t.trim().match(/^([\dlI|]{1,4})\s?[xX×]\s+(.+)$/) ?? line.t.trim().match(/^()(.+)$/);
-    const name = m && names.get(key(m[2]!));
-    if (!name) return [];
-    const cost = itemCost(prices, name)!;
-    const count = Number((m[1] || '1').replace(/[lI|]/g, '1')) || 1;
-    return [{ name, count, div: cost.div * count, unsure: cost.unsure, best: false, line }];
+    const name = m && lookup(m[2]!, names);
+    return name ? { name, amount: m[1]!, line } : null;
+  };
+  const under = (row: ScreenLine) => rows.find((l) => l.x - row.x <= cell * 0.1 && row.x - l.x < cell * 0.9 && /* début de ligne parfois perdu */ l.y > row.y && l.y - row.y < cell * 0.6);
+  // milieu des noms lus sur deux lignes : dans l'échange, un nom d'une seule ligne est à la même hauteur que ses voisins
+  const middles = rows.flatMap((row) => { const b = under(row), j = b && join(row, b); return j ? [j.y + j.h / 2] : []; });
+  const tags = rows.flatMap((row) => {
+    if (sales.some((v) => row.y > v.y && row.y - v.y < 3 * v.h && Math.abs(mid(row) - mid(v)) < 150)) return [];
+    const below = under(row);
+    // une suite alignée juste dessous, qui n'est pas elle-même un nom : le nom entier ou rien (« majeure » change le prix)
+    const hit = (below && read(join(row, below))) ?? (below && !read(below) ? null : read(row));
+    if (!hit) return [];
+    const cost = itemCost(prices, hit.name)!, line = hit.line;
+    const count = Number((hit.amount || '1').replace(/[lI|]/g, '1')) || 1;
+    const tag: PriceTag = { name: hit.name, count, div: cost.div * count, unsure: cost.unsure, best: false, line };
+    // « Rune de la Résolution » seule alors que « … majeure » existe : la 2e ligne a pu ne pas être lue ; sûr seulement si la hauteur le confirme
+    const list = !hit.amount && line.t !== line.t.toUpperCase(), full = key(line.t);
+    if (list && line === row && [...names.keys()].some((n) => n.length > full.length && n.startsWith(full))) {
+      const gaps = middles.map((y) => Math.abs(y - row.y - row.h / 2)).filter((d) => d < cell * 0.4);
+      if (!gaps.length || gaps.some((d) => d > cell * 0.07)) return [];
+    }
+    // échange de monnaies : nom en minuscules, sans quantité, l'image de l'objet juste à gauche (mesuré sur la capture du joueur, 1440 de haut)
+    if (list) {
+      const side = cell * 0.74;
+      Object.assign(tag, { onItem: true, line: { t: line.t, x: Math.round(line.x - cell * 0.8), y: Math.round(line.y + line.h / 2 - side / 2), w: Math.round(side), h: Math.round(side) } });
+    }
+    return [tag];
   });
   return markBest(tags);
 }

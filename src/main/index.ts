@@ -265,7 +265,7 @@ else app.whenReady().then(async () => {
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
       const m = models;
       const objects = m ? iconTags(seen.flatMap(([n, x, y]) => (m.names[n] ? [{ name: m.names[n], x, y }] : [])), m.cell, prices) : [];
-      scanned = [...objects, ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices)];
+      scanned = [...objects, ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell)];
       draw();
     }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); });
     if (reader.ask(p.x, p.y, models ?? undefined)) { asked = Date.now(); read = p; }
@@ -290,10 +290,14 @@ else app.whenReady().then(async () => {
       const key = JSON.stringify([query, min]);
       const r = markets.get(key) ?? await searchMarket(query, prices.league, min);
       markets.set(key, r);
-      const o = r.offers[0], unit = o && (o.currency === 'divine' ? 1 : prices.items[prices.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / prices.exPerDiv : 0));
-      if (at && unit) { // prix demandé le plus bas, posé sur l'équipement
-        const tag: PriceTag = { name: '', count: 1, div: o.amount * unit, unsure: false, best: true, onItem: true, line: { t: '', x: at.x, y: at.y, w: 1, h: 1 } };
-        pinned = { ...tag, text: `dès ${priceText(tag)}` };
+      const p = prices, values = r.offers.flatMap((o) => {
+        const unit = o.currency === 'divine' ? 1 : p.items[p.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / p.exPerDiv : 0);
+        return unit ? [o.amount * unit] : [];
+      }).sort((a, b) => a - b);
+      if (at && values.length) { // du moins cher au prix du milieu des 10 premières annonces, posé sur l'équipement
+        const tag: PriceTag = { name: '', count: 1, div: values[0]!, unsure: false, best: true, onItem: true, line: { t: '', x: at.x, y: at.y, w: 1, h: 1 } };
+        const low = priceText(tag), middle = priceText({ ...tag, div: values[values.length >> 1]! });
+        pinned = { ...tag, text: `${low === middle ? `≈ ${low}` : `${low} à ${middle}`}${r.mods ? ` · ${r.min}/${r.mods} mods` : ''}` };
         draw();
       }
       return r;

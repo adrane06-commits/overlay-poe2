@@ -44,6 +44,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   $l = [Math]::Max($v.Left, $x - 1000); $t = [Math]::Max($v.Top, $y - 1200)
   $r = [Math]::Min($v.Right, $x + 1000); $b = [Math]::Min($v.Bottom, $y + 400)
   $bmp = $full.Clone((New-Object System.Drawing.Rectangle ($l - $v.Left), ($t - $v.Top), ($r - $l), ($b - $t)), $full.PixelFormat); $full.Dispose()
+  # petit écran : image agrandie, sinon des mots entiers sont perdus (« parfaite », vu à 1080 de haut)
+  $z = if ($v.Height -lt 1440) { 2 } else { 1 }
+  if ($z -gt 1) {
+    $big = New-Object System.Drawing.Bitmap ([int]($bmp.Width * $z)), ([int]($bmp.Height * $z))
+    $g = [System.Drawing.Graphics]::FromImage($big); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $big.Width, $big.Height); $g.Dispose()
+    $bmp.Dispose(); $bmp = $big
+  }
   $ms = New-Object System.IO.MemoryStream
   $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp); $bmp.Dispose(); $ms.Position = 0
   $s = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
@@ -54,7 +61,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   $text = (ConvertTo-Json -Compress @($res.Lines | ForEach-Object {
     $a = 1e9; $c = 1e9; $d2 = 0; $e = 0
     foreach ($w in $_.Words) { $q = $w.BoundingRect; $a = [Math]::Min($a, $q.X); $c = [Math]::Min($c, $q.Y); $d2 = [Math]::Max($d2, $q.X + $q.Width); $e = [Math]::Max($e, $q.Y + $q.Height) }
-    @{ t = $_.Text; x = [int]($l + $a); y = [int]($t + $c); w = [int]($d2 - $a); h = [int]($e - $c) }
+    @{ t = $_.Text; x = [int]($l + $a / $z); y = [int]($t + $c / $z); w = [int](($d2 - $a) / $z); h = [int](($e - $c) / $z) }
   }))
   if (-not $text) { $text = '[]' }
   [Console]::Out.WriteLine('{"l":' + $text + ',"i":' + $icons + ',"x":' + $v.Left + ',"y":' + $v.Top + '}')

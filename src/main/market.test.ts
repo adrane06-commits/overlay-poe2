@@ -24,16 +24,16 @@ describe('annonces', () => {
     expect(readOffers({ result }, ['explicit.stat_1', 'explicit.stat_2'])).toEqual([{ amount: 2, currency: 'divine', indexed: 'd', ilvl: 70, common: 1 }]);
     expect(readOffers(null, [])).toEqual([]);
   });
-  it('3 mods sur 4 par défaut, puis plus aucune requête quand la limite approche', async () => {
+  it('tous les mods, puis 3 sur 4 s\'il y a trop peu d\'annonces, puis plus aucune requête quand la limite approche', async () => {
     const sent: any[] = [];
     vi.stubGlobal('fetch', async (url: string, o: any) => {
       sent.push([url, o.body && JSON.parse(o.body)]);
-      return new Response(JSON.stringify(url.includes('/search/') ? { id: 'q', total: 12, result: ['a', 'b'] } : { result }), { headers: limits('4:10:0,4:300:0') });
+      return new Response(JSON.stringify(url.includes('/search/') ? { id: 'q', total: 12, result: ['a', 'b'] } : { result }), { headers: limits(sent.length < 2 ? '1:10:0,1:300:0' : '4:10:0,4:300:0') });
     });
     const q = { query: { stats: [{ type: 'count', value: { min: 2 }, filters: [1, 2, 3, 4].map((n) => ({ id: `explicit.stat_${n}` })) }] } };
     expect(await searchMarket(q, 'L')).toMatchObject({ total: 12, min: 3, mods: 4, offers: [{ amount: 2 }] });
-    expect(sent[0][1].query.stats[0].value).toEqual({ min: 3 });
+    expect(sent.slice(0, 2).map((x) => x[1].query.stats[0].value.min)).toEqual([4, 3]);
     await expect(searchMarket(q, 'L')).rejects.toThrow('réessaie dans 10 s');
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
   });
 });

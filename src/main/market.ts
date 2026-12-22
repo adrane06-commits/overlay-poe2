@@ -42,13 +42,15 @@ async function call(kind: keyof typeof until, url: string, body?: object): Promi
   return j;
 }
 
-/** Les 10 annonces les moins chères (achat immédiat) avec au moins `min` mods de l'objet au même palier ou mieux ; sans `min` : 3 mods sur 4. */
+/** Les 10 annonces les moins chères (achat immédiat) avec au moins `min` mods de l'objet au même palier ou mieux ; sans `min` : tous, ou 3 sur 4 s'il y a moins de 3 annonces. */
 export async function searchMarket(query: Query, league: string, min?: number): Promise<Market> {
   const q: Query = structuredClone(query);
   const group = q.query.stats[0]!, mods = group.type === 'count' ? group.filters.length : 0;
-  const k = mods ? Math.min(mods, Math.max(1, min ?? Math.ceil(mods * 0.75))) : 0;
+  const loose = Math.ceil(mods * 0.75);
+  const k = mods ? Math.min(mods, Math.max(1, min ?? mods)) : 0;
   if (mods) group.value = { min: k };
   const s = await call('search', `${API}/search/poe2/${encodeURIComponent(league)}`, q);
+  if (min === undefined && loose < k && !(s.result?.length >= 3)) return searchMarket(query, league, loose);
   const ids: string[] = (s.result ?? []).slice(0, 10);
   const f = ids.length ? await call('fetch', `${API}/fetch/${ids.join()}?query=${encodeURIComponent(s.id)}&realm=poe2`) : null;
   return { total: Number(s.total) || ids.length, min: k, mods, offers: readOffers(f, group.filters.map((x) => x.id)) };
