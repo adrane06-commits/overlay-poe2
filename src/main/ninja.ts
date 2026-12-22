@@ -18,18 +18,22 @@ export async function fetchPrices(): Promise<Prices> {
   if (typeof league !== 'string') throw new Error('poe.ninja : ligue introuvable');
   const items: Prices['items'] = {};
   const ids: Prices['ids'] = {};
+  const images: Prices['images'] = {};
   let exPerDiv = 0;
   for (const type of TYPES) {
     const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
     if (j?.core?.primary !== 'divine') throw new Error('poe.ninja : prix pas en divines'); // format attendu, vu le 10/11/2026
     exPerDiv = Number(j.core.rates?.exalted) || exPerDiv;
     const names = new Map<string, string>((j.items ?? []).map((i: any) => [i.id, i.name]));
+    const urls = new Map<string, unknown>((j.items ?? []).map((i: any) => [i.id, i.image]));
     for (const l of j.lines ?? []) {
       const name = names.get(l.id);
       if (name) ids[l.id] = name;
+      const url = urls.get(l.id);
+      if (name && typeof url === 'string') images[name] = url;
       if (name && Number.isFinite(l.primaryValue) && l.primaryValue > 0) items[name] = { div: l.primaryValue, volume: Number(l.volumePrimaryValue) || 0 };
     }
   }
   if (!exPerDiv) throw new Error('poe.ninja : taux exaltée/divine absent');
-  return { league, at: Date.now(), exPerDiv, ids, items };
+  return { league, at: Date.now(), exPerDiv, ids, images, items };
 }

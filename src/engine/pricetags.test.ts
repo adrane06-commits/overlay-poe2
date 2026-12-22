@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadLang } from './loadPatch.ts';
-import { priceTags, pricedNames, type ScreenLine } from './pricetags.ts';
+import { iconTags, priceTags, pricedNames, type ScreenLine } from './pricetags.ts';
 import type { Prices } from './prices.ts';
 
 const lang = loadLang('fr');
 const prices: Prices = {
-  league: 'X', at: 0, exPerDiv: 300, ids: {},
+  league: 'X', at: 0, exPerDiv: 300, ids: {}, images: {},
   items: { 'Exalted Orb': { div: 1 / 300, volume: 50 }, 'Divine Orb': { div: 1, volume: 50 }, "Armourer's Scrap": { div: 0.01, volume: 0 } },
 };
 const names = pricedNames(prices, lang);
@@ -28,6 +28,10 @@ describe('prix au survol', () => {
     const sale = [at('DE VENTE :', 1312, 468, 120, 20), at('3X ORBE EXALTÉ', 1234, 505, 190, 20)];
     expect(priceTags(sale, names, prices)).toEqual([]);
     expect(priceTags([...sale, at('ORBE DIVIN', 1300, 100, 134, 16)], names, prices).map((t) => t.name)).toEqual(['Divine Orb']);
+  });
+  it('objet reconnu à son image : prix à l\'unité sur sa case, la plus chère marquée, rien sans prix', () => {
+    const icons = [{ name: 'Exalted Orb', x: 5, y: 6 }, { name: 'Divine Orb', x: 75, y: 6 }, { name: 'Inconnu', x: 145, y: 6 }];
+    expect(iconTags(icons, 70, prices).map((t) => [t.name, t.best, t.onItem, t.line.x, t.line.w])).toEqual([['Exalted Orb', false, true, 5, 70], ['Divine Orb', true, true, 75, 70]]);
   });
   it('rien pour une phrase qui contient le nom, un autre objet ou une ligne vide', () => {
     expect(read('Utilisez un Orbe exalté pour améliorer un objet', 'Masque mortuaire', '', '12x')).toEqual([]);

@@ -208,21 +208,18 @@ const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaa
 // La ligue vient de poe.ninja : pas de lien tant que les prix ne sont pas lus.
 const tradeUrl = computed(() => (view.value && 'trade' in view.value && prices.value
   ? `${TRADE_URL}${encodeURIComponent(prices.value.league)}?q=${encodeURIComponent(JSON.stringify(view.value.trade))}` : null));
-// Annonces du site d'échange, si le joueur les a activées : une recherche par objet copié, gardée pour ne pas la refaire.
+// Annonces du site d'échange, si le joueur les a activées : une recherche par objet copié (gardée par src/main/index.ts).
 const prefs = ref<Prefs>({ hover: true, market: false, hoverError: '' });
 window.overlay.onPrefs((p) => (prefs.value = p));
 const setPref = (key: 'hover' | 'market', on: boolean) => window.overlay.setPref(key, on);
 const market = ref<Market | { error: string } | null>(null);
-const markets = new Map<string, Market>();
 let marketAsk = 0;
 async function loadMarket(min?: number) {
   const v = view.value;
   const ask = ++marketAsk;
   market.value = null;
   if (!v || !('trade' in v) || !prefs.value.market || !prices.value) return;
-  const query = JSON.stringify(v.trade), key = `${query}|${min ?? ''}`;
-  const r = markets.get(key) ?? await window.overlay.market(JSON.parse(query), min);
-  if ('offers' in r) markets.set(key, r);
+  const r = await window.overlay.market(JSON.parse(JSON.stringify(v.trade)), min);
   if (ask === marketAsk) market.value = r;
 }
 watch([view, () => prefs.value.market, () => !!prices.value], () => void loadMarket());
@@ -899,7 +896,7 @@ const choiceText = (c: Choice) => {
       <span v-else>Touche de copie dans le jeu : <kbd>{{ hotkey }}</kbd></span>
       <button v-if="!capturing" @click="changeHotkey">Changer</button>
     </p>
-    <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix au survol, sans touche (orbes, essences, runes, liste d'Expédition)</label>
+    <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix affichés sur les objets, sans touche (orbes, essences, présages, runes, liste d'Expédition)</label>
     <p v-if="prefs.hoverError" class="warn small">{{ prefs.hoverError }}</p>
     <label class="set"><input type="checkbox" :checked="prefs.market" @change="setPref('market', ($event.target as HTMLInputElement).checked)" /> Annonces du site d'échange dans l'onglet Prix (non autorisé officiellement par GGG)</label>
     <footer>

@@ -11,13 +11,14 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
-import { pricedNames, priceTags } from '../engine/pricetags.ts';
+import { iconTags, pricedNames, priceTags, type PriceTag } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
 import { foregroundTitle, stopForeground } from './foreground.ts';
 import { DEFAULT_HOTKEY, hotkeyLabel, onePerPress } from './hotkey.ts';
+import { buildIcons, cellSize, iconList } from './icons.ts';
 import { searchMarket } from './market.ts';
 import { fetchPrices } from './ninja.ts';
 import { tagWindow } from './tagwindow.ts';
@@ -214,35 +215,60 @@ else app.whenReady().then(async () => {
   });
 
   // Prix au survol (décision du joueur, 22/12/2026) : quand le jeu est au premier plan et que la souris s'arrête, l'overlay lit l'écran
-  // autour d'elle et pose le prix à côté des noms qu'il connaît (info-bulle d'une orbe, liste d'Expédition). Aucune touche, aucun clic.
+  // et pose le prix sur les objets reconnus à leur image, et à côté des noms qu'il connaît (info-bulle, liste d'Expédition). Aucun clic.
   let hoverError = '';
-  const tags = tagWindow((t) => {
+  let copiedAt: { x: number; y: number } | null = null; // où était la souris quand la touche a copié l'objet
+  const priceText = (t: PriceTag) => {
     const p = prices!, v = t.div >= 1 ? t.div : t.div * p.exPerDiv;
     return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} ${t.div >= 1 ? 'div' : 'ex'}${t.unsure ? ' ?' : ''}`;
-  });
+  };
+  const tags = tagWindow(priceText);
   let reader: ReturnType<typeof startScreenReader> | null = null;
   let shown = false; // des étiquettes sont affichées
-  const hideTags = () => { if (shown) tags.hide(); shown = false; };
+  let scanned: PriceTag[] = [], pinned: PriceTag | null = null; // pinned : prix d'un équipement copié avec la touche, posé là où est la souris
+  const draw = () => {
+    const all = pinned ? [...scanned, pinned] : scanned;
+    if (!all.length && !shown) return;
+    shown = all.length > 0;
+    tags.show(all).catch((e) => console.error(e.message));
+  };
+  const hideTags = () => { scanned = []; pinned = null; draw(); };
+  // images des objets cotés, à la taille des cases de cet écran ; refaites si la liste ou l'écran change
+  let models: { file: string; cell: number; names: (string | null)[] } | null = null, iconKey = '';
+  const prepareIcons = (cell: number) => {
+    const key = cell + JSON.stringify(iconList(prices!));
+    if (key === iconKey) return;
+    iconKey = key;
+    models = null;
+    const dir = join(app.getPath('userData'), 'icones'), file = join(dir, `modeles-${cell}.bin`);
+    buildIcons(prices!, cell, dir, file, tags.pixels).then((n) => { if (iconKey === key) models = { file, cell, names: n }; }, (e) => { console.error(e.message); });
+  };
   let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, inGame = false;
   const watchScreen = async () => {
-    if (settings.hover === false || hoverError || !prices) return hideTags();
+    const off = settings.hover === false || !!hoverError;
+    if (!prices || (off && !pinned)) return hideTags();
     inGame = (await foregroundTitle()) === GAME_TITLE;
     if (!inGame) return hideTags();
     const p = screen.dipToScreenPoint(screen.getCursorScreenPoint());
     const still = Math.hypot(p.x - mouse.x, p.y - mouse.y) < 8;
     mouse = p;
+    if (pinned && Math.hypot(p.x - pinned.line.x, p.y - pinned.line.y) > 60) { pinned = null; draw(); } // souris partie sur un autre objet
+    if (off) { if (scanned.length) { scanned = []; draw(); } return; }
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    prepareIcons(cellSize(display.size.height * display.scaleFactor));
     // souris en mouvement (combat) : pas de lecture, sauf pour retirer des étiquettes devenues fausses
     if (!still && !shown) return;
     // objet suivant : lecture immédiate ; même endroit : toutes les 600 ms, pour ne pas charger le PC
     if (Date.now() - asked < 600 && (!still || Math.hypot(p.x - read.x, p.y - read.y) < 20)) return;
-    reader ??= startScreenReader((lines) => {
+    reader ??= startScreenReader((lines, seen) => {
       if (!inGame || !prices || settings.hover === false) return hideTags();
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
-      const found = priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices);
-      shown = found.length > 0;
-      tags.show(found).catch((e) => console.error(e.message));
+      const m = models;
+      const objects = m ? iconTags(seen.flatMap(([n, x, y]) => (m.names[n] ? [{ name: m.names[n], x, y }] : [])), m.cell, prices) : [];
+      scanned = [...objects, ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices)];
+      draw();
     }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); });
-    if (reader.ask(p.x, p.y)) { asked = Date.now(); read = p; }
+    if (reader.ask(p.x, p.y, models ?? undefined)) { asked = Date.now(); read = p; }
   };
   setInterval(() => void watchScreen(), 200);
   app.on('will-quit', () => reader?.stop());
@@ -255,9 +281,23 @@ else app.whenReady().then(async () => {
     save();
     sendPrefs();
   });
+  const markets = new Map<string, Awaited<ReturnType<typeof searchMarket>>>(); // un objet recopié ne refait pas la recherche
   ipcMain.handle('market', async (_e, query: Parameters<typeof searchMarket>[0], min?: number) => {
     if (!settings.market || !prices) return { error: 'Annonces désactivées, ou ligue pas encore lue sur poe.ninja.' };
-    try { return await searchMarket(query, prices.league, min); } catch (e) { return { error: (e as Error).message }; }
+    const at = copiedAt;
+    copiedAt = null;
+    try {
+      const key = JSON.stringify([query, min]);
+      const r = markets.get(key) ?? await searchMarket(query, prices.league, min);
+      markets.set(key, r);
+      const o = r.offers[0], unit = o && (o.currency === 'divine' ? 1 : prices.items[prices.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / prices.exPerDiv : 0));
+      if (at && unit) { // prix demandé le plus bas, posé sur l'équipement
+        const tag: PriceTag = { name: '', count: 1, div: o.amount * unit, unsure: false, best: true, onItem: true, line: { t: '', x: at.x, y: at.y, w: 1, h: 1 } };
+        pinned = { ...tag, text: `dès ${priceText(tag)}` };
+        draw();
+      }
+      return r;
+    } catch (e) { return { error: (e as Error).message }; }
   });
 
   ipcMain.on('hide', () => win.hide());
@@ -439,6 +479,7 @@ else app.whenReady().then(async () => {
     if ((await foregroundTitle()) !== GAME_TITLE) return; // hors du jeu, la touche ne fait rien
     await clipboard.writeText('');
     last = ''; // le même objet recopié s'affichera de nouveau
+    copiedAt = screen.dipToScreenPoint(screen.getCursorScreenPoint());
     uIOhook.keyTap(UiohookKey.C, [UiohookKey.Ctrl, UiohookKey.Alt]);
   }
 

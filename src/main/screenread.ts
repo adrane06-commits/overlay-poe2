@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ScreenLine } from '../engine/pricetags.ts';
+import { MATCHER } from './icons.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import type { PatchData } from '../engine/types.ts';
 
@@ -16,6 +17,9 @@ const SCRIPT = String.raw`
 Add-Type -AssemblyName System.Drawing, System.Runtime.WindowsRuntime
 Add-Type 'using System.Runtime.InteropServices; public static class Dpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
 [Dpi]::SetProcessDPIAware() | Out-Null
+Add-Type -TypeDefinition @'
+${MATCHER}
+'@
 $null = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
@@ -24,14 +28,22 @@ $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
 function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $task.Wait(); $task.Result }
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new('fr-FR'))
 Add-Type -AssemblyName System.Windows.Forms
-$v = [System.Windows.Forms.SystemInformation]::VirtualScreen
 if ($null -eq $engine) { [Console]::Out.WriteLine('"langue"') }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
-  $x, $y = $line.Split(' ') | ForEach-Object { [int]$_ }
+  $part = $line.Split([char[]]' ', 4); $x = [int]$part[0]; $y = [int]$part[1]
+  $v = [System.Windows.Forms.Screen]::FromPoint((New-Object System.Drawing.Point $x, $y)).Bounds
+  $full = New-Object System.Drawing.Bitmap $v.Width, $v.Height
+  $g = [System.Drawing.Graphics]::FromImage($full); $g.CopyFromScreen($v.Left, $v.Top, 0, 0, $full.Size); $g.Dispose()
+  $icons = '[]'
+  if ($part.Count -eq 4) {
+    $lock = $full.LockBits((New-Object System.Drawing.Rectangle 0, 0, $full.Width, $full.Height), 'ReadOnly', 'Format32bppArgb')
+    $px = New-Object byte[] ($full.Width * $full.Height * 4)
+    [System.Runtime.InteropServices.Marshal]::Copy($lock.Scan0, $px, 0, $px.Length); $full.UnlockBits($lock)
+    $icons = [Icons]::Find($px, $full.Width, $full.Height, $part[3], [int]$part[2])
+  }
   $l = [Math]::Max($v.Left, $x - 1000); $t = [Math]::Max($v.Top, $y - 1200)
   $r = [Math]::Min($v.Right, $x + 1000); $b = [Math]::Min($v.Bottom, $y + 400)
-  $bmp = New-Object System.Drawing.Bitmap ($r - $l), ($b - $t)
-  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($l, $t, 0, 0, $bmp.Size); $g.Dispose()
+  $bmp = $full.Clone((New-Object System.Drawing.Rectangle ($l - $v.Left), ($t - $v.Top), ($r - $l), ($b - $t)), $full.PixelFormat); $full.Dispose()
   $ms = New-Object System.IO.MemoryStream
   $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp); $bmp.Dispose(); $ms.Position = 0
   $s = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
@@ -39,16 +51,21 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   $sb = Await ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
   $res = Await ($engine.RecognizeAsync($sb)) ([Windows.Media.Ocr.OcrResult])
   $s.Dispose(); $ms.Dispose(); $sb.Dispose()
-  [Console]::Out.WriteLine((ConvertTo-Json -Compress @($res.Lines | ForEach-Object {
+  $text = (ConvertTo-Json -Compress @($res.Lines | ForEach-Object {
     $a = 1e9; $c = 1e9; $d2 = 0; $e = 0
     foreach ($w in $_.Words) { $q = $w.BoundingRect; $a = [Math]::Min($a, $q.X); $c = [Math]::Min($c, $q.Y); $d2 = [Math]::Max($d2, $q.X + $q.Width); $e = [Math]::Max($e, $q.Y + $q.Height) }
     @{ t = $_.Text; x = [int]($l + $a); y = [int]($t + $c); w = [int]($d2 - $a); h = [int]($e - $c) }
-  })))
+  }))
+  if (-not $text) { $text = '[]' }
+  [Console]::Out.WriteLine('{"l":' + $text + ',"i":' + $icons + ',"x":' + $v.Left + ',"y":' + $v.Top + '}')
 }
 `.replace('IAsyncOperation@1', 'IAsyncOperation`1');
 
-/** Lance le lecteur ; `ask(x, y)` demande une lecture autour de ce point, `onLines` reçoit les lignes lues. */
-export function startScreenReader(onLines: (lines: ScreenLine[]) => void, onMissing: () => void = () => {}): { ask: (x: number, y: number) => boolean; stop: () => void } {
+/** Modèles d'images à chercher : le fichier de buildIcons et le côté d'une case. */
+export interface IconFile { file: string; cell: number }
+
+/** Lance le lecteur ; `ask(x, y)` demande une lecture autour de ce point, `onLines` reçoit les lignes lues et les images reconnues [numéro, x, y]. */
+export function startScreenReader(onLines: (lines: ScreenLine[], icons: [number, number, number][]) => void, onMissing: () => void = () => {}): { ask: (x: number, y: number, icons?: IconFile) => boolean; stop: () => void } {
   const file = join(tmpdir(), 'overlay-ecran.ps1');
   writeFileSync(file, '﻿' + SCRIPT, 'utf8');
   const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
@@ -58,12 +75,12 @@ export function startScreenReader(onLines: (lines: ScreenLine[]) => void, onMiss
     buf += chunk;
     for (let k; (k = buf.indexOf('\n')) >= 0; buf = buf.slice(k + 1)) {
       busy = false;
-      try { const v = JSON.parse(buf.slice(0, k)); if (v === 'langue') { ps.kill(); onMissing(); return; } onLines(Array.isArray(v) ? v : v ? [v] : []); } catch { /* ligne d'erreur : ignorée */ }
+      try { const v = JSON.parse(buf.slice(0, k)); if (v === 'langue') { ps.kill(); onMissing(); return; } onLines(v.l, v.i.map(([n, x, y]: number[]) => [n!, x! + v.x, y! + v.y])); } catch { /* ligne d'erreur : ignorée */ }
     }
   });
   ps.stderr.on('data', (e) => console.error(String(e)));
   ps.on('error', (e) => console.error(e.message));
-  return { stop: () => ps.kill(), ask: (x, y) => { if (busy || ps.exitCode !== null || ps.killed) return false; busy = true; ps.stdin.write(`${Math.round(x)} ${Math.round(y)}\n`); return true; } };
+  return { stop: () => ps.kill(), ask: (x, y, icons) => { if (busy || ps.exitCode !== null || ps.killed) return false; busy = true; ps.stdin.write(`${Math.round(x)} ${Math.round(y)}${icons ? ` ${icons.cell} ${icons.file}` : ''}\n`); return true; } };
 }
 
 export interface TooltipRow { text: string; label?: string; detail?: string }

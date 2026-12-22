@@ -5,7 +5,10 @@ import { itemCost, type Prices } from './prices.ts';
 
 /** Ligne lue à l'écran et son cadre, en pixels physiques. */
 export interface ScreenLine { t: string; x: number; y: number; w: number; h: number }
-export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine }
+/** onItem : posée sur l'image de l'objet (line : sa case), sinon à côté du nom ; text : remplace le prix calculé. */
+export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string }
+/** Objet reconnu à son image : nom anglais et coin de sa case. */
+export interface ScreenIcon { name: string; x: number; y: number }
 
 // sans accents, espaces ni ponctuation : ce que la reconnaissance de Windows confond le plus souvent
 const key = (s: string) => s.normalize('NFD').toUpperCase().replace(/Œ/g, 'OE').replace(/[^A-Z0-9]/g, '');
@@ -34,6 +37,18 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
     const count = Number((m[1] || '1').replace(/[lI|]/g, '1')) || 1;
     return [{ name, count, div: cost.div * count, unsure: cost.unsure, best: false, line }];
   });
+  return markBest(tags);
+}
+
+/** Prix à l'unité posé sur chaque objet reconnu à son image. */
+export function iconTags(icons: ScreenIcon[], cell: number, prices: Prices): PriceTag[] {
+  return markBest(icons.flatMap(({ name, x, y }) => {
+    const cost = itemCost(prices, name);
+    return cost ? [{ name, count: 1, div: cost.div, unsure: cost.unsure, best: false, onItem: true, line: { t: name, x, y, w: cell, h: cell } }] : [];
+  }));
+}
+
+function markBest(tags: PriceTag[]): PriceTag[] {
   if (tags.length > 1) tags.reduce((a, b) => (b.div > a.div ? b : a)).best = true;
   return tags;
 }
