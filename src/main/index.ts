@@ -11,7 +11,7 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
-import { iconTags, steady, pricedNames, priceTags, titleKey, type PriceTag } from '../engine/pricetags.ts';
+import { gemLevel, iconTags, steady, pricedNames, priceTags, titleKey, type PriceTag } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
@@ -319,11 +319,16 @@ else app.whenReady().then(async () => {
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
       const m = askedModels; // ceux de cette lecture : la liste a pu changer depuis
       const objects = m ? iconTags([
-        ...seen.icons.flatMap(([n, x, y, bars]) => { const name = iconName(m.names[n], bars); return name ? [{ name, x, y }] : []; }),
+        ...seen.icons.flatMap(([n, x, y, bars, side, ...alt]) => {
+          let name = iconName(m.names[n!], bars!);
+          if (name && /^Uncut \w+ Gem$/.test(name)) { const level = gemLevel(x!, y!, lines, m.cell); name = level === null ? null : `${name} (Level ${level})`; }
+          return name ? [{ name, x: x!, y: y!, w: side, h: side, alt: alt.flatMap((k) => iconName(m.names[k], bars!) ?? []) }] : [];
+        }),
         ...seen.uniques.flatMap(([n, x, y, w, h]) => { const u = m.uniques[n]; return u?.name ? [{ name: u.name, x, y, w, h, unsure: u.unsure }] : []; }),
       ], m.cell, prices, (n) => seenMissing.add(n)) : [];
       const next = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell, (n) => seenMissing.add(n))].map((t) => {
         if (t.name.startsWith('rare:')) return { ...t, text: rares.get(t.name.slice(5))?.text, unsure: false };
+        if (t.high) return { ...t, text: `${priceText({ ...t, unsure: false })} à ${priceText({ ...t, div: t.high })}` };
         const asked = asks.get(t.name)?.asked; // demandes très écartées : la fourchette, pas un chiffre faux
         return asked && !t.text && asked.mid > asked.low * 1.5 ? { ...t, text: `${priceText({ ...t, unsure: false })} à ${priceText({ ...t, div: asked.mid * t.count })}` } : t;
       });

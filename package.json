@@ -1,6 +1,6 @@
 {
   "name": "overlay-poe2",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "private": true,
   "description": "Overlay passif de probabilités de crafting pour Path of Exile 2. Non affilié à Grinding Gear Games.",
   "license": "AGPL-3.0-only",

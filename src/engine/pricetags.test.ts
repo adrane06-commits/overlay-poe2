@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadLang } from './loadPatch.ts';
-import { iconTags, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey } from './pricetags.ts';
+import { gemLevel, iconTags, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey } from './pricetags.ts';
 import type { Prices } from './prices.ts';
 
 const lang = loadLang('fr');
@@ -99,5 +99,23 @@ describe('équipement déjà cherché', () => {
     const missing: string[] = [], p = { league: 'X', at: 0, exPerDiv: 300, ids: {}, images: { 'Crimson Iron': 'u' }, items: {} };
     expect(priceTags([{ t: 'FER CRAMOISI', x: 0, y: 0, w: 200, h: 26 }], pricedNames(p, { bases: { 'Fer cramoisi': 'Crimson Iron' }, stats: {} }), p, 70, (n) => missing.push(n))).toEqual([]);
     expect(missing).toEqual(['Crimson Iron']);
+  });
+});
+
+describe('onglets Gemmes et Essence', () => {
+  const at = (t: string, x: number, y: number) => ({ t, x, y, w: 80, h: 15 });
+  it('niveau d\'une gemme brute : le dernier titre au-dessus ; onglet trié autrement : rien', () => {
+    const lines = [at('NIVEAU : 16', 350, 320), at('NIVEAU : 15', 350, 427)];
+    expect([gemLevel(468, 347, lines, 70), gemLevel(1043, 454, lines, 70), gemLevel(340, 300, lines, 70)]).toEqual([16, 15, null]);
+    expect(gemLevel(468, 500, [...lines, at('RANG : 3', 350, 480)], 70)).toBeNull();
+  });
+  it('objets à égalité : la voisine sûre de la rangée départage, sinon une fourchette incertaine', () => {
+    const item = (div: number) => ({ div, volume: 100 });
+    const items = { 'Lesser Essence of Ice': item(1), 'Lesser Essence of Ruin': item(3), 'Essence of Ruin': item(5) };
+    const p = { league: '', at: 0, exPerDiv: 1, ids: Object.fromEntries(Object.keys(items).map((k) => [k, k])), items } as never;
+    const tie = { name: 'Lesser Essence of Ice', alt: ['Lesser Essence of Ruin'], x: 0, y: 0, w: 60, h: 60 };
+    const seen = (icons: Parameters<typeof iconTags>[0]) => iconTags(icons, 70, p).map((t) => [t.name, t.div, t.high]);
+    expect(seen([tie, { name: 'Essence of Ruin', x: 72, y: 0, w: 60, h: 60 }])).toEqual([['Lesser Essence of Ruin', 3, undefined], ['Essence of Ruin', 5, undefined]]);
+    expect(seen([tie])).toEqual([['Lesser Essence of Ice', 1, 3]]);
   });
 });

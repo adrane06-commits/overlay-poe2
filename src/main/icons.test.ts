@@ -36,7 +36,7 @@ describe('images des objets', () => {
     const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const icon = (n: number) => { const col = Array.from({ length: 300 * n * n }, () => Math.floor(rnd() * 256)); return (x: number, y: number) => (Math.hypot(x - 35 * n, y - 35 * n) < 33 * n ? [0, 1, 2].map((k) => col[(Math.floor(y / 14) * 5 * n + Math.floor(x / 14)) * 3 + k]!) : null); };
     const put = (screen: Buffer, im: ReturnType<typeof icon>, n: number, x0: number, y0: number, back: number[]) => {
-      for (let y = 0; y < 70 * n; y++) for (let x = 0; x < 70 * n; x++) { const v = im(x, y) ?? back, o = ((y0 + y) * W + x0 + x) * 4; screen[o] = v[2]!; screen[o + 1] = v[1]!; screen[o + 2] = v[0]!; }
+      for (let y = 0; y < 70 * n; y++) for (let x = 0; x < 70 * n; x++) { const v = x % 70 && y % 70 && x % 70 < 69 && y % 70 < 69 ? im(x, y) ?? back : [90, 90, 90], o = ((y0 + y) * W + x0 + x) * 4; screen[o] = v[2]!; screen[o + 1] = v[1]!; screen[o + 2] = v[0]!; }
     };
     const model = (im: ReturnType<typeof icon>, n: number, side: number) => { const b = Buffer.alloc(side * side * 4); for (let i = 0; i < side * side; i++) { const v = im(((i % side) + 0.5) * 70 * n / side, (Math.floor(i / side) + 0.5) * 70 * n / side); if (v) b.set([...v, 255], i * 4); } return b; };
     const a = icon(1), other = icon(1), last = icon(1), big = icon(2), wrong = icon(2), navy = [0, 0, 38];
@@ -52,13 +52,13 @@ $r = foreach ($n in 'la', 'la', 'parti') { [void][Icons]::Find((Px $n), ${W}, ${
 '[' + ($r -join ',') + ']'`);
       const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 't.ps1')], { encoding: 'utf8' });
       expect(r.stderr).toBe('');
-      const unique = [[1, 303, 320, 140, 140]];
+      const unique = [[1, 304, 319, 140, 140]];
       expect(JSON.parse(r.stdout)).toEqual([[unique, [5]], [unique, [5]], [unique, []]]);
     } finally { rmSync(dir, { recursive: true }); }
   }, 30_000);
   // le comparateur est en C# (compilé par PowerShell) : 3 images au hasard, deux posées sur des cases bleu nuit, une troisième case inconnue
   it.runIf(process.platform === 'win32')('retrouve les bons objets à leur place, rien sur une image inconnue', () => {
-    const C = 70, W = 400, H = 200, dir = mkdtempSync(join(tmpdir(), 'overlay-icones-'));
+    const C = 70, W = 400, H = 1440, dir = mkdtempSync(join(tmpdir(), 'overlay-icones-'));
     let seed = 7;
     const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const icon = () => { // taches de 7 px, coins transparents
@@ -74,6 +74,7 @@ $r = foreach ($n in 'la', 'la', 'parti') { [void][Icons]::Find((Px $n), ${W}, ${
     const put = (im: Buffer, x0: number, y0: number) => {
       for (let i = 0; i < C * C; i++) {
         const o = ((y0 + Math.floor(i / C)) * W + x0 + (i % C)) * 4, on = im[i * 4 + 3]! > 0;
+        if (i % C === 0 || i % C === C - 1 || i < C || i >= C * (C - 1)) continue; // filet gris entre les cases, comme en jeu
         screen[o] = on ? im[i * 4 + 2]! : 38; screen[o + 1] = on ? im[i * 4 + 1]! : 0; screen[o + 2] = on ? im[i * 4]! : 0;
       }
     };
@@ -84,7 +85,7 @@ $r = foreach ($n in 'la', 'la', 'parti') { [void][Icons]::Find((Px $n), ${W}, ${
       writeFileSync(join(dir, 't.ps1'), `﻿Add-Type -TypeDefinition @'\n${MATCHER}\n'@\n[Icons]::Find([IO.File]::ReadAllBytes("$PSScriptRoot\\e.bin"), ${W}, ${H}, "$PSScriptRoot\\m.bin", ${C})`);
       const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 't.ps1')], { encoding: 'utf8' });
       expect(r.stderr).toBe('');
-      expect(JSON.parse(r.stdout).sort()).toEqual([[0, 93, 40, 0], [2, 23, 40, 0]]);
+      expect(JSON.parse(r.stdout).sort()).toEqual([[0, 94, 41, 0, 66], [2, 24, 41, 0, 66]]);
     } finally { rmSync(dir, { recursive: true }); }
   }, 30_000);
 });

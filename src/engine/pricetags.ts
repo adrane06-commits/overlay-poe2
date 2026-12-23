@@ -6,9 +6,9 @@ import { itemCost, type Prices } from './prices.ts';
 /** Ligne lue à l'écran et son cadre, en pixels physiques. */
 export interface ScreenLine { t: string; x: number; y: number; w: number; h: number }
 /** onItem : posée sur l'image de l'objet (line : sa case), sinon à côté du nom ; text : remplace le prix calculé. */
-export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string }
-/** Objet reconnu à son image : nom anglais et coin de sa case. */
-export interface ScreenIcon { name: string; x: number; y: number; w?: number; h?: number; unsure?: boolean }
+export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string; high?: number }
+/** Objet reconnu à son image : nom anglais et coin de sa case ; alt : autres objets aussi ressemblants. */
+export interface ScreenIcon { name: string; x: number; y: number; w?: number; h?: number; unsure?: boolean; alt?: string[] }
 
 // sans accents, espaces ni ponctuation : ce que la reconnaissance de Windows confond le plus souvent
 const key = (s: string) => s.normalize('NFD').toUpperCase().replace(/Œ/g, 'OE').replace(/[^A-Z0-9]/g, '');
@@ -104,11 +104,36 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
   return markBest(tags);
 }
 
-/** Prix à l'unité posé sur chaque objet reconnu à son image. */
+/** Niveau d'une gemme brute dans l'onglet Gemmes : « NIVEAU : 16 » au-dessus de sa rangée ; null si l'onglet est trié autrement. */
+export function gemLevel(x: number, y: number, lines: ScreenLine[], cell: number): number | null {
+  const heads = lines.filter((l) => /^(NIVEAU|RANG|LIGNAGE|PASDERANG)/.test(key(l.t)) && l.y < y && l.x < x + cell && x - l.x < cell * 13).sort((a, b) => b.y - a.y);
+  const n = Number(heads[0]?.t.match(/^NIVEAU\s*:?\s*(\d{1,2})$/i)?.[1]);
+  return n >= 1 && n <= 20 ? n : null;
+}
+
+/** Objets à égalité à l'image : dans l'onglet Essence, une rangée est la même essence en plusieurs forces ; une voisine sûre départage. */
+export function settle(icons: ScreenIcon[]): ScreenIcon[] {
+  const kind = (n: string) => n.match(/Essence of .+$/)?.[0];
+  return icons.map((i) => {
+    if (!i.alt?.length) return i;
+    const near = icons.filter((o) => !o.alt?.length && Math.abs(o.y - i.y) < 10 && Math.abs(o.x - i.x) < 3 * (i.w ?? 70)).map((o) => kind(o.name)).filter(Boolean);
+    const fit = [i.name, ...i.alt].filter((n) => near.includes(kind(n)));
+    return fit.length === 1 ? { ...i, name: fit[0]!, alt: [] } : i;
+  });
+}
+
+/** Prix à l'unité posé sur chaque objet reconnu à son image ; à égalité entre plusieurs objets de prix différents : une fourchette. */
 export function iconTags(icons: ScreenIcon[], cell: number, prices: Prices, onMissing: (name: string) => void = () => {}): PriceTag[] {
-  return markBest(icons.flatMap(({ name, x, y, w, h, unsure }) => {
+  return markBest(settle(icons).flatMap(({ name, x, y, w, h, unsure, alt }) => {
     const cost = itemCost(prices, name);
     if (!cost) onMissing(name);
+    if (alt?.length) {
+      const all = [name, ...alt].map((n) => itemCost(prices, n)?.div);
+      if (all.some((d) => d === undefined)) return [];
+      const low = Math.min(...all as number[]), high = Math.max(...all as number[]);
+      const tag: PriceTag = { name, count: 1, div: low, unsure: true, best: false, onItem: true, line: { t: name, x, y, w: w ?? cell, h: h ?? cell } };
+      return [high > low * 1.5 ? { ...tag, high } : tag];
+    }
     return cost ? [{ name, count: 1, div: cost.div, unsure: cost.unsure || !!unsure, best: false, onItem: true, line: { t: name, x, y, w: w ?? cell, h: h ?? cell } }] : [];
   }));
 }

@@ -75,8 +75,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 
 /** Modèles d'images à chercher : le fichier de buildIcons et le côté d'une case. */
 export interface IconFile { file: string; cell: number; big?: string }
-/** Reconnus à l'image : objets d'une case [numéro, x, y, barres], uniques [numéro, x, y, largeur, hauteur], objets retenus (leur numéro). */
-export interface Seen { icons: [number, number, number, number][]; uniques: [number, number, number, number, number][]; pins: number[] }
+/** Reconnus à l'image : objets d'une case [numéro, x, y, barres, côté, autres numéros à égalité…], uniques [numéro, x, y, largeur, hauteur], objets retenus (leur numéro). */
+export interface Seen { icons: number[][]; uniques: [number, number, number, number, number][]; pins: number[] }
 
 /** Lance le lecteur ; `ask(x, y)` demande une lecture de l'écran où est ce point, `onLines` reçoit les lignes lues et les images reconnues. `remember` : retient l'objet à cet endroit. */
 export function startScreenReader(onLines: (lines: ScreenLine[], seen: Seen) => void, onMissing: () => void = () => {}): { ask: (x: number, y: number, icons?: IconFile) => boolean; remember: (id: number, x: number, y: number) => void; dead: () => boolean; stop: () => void } {

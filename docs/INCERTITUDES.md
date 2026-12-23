@@ -412,3 +412,10 @@ Les matériaux de forge n'ont pas de cote chez poe.ninja. Relevé réel : Fer cr
 ### P3. Objets en vente (23/12/2026)
 Vérifié sur le vrai site, avec les annonces publiques d'un vendeur : 4 recherches construites sur 4 retrouvent exactement l'objet d'origine avec tous ses mods. Non vérifié : F3 dans le vrai jeu, et l'effet de F3 si le joueur l'a donnée à une action du jeu (l'overlay ne bloque pas la touche).
 
+### P4. Reconnaissance à l'image, 5 minutes de jeu à la manette (23/12/2026, ouvert)
+Mesuré sur 100 captures du joueur (2560 × 1440), rejouées dans le lecteur :
+- La taille des cases dépend de l'onglet (60 à 72 px) : elle est lue sur l'écran.
+- Des essences ont la même forme et presque la même couleur. À moins de 0,01 d'écart, la voisine sûre de la rangée départage ; sinon une fourchette et « ? ».
+- Gemmes brutes : une seule image pour tous les niveaux. Le niveau vient du titre « NIVEAU : N » ; onglet trié autrement : pas de prix.
+- Onglet Uniques et équipement porté : reconnus à l'image, à des seuils réglés sur ces seules captures. Places de l'équipement : interface manette, écran 16:9.
+- Sans prix : tablettes, joyaux, objets magiques et rares jamais passés à F2 (l'image ne dit pas les mods) ; objets cachés par une info-bulle.
