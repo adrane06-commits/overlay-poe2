@@ -22,16 +22,18 @@ export function cooldown(headers: { get(name: string): string | null }): number 
   return wait;
 }
 
-export function readOffers(json: any, ids: string[]): Offer[] {
+/** except : compte du joueur, dont les propres annonces fausseraient le prix de ses objets. */
+export function readOffers(json: any, ids: string[], except?: string): Offer[] {
   return (json?.result ?? []).flatMap((r: any) => {
     const p = r?.listing?.price;
+    if (except && r?.listing?.account?.name?.toLowerCase() === except.toLowerCase()) return [];
     if (!Number.isFinite(p?.amount) || typeof p.currency !== 'string') return [];
     const has = new Set(['explicitMods', 'fracturedMods', 'desecratedMods', 'craftedMods'].flatMap((k) => r.item?.[k] ?? []).map((m: any) => String(m?.hash).split('.').pop()));
     return [{ amount: p.amount, currency: p.currency, indexed: String(r.listing.indexed ?? ''), ilvl: Number(r.item?.ilvl) || 0, common: ids.filter((id) => has.has(id.split('.').pop()!)).length }];
   });
 }
 
-const until = { search: 0, fetch: 0 };
+const until = { search: 0, fetch: 0, exchange: 0 };
 async function call(kind: keyof typeof until, url: string, body?: object): Promise<any> {
   const left = until[kind] - Date.now();
   if (left > 0) throw new Error(`limite de recherches du site atteinte, réessaie dans ${left > 90_000 ? `${Math.ceil(left / 60_000)} min` : `${Math.ceil(left / 1000)} s`}`);
@@ -43,15 +45,108 @@ async function call(kind: keyof typeof until, url: string, body?: object): Promi
 }
 
 /** Les 10 annonces les moins chères (achat immédiat) avec au moins `min` mods de l'objet au même palier ou mieux ; sans `min` : tous, ou 3 sur 4 s'il y a moins de 3 annonces. */
-export async function searchMarket(query: Query, league: string, min?: number): Promise<Market> {
+export async function searchMarket(query: Query, league: string, min?: number, except?: string): Promise<Market> {
   const q: Query = structuredClone(query);
   const group = q.query.stats[0]!, mods = group.type === 'count' ? group.filters.length : 0;
   const loose = Math.ceil(mods * 0.75);
   const k = mods ? Math.min(mods, Math.max(1, min ?? mods)) : 0;
   if (mods) group.value = { min: k };
   const s = await call('search', `${API}/search/poe2/${encodeURIComponent(league)}`, q);
-  if (min === undefined && loose < k && !(s.result?.length >= 3)) return searchMarket(query, league, loose);
+  if (min === undefined && loose < k && !(s.result?.length >= 3)) {
+    try { return await searchMarket(query, league, loose, except); } catch (e) { if (!s.result?.length) throw e; } // limite du site atteinte : on garde les annonces déjà trouvées
+  }
   const ids: string[] = (s.result ?? []).slice(0, 10);
   const f = ids.length ? await call('fetch', `${API}/fetch/${ids.join()}?query=${encodeURIComponent(s.id)}&realm=poe2`) : null;
-  return { total: Number(s.total) || ids.length, min: k, mods, offers: readOffers(f, group.filters.map((x) => x.id)) };
+  return { total: Number(s.total) || ids.length, min: k, mods, offers: readOffers(f, group.filters.map((x) => x.id), except) };
+}
+
+/** Objets empilables du site d'échange (nom anglais → id et image) : ceux que poe.ninja ne cote pas (matériaux de forge…) y ont une image et des annonces. */
+export async function tradeStatic(): Promise<Map<string, { id: string; image: string }>> {
+  const r = await fetch('https://www.pathofexile.com/api/trade2/data/static', { headers: HEADERS, signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`site d'échange : HTTP ${r.status}`);
+  const j = await r.json() as { result?: { entries?: { id?: unknown; text?: unknown; image?: unknown }[] }[] };
+  return new Map((j.result ?? []).flatMap((g) => g.entries ?? []).flatMap(({ id, text, image }) =>
+    typeof id === 'string' && typeof text === 'string' && typeof image === 'string' && image.startsWith('/gen/image/') ? [[text, { id, image: `https://web.poecdn.com${image}` }] as const] : []));
+}
+
+/**
+ * Prix demandés à l'unité, en divines. low : le plus bas que 3 vendeurs différents demandent à moitié près (une annonce seule est souvent un
+ * appât) ; mid : celui du vendeur du milieu. Souvent très loin l'un de l'autre : beaucoup mettent « 1 » en attendant qu'on négocie (Fer cramoisi
+ * le 22/12/2026 : 14 vendeurs à 1 ex, 86 à 1 div), donc les deux sont montrés. null : moins de 3 vendeurs d'accord.
+ */
+export interface Asked { low: number; mid: number }
+export function askedPrice(json: any, id: string, unit: (currency: string) => number): Asked | null {
+  const all = Object.values<any>(json?.result ?? {}).flatMap((r) => {
+    const units = (r?.listing?.offers ?? []).filter((o: any) => o?.item?.currency === id && o.item.amount > 0 && o.exchange?.amount > 0)
+      .map((o: any) => (o.exchange.amount / o.item.amount) * unit(o.exchange.currency)).filter((v: number) => v > 0 && Number.isFinite(v));
+    return units.length ? [Math.min(...units)] : []; // une valeur par vendeur
+  }).sort((a, b) => a - b);
+  const k = all.findIndex((v, i) => i + 2 < all.length && all[i + 2]! <= v * 1.5);
+  return k < 0 ? null : { low: all[k]!, mid: Math.max(all[k]!, all[all.length >> 1]!) };
+}
+
+export const searchExchange = async (id: string, league: string, unit: (currency: string) => number): Promise<Asked | null> =>
+  askedPrice(await call('exchange', `${API}/exchange/poe2/${encodeURIComponent(league)}`, { query: { status: { option: 'online' }, want: [id], have: ['exalted', 'divine'] }, sort: { have: 'asc' }, engine: 'new' }), id, unit);
+export const exchangeReady = () => Date.now() >= until.exchange;
+
+/** Temps à attendre (ms) avant de pouvoir refaire une recherche sans dépasser les limites du site. */
+export const marketWait = () => Math.max(0, until.search - Date.now(), until.fetch - Date.now());
+
+/** Site qui refuse (trop de demandes, par exemple faites aussi dans le navigateur) : on attend ce qu'il dit, puis on reprend ; 3 essais. */
+export async function patient<T>(pause: () => Promise<void>, ask: () => Promise<T>): Promise<T> {
+  for (let k = 1; ; k++) {
+    await pause();
+    try { return await ask(); } catch (e) { if (k === 3 || !marketWait()) throw e; }
+  }
+}
+
+/** Nom de compte complet, comme sur le site : « Nom#1234 ». */
+export const isAccount = (v: unknown): v is string => typeof v === 'string' && /^[^#\s][^#]{0,40}#\d{4,5}$/.test(v);
+
+/** Objet mis en vente par le joueur. asked : son prix demandé. query : la recherche d'objets semblables, même règle que tradeQuery. */
+export interface Sale { name: string; base: string; rare: boolean; tab: string; x: number; y: number; asked: { amount: number; currency: string } | null; query: Query }
+
+export function readSale(r: any): Sale | null {
+  const it = r?.item, rarity = String(it?.rarity ?? '').toLowerCase();
+  if (!['normal', 'magic', 'rare', 'unique'].includes(rarity) || typeof it.baseType !== 'string') return null; // orbes, gemmes : prix poe.ninja
+  const mins = new Map<string, number>();
+  for (const m of ['explicitMods', 'fracturedMods', 'desecratedMods', 'craftedMods'].flatMap((k) => it[k] ?? [])) {
+    const id = String(m?.hash ?? '').replace(/^stat\./, '');
+    if (!/^\w+\.stat_\d+/.test(id)) continue;
+    // bas du palier, moyenne pour « 2 à 3 dégâts » ; valeur négative ou « réduit » : pas de minimum (sens du signe pas sûr)
+    const low = (m.mods ?? []).reduce((sum: number, t: any) => {
+      const v = (t?.magnitudes ?? []).map((g: any) => Number(g?.min));
+      return sum + (v.length ? v.reduce((a: number, b: number) => a + b, 0) / v.length : 0);
+    }, 0);
+    mins.set(id, (mins.get(id) ?? 0) + (low > 0 && !/rédu|moins|reduced|less/i.test(String(m.description)) ? low : 0));
+  }
+  const filters = rarity === 'unique' ? [] : [...mins].map(([id, min]) => (min ? { id, value: { min } } : { id }));
+  const name = String(it.name ?? '').trim(), p = r.listing?.price;
+  const query = {
+    query: {
+      status: { option: 'securable' }, type: it.baseType, ...(rarity === 'unique' ? { name } : {}),
+      stats: [filters.length ? { type: 'count', value: { min: Math.ceil(filters.length / 2) }, filters } : { type: 'and', filters: [] }],
+      filters: {
+        ...(rarity === 'unique' ? {} : { type_filters: { filters: { rarity: { option: rarity }, ...(rarity === 'normal' ? { ilvl: { min: Number(it.ilvl) || 0 } } : {}) } } }),
+        misc_filters: { filters: { corrupted: { option: String(!!it.corrupted) } } },
+      },
+    },
+    sort: { price: 'asc' },
+  };
+  return {
+    name: name || String(it.typeLine ?? it.baseType).trim(), base: it.baseType, rare: rarity === 'rare', tab: String(r.listing?.stash?.name ?? ''), x: Number(r.listing?.stash?.x) || 0, y: Number(r.listing?.stash?.y) || 0,
+    asked: Number.isFinite(p?.amount) && typeof p.currency === 'string' ? { amount: p.amount, currency: p.currency } : null, query,
+  };
+}
+
+/** Objets mis en vente par ce compte (100 au plus : ce que le site donne en une recherche). total : tout ce qu'il a en vente. */
+export async function accountSales(account: string, league: string, pause: () => Promise<void>): Promise<{ total: number; sales: Sale[] }> {
+  const s = await patient(pause, () => call('search', `${API}/search/poe2/${encodeURIComponent(league)}`, { query: { status: { option: 'any' }, stats: [{ type: 'and', filters: [] }], filters: { trade_filters: { filters: { account: { input: account } } } } }, sort: { price: 'desc' } }));
+  const ids: string[] = s.result ?? [], sales: Sale[] = [];
+  for (let k = 0; k < ids.length; k += 10) {
+    if (k) await new Promise((r) => setTimeout(r, 1000)); // le site refuse les rafales
+    const f = await patient(pause, () => call('fetch', `${API}/fetch/${ids.slice(k, k + 10).join()}?query=${encodeURIComponent(s.id)}&realm=poe2`));
+    sales.push(...(f.result ?? []).flatMap((r: any) => readSale(r) ?? []));
+  }
+  return { total: Number(s.total) || ids.length, sales };
 }

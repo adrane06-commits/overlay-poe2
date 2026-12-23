@@ -3,7 +3,7 @@
 // dans le jeu, envoie UNE copie Ctrl+Alt+C (un appui = une action). Aucune autre touche, rien dans le jeu.
 import { app, BrowserWindow, clipboard, ipcMain, screen, shell } from 'electron';
 import { readTooltip, startScreenReader } from './screenread.ts';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
@@ -11,15 +11,16 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
-import { iconTags, pricedNames, priceTags, type PriceTag } from '../engine/pricetags.ts';
+import { iconTags, steady, pricedNames, priceTags, titleKey, type PriceTag } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
-import { foregroundTitle, stopForeground } from './foreground.ts';
-import { DEFAULT_HOTKEY, hotkeyLabel, onePerPress } from './hotkey.ts';
-import { buildIcons, cellSize, iconList } from './icons.ts';
-import { searchMarket } from './market.ts';
+import { writeWhole } from './files.ts';
+import { foregroundTitle, foregroundWindow, stopForeground } from './foreground.ts';
+import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
+import { bigIconList, buildBigIcons, buildIcons, cellSize, iconList, iconName, type BigIcon, type IconName } from './icons.ts';
+import { type Asked, type Market, accountSales, exchangeReady, isAccount, marketWait, patient, searchExchange, searchMarket, tradeStatic } from './market.ts';
 import { fetchPrices } from './ninja.ts';
 import { tagWindow } from './tagwindow.ts';
 import electronUpdater from 'electron-updater';
@@ -131,9 +132,10 @@ else app.whenReady().then(async () => {
   const settingsFile = join(app.getPath('userData'), 'settings.json');
   // hover : prix au survol (oui par défaut) ; market : annonces du site d'échange dans l'overlay (non tant que le joueur ne l'active pas).
   // buildFiles : fichiers .build écrits par l'overlay dans le dossier du planificateur du jeu, avec leur empreinte.
-  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written; hover?: boolean; market?: boolean } = { hotkey: DEFAULT_HOTKEY };
+  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written; hover?: boolean; market?: boolean; account?: string } = { hotkey: DEFAULT_HOTKEY };
   try { settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) }; } catch { /* premier lancement */ }
-  const save = () => writeFileSync(settingsFile, JSON.stringify(settings));
+  if (!usableHotkey(settings.hotkey)) settings.hotkey = DEFAULT_HOTKEY; // choisie avec une version d'avant
+  const save = () => writeWhole(settingsFile, JSON.stringify(settings));
   let hotkey = settings.hotkey;
 
   // Panneau à l'endroit où le joueur l'a glissé (par son titre), s'il est encore sur un écran ;
@@ -170,11 +172,42 @@ else app.whenReady().then(async () => {
   // Prix poe.ninja : au lancement puis toutes les heures ; sans connexion, le panneau affiche les chances sans les prix.
   let prices: Awaited<ReturnType<typeof fetchPrices>> | null = null;
   let names = new Map<string, string>(); // noms lisibles à l'écran qui ont un prix
+  // Ce que poe.ninja ne cote pas (matériaux de forge, sceaux…) : image et annonces du site d'échange, si le joueur l'a activé. Le prix d'un objet
+  // n'est demandé que s'il est vu à l'écran, un à la fois, dans les limites du site, puis gardé 2 h.
+  const tradeIds = new Map<string, string>(), asks = new Map<string, { at: number; asked: Asked | null }>();
+  const seenMissing = new Set<string>();
+  let stock: Awaited<ReturnType<typeof tradeStatic>> | null = null, asking = false;
+  const addMissing = async (p: NonNullable<typeof prices>) => {
+    if (!settings.market) return;
+    try { stock ??= await tradeStatic(); } catch (e) { return console.error((e as Error).message); }
+    for (const [name, { id, image }] of stock) {
+      if (p.items[name] || p.images[name]) continue;
+      p.images[name] = image;
+      tradeIds.set(name, id);
+      const known = asks.get(name)?.asked;
+      if (known) p.items[name] = { div: known.low, volume: 0 }; // volume 0 : « ? », un prix demandé n'est pas un prix de vente
+    }
+  };
+  const askMissing = async () => {
+    const p = prices, name = [...seenMissing].find((n) => tradeIds.has(n) && Date.now() - (asks.get(n)?.at ?? 0) > 2 * 60 * 60 * 1000);
+    if (!p || !name || asking || !settings.market || !inGame || !exchangeReady()) return;
+    asking = true;
+    try {
+      const asked = await searchExchange(tradeIds.get(name)!, p.league, (c) => (c === 'divine' ? 1 : c === 'exalted' ? 1 / p.exPerDiv : 0));
+      asks.set(name, { at: Date.now(), asked });
+      if (asked && prices) prices.items[name] = { div: asked.low, volume: 0 };
+      seenMissing.delete(name);
+    } catch (e) { console.error((e as Error).message); asks.set(name, { at: Date.now() - 119 * 60 * 1000, asked: asks.get(name)?.asked ?? null }); } // nouvel essai dans une minute
+    asking = false;
+  };
+  setInterval(() => void askMissing(), 11_000); // le site accepte 30 demandes en 5 minutes
+  // Équipements déjà cherchés : leur prix revient à côté de leur nom dès que l'info-bulle s'affiche (utile à la manette, où la souris est ailleurs).
+  const rares = new Map<string, { id: string; text: string; price: { div: number; volume: number } }>(), titles = new Map<string, string>();
   const sendPrices = () => prices && win.webContents.send('prices', prices);
-  const refreshPrices = () => fetchPrices().then((p) => { prices = p; names = pricedNames(p, lang); sendPrices(); }, (e) => console.error(e.message));
+  const refreshPrices = (): Promise<void> => fetchPrices().then(async (p) => { await addMissing(p); prices = p; names = pricedNames(p, lang); for (const [k, r] of rares) { names.set(k, r.id); p.items[r.id] = r.price; } markets.clear(); sendPrices(); return 60; }, (e) => { console.error(e.message); return 1; }) // sans connexion : nouvel essai dans une minute
+    .then((minutes) => void setTimeout(refreshPrices, minutes * 60_000));
   win.webContents.on('did-finish-load', sendPrices);
-  refreshPrices();
-  setInterval(refreshPrices, 60 * 60 * 1000);
+  void refreshPrices();
 
   // Version du jeu publiée par RePoE (mise à jour à chaque patch) : si elle diffère de nos données, le panneau prévient le joueur.
   // Un simple fichier public lu, rien n'est envoyé.
@@ -217,7 +250,8 @@ else app.whenReady().then(async () => {
   // Prix au survol (décision du joueur, 22/12/2026) : quand le jeu est au premier plan et que la souris s'arrête, l'overlay lit l'écran
   // et pose le prix sur les objets reconnus à leur image, et à côté des noms qu'il connaît (info-bulle, liste d'Expédition). Aucun clic.
   let hoverError = '';
-  let copiedAt: { x: number; y: number } | null = null; // où était la souris quand la touche a copié l'objet
+  let pressed: { x: number; y: number; id: number; t: number } | null = null; // dernier appui, tant que l'objet copié n'est pas arrivé
+  let copiedAt: { x: number; y: number; id: number } | null = null; // où était la souris quand la touche a copié l'objet
   const priceText = (t: PriceTag) => {
     const p = prices!, v = t.div >= 1 ? t.div : t.div * p.exPerDiv;
     return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} ${t.div >= 1 ? 'div' : 'ex'}${t.unsure ? ' ?' : ''}`;
@@ -225,80 +259,179 @@ else app.whenReady().then(async () => {
   const tags = tagWindow(priceText);
   let reader: ReturnType<typeof startScreenReader> | null = null;
   let shown = false; // des étiquettes sont affichées
-  let scanned: PriceTag[] = [], pinned: PriceTag | null = null; // pinned : prix d'un équipement copié avec la touche, posé là où est la souris
+  let scanned: PriceTag[] = [], fresh: PriceTag[] = [], pinned: PriceTag | null = null; // pinned : prix d'un équipement copié avec la touche, posé là où est la souris
   const draw = () => {
     const all = pinned ? [...scanned, pinned] : scanned;
     if (!all.length && !shown) return;
     shown = all.length > 0;
     tags.show(all).catch((e) => console.error(e.message));
   };
-  const hideTags = () => { scanned = []; pinned = null; draw(); };
+  const hideTags = () => { scanned = []; fresh = []; pinned = null; draw(); };
+  // objets passés à la touche : leur prix reste affiché tant qu'on les voit (screenread.ts les retient par leur image)
+  const kept = new Map<number, PriceTag>();
+  let keptId = 0;
   // images des objets cotés, à la taille des cases de cet écran ; refaites si la liste ou l'écran change
-  let models: { file: string; cell: number; names: (string | null)[] } | null = null, iconKey = '';
+  type Models = { file: string; cell: number; names: IconName[]; big?: string; uniques: BigIcon[] } | null;
+  let models: Models = null, iconKey = '';
+  let iconsFor: { prices: unknown; cell: number } | null = null, retryIcons = 0;
   const prepareIcons = (cell: number) => {
-    const key = cell + JSON.stringify(iconList(prices!));
+    if ((iconsFor?.prices === prices && iconsFor?.cell === cell) || Date.now() < retryIcons) return;
+    iconsFor = { prices, cell };
+    const key = JSON.stringify([cell, iconList(prices!), bigIconList(prices!).sort((a, b) => a.url.localeCompare(b.url))]);
     if (key === iconKey) return;
     iconKey = key;
     models = null;
     const dir = join(app.getPath('userData'), 'icones'), file = join(dir, `modeles-${cell}.bin`);
-    buildIcons(prices!, cell, dir, file, tags.pixels).then((n) => { if (iconKey === key) models = { file, cell, names: n }; }, (e) => { console.error(e.message); });
+    const p = prices!, big = join(dir, 'uniques.bin');
+    buildIcons(p, cell, dir, file, tags.pixels).then(async (names) => {
+      if (iconKey === key) models = { file, cell, names, uniques: [] };
+      const uniques = await buildBigIcons(p, dir, big, tags.pixels);
+      if (iconKey === key && uniques.length) models = { file, cell, names, big, uniques };
+    }).catch((e) => { // sans connexion, par exemple : nouvel essai dans une minute
+      console.error(e.message);
+      if (iconKey === key) { iconKey = ''; iconsFor = null; retryIcons = Date.now() + 60_000; }
+    });
   };
+  let askedModels: Models = null;
   let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, inGame = false;
   const watchScreen = async () => {
     const off = settings.hover === false || !!hoverError;
     if (!prices || (off && !pinned)) return hideTags();
-    inGame = (await foregroundTitle()) === GAME_TITLE;
+    const front = await foregroundWindow();
+    inGame = front.title === GAME_TITLE;
     if (!inGame) return hideTags();
     const p = screen.dipToScreenPoint(screen.getCursorScreenPoint());
-    const still = Math.hypot(p.x - mouse.x, p.y - mouse.y) < 8;
+    const display = screen.getDisplayNearestPoint(screen.screenToDipPoint(front)); // l'écran du jeu, même si la souris est ailleurs (manette)
+    const away = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id !== display.id; // souris sur un autre écran : ses mouvements ne comptent pas
+    const still = away || Math.hypot(p.x - mouse.x, p.y - mouse.y) < 8;
     mouse = p;
     if (pinned && Math.hypot(p.x - pinned.line.x, p.y - pinned.line.y) > 60) { pinned = null; draw(); } // souris partie sur un autre objet
-    if (off) { if (scanned.length) { scanned = []; draw(); } return; }
-    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    if (off) { fresh = []; if (scanned.length) { scanned = []; draw(); } return; }
+    const at = away ? front : p;
     prepareIcons(cellSize(display.size.height * display.scaleFactor));
     // souris en mouvement (combat) : pas de lecture, sauf pour retirer des étiquettes devenues fausses
     if (!still && !shown) return;
     // objet suivant : lecture immédiate ; même endroit : toutes les 600 ms, pour ne pas charger le PC
-    if (Date.now() - asked < 600 && (!still || Math.hypot(p.x - read.x, p.y - read.y) < 20)) return;
+    if (Date.now() - asked < 600 && (!still || away || Math.hypot(p.x - read.x, p.y - read.y) < 20)) return;
+    if (reader?.dead() && Date.now() - asked > 30_000) reader = null; // lecteur arrêté : relancé
     reader ??= startScreenReader((lines, seen) => {
       if (!inGame || !prices || settings.hover === false) return hideTags();
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
-      const m = models;
-      const objects = m ? iconTags(seen.flatMap(([n, x, y]) => (m.names[n] ? [{ name: m.names[n], x, y }] : [])), m.cell, prices) : [];
-      scanned = [...objects, ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell)];
+      const m = askedModels; // ceux de cette lecture : la liste a pu changer depuis
+      const objects = m ? iconTags([
+        ...seen.icons.flatMap(([n, x, y, bars]) => { const name = iconName(m.names[n], bars); return name ? [{ name, x, y }] : []; }),
+        ...seen.uniques.flatMap(([n, x, y, w, h]) => { const u = m.uniques[n]; return u?.name ? [{ name: u.name, x, y, w, h, unsure: u.unsure }] : []; }),
+      ], m.cell, prices, (n) => seenMissing.add(n)) : [];
+      const next = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell, (n) => seenMissing.add(n))].map((t) => {
+        if (t.name.startsWith('rare:')) return { ...t, text: rares.get(t.name.slice(5))?.text, unsure: false };
+        const asked = asks.get(t.name)?.asked; // demandes très écartées : la fourchette, pas un chiffre faux
+        return asked && !t.text && asked.mid > asked.low * 1.5 ? { ...t, text: `${priceText({ ...t, unsure: false })} à ${priceText({ ...t, div: asked.mid * t.count })}` } : t;
+      });
+      const s = steady(fresh, next);
+      fresh = next;
+      scanned = s.tags;
+      if (s.again) asked = 0;
       draw();
     }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); });
-    if (reader.ask(p.x, p.y, models ?? undefined)) { asked = Date.now(); read = p; }
+    const using = models;
+    if (reader.ask(at.x, at.y, using ?? undefined)) { asked = Date.now(); read = p; askedModels = using; }
   };
   setInterval(() => void watchScreen(), 200);
   app.on('will-quit', () => reader?.stop());
 
-  const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, hoverError });
+  const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, hoverError, account: settings.account ?? '' });
   win.webContents.on('did-finish-load', sendPrefs);
   ipcMain.on('pref', (_e, key: unknown, on: unknown) => {
     if ((key !== 'hover' && key !== 'market') || typeof on !== 'boolean') return;
     settings[key] = on;
     save();
     sendPrefs();
+    if (key === 'market' && on && prices) { const p = { ...prices }; void addMissing(p).then(() => { prices = p; names = pricedNames(p, lang); for (const [k, r] of rares) names.set(k, r.id); }); }
   });
-  const markets = new Map<string, Awaited<ReturnType<typeof searchMarket>>>(); // un objet recopié ne refait pas la recherche
+  const markets = new Map<string, Market>(); // un objet recopié ne refait pas la recherche
+  const marketFor = async (query: Parameters<typeof searchMarket>[0], league: string, min?: number) => {
+    const key = JSON.stringify([query, min]);
+    const r = markets.get(key) ?? await searchMarket(query, league, min, settings.account);
+    markets.set(key, r);
+    return r;
+  };
+  /** Du moins cher au prix du milieu des 10 premières annonces ; null : aucune annonce lisible. */
+  const rangeOf = (r: Market, p: NonNullable<typeof prices>) => {
+    const values = r.offers.flatMap((o) => {
+      const unit = o.currency === 'divine' ? 1 : p.items[p.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / p.exPerDiv : 0);
+      return unit ? [o.amount * unit] : [];
+    }).sort((a, b) => a - b);
+    if (!values.length) return null;
+    const tag: PriceTag = { name: '', count: 1, div: values[0]!, unsure: false, best: true, onItem: true, line: { t: '', x: 0, y: 0, w: 1, h: 1 } };
+    const low = priceText(tag), middle = priceText({ ...tag, div: values[values.length >> 1]! });
+    return { tag, text: `${low === middle ? `≈ ${low}` : `${low} à ${middle}`}${r.mods ? ` · ${r.min}/${r.mods} mods` : ''}` };
+  };
+  /** Retenu pour l'info-bulle de ce rare. */
+  const keepRare = (title: string, text: string, div: number, p: NonNullable<typeof prices>) => {
+    const rare = { id: `rare:${title}`, text, price: { div, volume: 1 } };
+    rares.set(title, rare);
+    names.set(title, rare.id);
+    p.items[rare.id] = rare.price;
+  };
+
+  // Prix de tous les objets que le joueur a mis en vente (sa demande, 23/12/2026) : un appui, son nom de compte (écrit par lui dans Réglages)
+  // envoyé au site d'échange officiel, puis une recherche par objet au rythme permis par le site. Rien n'est envoyé au jeu.
+  let sales: { busy: boolean; wait?: number; error?: string; total: number; list: { name: string; base: string; tab: string; x: number; y: number; asked: { amount: number; currency: string } | null; text?: string | null }[] } = { busy: false, total: 0, list: [] };
+  const sendSales = () => win.webContents.send('sales', sales);
+  win.webContents.on('did-finish-load', sendSales);
+  const priceSales = async () => {
+    const account = settings.account, league = prices?.league;
+    if (sales.busy) return;
+    const stop = () => !settings.market || settings.account !== account;
+    const pause = async () => { for (let ms = marketWait(); ms > 0; ms = marketWait()) { sales.wait = Date.now() + ms; sendSales(); await new Promise((r) => setTimeout(r, ms + 200)); } sales.wait = undefined; };
+    if (!settings.market || !account || !league) { sales = { ...sales, error: !settings.market ? 'active d\'abord les annonces dans Réglages' : !account ? 'écris d\'abord ton nom de compte dans Réglages' : 'prix poe.ninja pas encore lus' }; return sendSales(); }
+    sales = { busy: true, total: 0, list: [] };
+    sendSales();
+    try {
+      const found = await accountSales(account, league, pause);
+      sales = { busy: true, total: found.total, list: found.sales.map(({ query: _q, rare: _r, ...s }) => s) };
+      sendSales();
+      for (const [k, s] of found.sales.entries()) {
+        if (stop()) break;
+        const cached = markets.has(JSON.stringify([s.query, undefined]));
+        const range = rangeOf(await patient(pause, () => marketFor(s.query, league)), prices!);
+        sales.list[k]!.text = range?.text ?? null;
+        if (range && s.rare) keepRare(titleKey(s.name, s.base), range.text, range.tag.div, prices!);
+        sendSales();
+        if (!cached) await new Promise((r) => setTimeout(r, found.sales.length > 12 ? 12_000 : 3000)); // garde quelques recherches pour F2
+      }
+    } catch (e) { sales.error = (e as Error).message; }
+    sales.busy = false;
+    sendSales();
+  };
+  ipcMain.on('price-sales', () => void priceSales());
+  ipcMain.on('account', (_e, name: unknown) => {
+    const v = typeof name === 'string' ? name.trim() : '';
+    if (v && !isAccount(v)) return sendPrefs();
+    settings.account = v || undefined;
+    if (!v) sales = { busy: sales.busy, total: 0, list: [] };
+    save();
+    markets.clear();
+    sendPrefs();
+    sendSales();
+  });
   ipcMain.handle('market', async (_e, query: Parameters<typeof searchMarket>[0], min?: number) => {
     if (!settings.market || !prices) return { error: 'Annonces désactivées, ou ligue pas encore lue sur poe.ninja.' };
-    const at = copiedAt;
+    const was = copiedAt;
     copiedAt = null;
+    // souris sur un autre écran que le jeu (manette) : elle ne montre pas l'objet, le prix n'est mis qu'à côté du nom
+    const at = was && screen.getDisplayNearestPoint(screen.screenToDipPoint(was)).id === screen.getDisplayNearestPoint(screen.screenToDipPoint(await foregroundWindow())).id ? was : null;
     try {
-      const key = JSON.stringify([query, min]);
-      const r = markets.get(key) ?? await searchMarket(query, prices.league, min);
-      markets.set(key, r);
-      const p = prices, values = r.offers.flatMap((o) => {
-        const unit = o.currency === 'divine' ? 1 : p.items[p.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / p.exPerDiv : 0);
-        return unit ? [o.amount * unit] : [];
-      }).sort((a, b) => a - b);
-      if (at && values.length) { // du moins cher au prix du milieu des 10 premières annonces, posé sur l'équipement
-        const tag: PriceTag = { name: '', count: 1, div: values[0]!, unsure: false, best: true, onItem: true, line: { t: '', x: at.x, y: at.y, w: 1, h: 1 } };
-        const low = priceText(tag), middle = priceText({ ...tag, div: values[values.length >> 1]! });
-        pinned = { ...tag, text: `${low === middle ? `≈ ${low}` : `${low} à ${middle}`}${r.mods ? ` · ${r.min}/${r.mods} mods` : ''}` };
-        draw();
+      const p = prices, r = await marketFor(query, p.league, min), range = rangeOf(r, p);
+      if (range) { // posé sur l'équipement et retenu pour son info-bulle
+        const { text } = range, tag = { ...range.tag, line: { ...range.tag.line, x: at?.x ?? 0, y: at?.y ?? 0 } };
+        const title = titles.get(JSON.stringify(query));
+        if (title) keepRare(title, text, tag.div, p);
+        if (at) {
+          pinned = { ...tag, text };
+          kept.set(at.id, { ...pinned, best: false });
+          draw();
+        }
       }
       return r;
     } catch (e) { return { error: (e as Error).message }; }
@@ -330,7 +463,7 @@ else app.whenReady().then(async () => {
   // fileStages : étape choisie pour chaque fichier .build d'un site (clé « file:<nom> »), ces fichiers n'étant pas gardés ici.
   let stored: { builds: StoredBuild[]; current?: string; fileStages?: Record<string, number> } = { builds: [] };
   try { stored = { ...stored, ...JSON.parse(readFileSync(buildsFile, 'utf8')) }; } catch { /* aucun build encore */ }
-  const saveBuilds = () => writeFileSync(buildsFile, JSON.stringify(stored));
+  const saveBuilds = () => writeWhole(buildsFile, JSON.stringify(stored));
   const plannerDir = join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'BuildPlanner');
   const writeFiles = (files: Record<string, string>, remove: string[] = []) => {
     const r = writeBuildFiles(plannerDir, files, settings.buildFiles ?? {}, remove);
@@ -446,15 +579,22 @@ else app.whenReady().then(async () => {
   });
 
   // Electron 45 : clipboard.readText() renvoie une promesse (refonte du presse-papiers, doc « breaking changes »).
-  let last = await clipboard.readText(); // ce qui était copié avant le lancement ne s'affiche pas
+  let last = await clipboard.readText().catch(() => ''); // ce qui était copié avant le lancement ne s'affiche pas
   setInterval(async () => {
-    const text = await clipboard.readText();
+    const text = await clipboard.readText().catch(() => last); // presse-papiers tenu par un autre programme : relu au tour suivant
     if (text === last) return;
     last = text;
     const found = readClipboardBuild(text);
     if (found) return void importFrom(found);
     if (!/^Rareté\s*:/m.test(text)) return; // pas un objet PoE2 (client français)
-    win.webContents.send('item', view(text));
+    const v = view(text);
+    copiedAt = pressed && 'trade' in v && Date.now() - pressed.t < 2000 ? pressed : null; // une orbe, ou une copie faite sans la touche : pas de prix d'équipement à poser là
+    pressed = null;
+    if ('item' in v && v.item?.rarity === 'rare') { // magique : son nom n'est pas unique
+      const lines = text.split(/\r?\n/).map((l) => l.trim()), r = lines.findIndex((l) => /^Rareté\s*:/.test(l));
+      titles.set(JSON.stringify(v.trade), titleKey(lines[r + 1]!, lines[r + 2]!));
+    }
+    win.webContents.send('item', v);
     checkUpdate();
     place();
     win.showInactive();
@@ -483,15 +623,16 @@ else app.whenReady().then(async () => {
     if ((await foregroundTitle()) !== GAME_TITLE) return; // hors du jeu, la touche ne fait rien
     await clipboard.writeText('');
     last = ''; // le même objet recopié s'affichera de nouveau
-    copiedAt = screen.dipToScreenPoint(screen.getCursorScreenPoint());
+    pressed = { ...screen.dipToScreenPoint(screen.getCursorScreenPoint()), id: ++keptId, t: Date.now() };
+    if (settings.hover !== false) reader?.remember(pressed.id, pressed.x, pressed.y);
     uIOhook.keyTap(UiohookKey.C, [UiohookKey.Ctrl, UiohookKey.Alt]);
   }
 
   const presses = onePerPress();
   const onPress = (id: string) => {
     if (!presses.press(id)) return;
-    if (!capturing) return void (id === hotkey && copyHovered());
-    if (id === 'mouse:1' || id === 'mouse:2') return; // clics gauche et droit : indispensables pour jouer
+    if (!capturing) return void (id === hotkey ? copyHovered() : id === SALES_KEY && settings.account && settings.market && foregroundTitle().then((t) => { if (t === GAME_TITLE) void priceSales(); }));
+    if (!usableHotkey(id)) return;
     capturing = false;
     if (id !== `key:${UiohookKey.Escape}`) {
       hotkey = settings.hotkey = id;

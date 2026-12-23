@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadLang } from './loadPatch.ts';
-import { iconTags, priceTags, pricedNames, type ScreenLine } from './pricetags.ts';
+import { iconTags, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey } from './pricetags.ts';
 import type { Prices } from './prices.ts';
 
 const lang = loadLang('fr');
@@ -71,5 +71,33 @@ describe('prix au survol', () => {
   });
   it('rien pour une phrase qui contient le nom, un autre objet ou une ligne vide', () => {
     expect(read('Utilisez un Orbe exalté pour améliorer un objet', 'Masque mortuaire', '', '12x')).toEqual([]);
+  });
+});
+
+describe('prix stables d\'une lecture à l\'autre', () => {
+  const tag = (name: string, x: number, onItem = true): PriceTag => ({ name, count: 1, div: 1, unsure: false, best: false, onItem, line: { t: name, x, y: 100, w: 70, h: 70 } });
+  it('une lecture ratée garde le prix une fois, deux le retirent', () => {
+    const a = tag('Divine Orb', 100), b = tag('Vaal Orb', 200);
+    expect(steady([a, b], [a])).toEqual({ tags: [a, b], again: true });
+    expect(steady([a], [a])).toEqual({ tags: [a], again: false });
+  });
+  it('objet remplacé au même endroit, ou info-bulle déplacée : l\'ancien prix part tout de suite', () => {
+    expect(steady([tag('Divine Orb', 100)], [tag('Vaal Orb', 103)]).tags.map((t) => t.name)).toEqual(['Vaal Orb']);
+    expect(steady([tag('Divine Orb', 100, false)], [tag('Divine Orb', 400, false)]).tags).toHaveLength(1);
+  });
+});
+
+describe('équipement déjà cherché', () => {
+  it('son prix revient quand son info-bulle (nom, puis base) s\'affiche, pas pour un autre objet de même base', () => {
+    const id = 'rare:x', p = { league: 'X', at: 0, exPerDiv: 300, ids: {}, images: {}, items: { [id]: { div: 2, volume: 1 } } };
+    const names = new Map([[titleKey('Parade charognarde', 'Pavois vaal'), id]]);
+    const tip = (name: string) => [{ t: name, x: 900, y: 200, w: 300, h: 26 }, { t: 'PAVOIS VAAL', x: 960, y: 232, w: 180, h: 26 }];
+    expect(priceTags(tip('PARADE CHAROGNARDE'), names, p).map((t) => t.name)).toEqual([id]);
+    expect(priceTags(tip('ÉGIDE CHAROGNARDE'), names, p)).toEqual([]);
+  });
+  it('nom connu mais sans prix : signalé, rien d\'affiché', () => {
+    const missing: string[] = [], p = { league: 'X', at: 0, exPerDiv: 300, ids: {}, images: { 'Crimson Iron': 'u' }, items: {} };
+    expect(priceTags([{ t: 'FER CRAMOISI', x: 0, y: 0, w: 200, h: 26 }], pricedNames(p, { bases: { 'Fer cramoisi': 'Crimson Iron' }, stats: {} }), p, 70, (n) => missing.push(n))).toEqual([]);
+    expect(missing).toEqual(['Crimson Iron']);
   });
 });

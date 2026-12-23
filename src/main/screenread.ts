@@ -30,20 +30,25 @@ $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globaliz
 Add-Type -AssemblyName System.Windows.Forms
 if ($null -eq $engine) { [Console]::Out.WriteLine('"langue"') }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
+  # « x y », puis « côté modèles|modèles des uniques » ; « m x y numéro » : retenir l'objet sous la souris, sans réponse
+  $keep = $line.StartsWith('m '); if ($keep) { $line = $line.Substring(2) }
   $part = $line.Split([char[]]' ', 4); $x = [int]$part[0]; $y = [int]$part[1]
   $v = [System.Windows.Forms.Screen]::FromPoint((New-Object System.Drawing.Point $x, $y)).Bounds
   $full = New-Object System.Drawing.Bitmap $v.Width, $v.Height
   $g = [System.Drawing.Graphics]::FromImage($full); $g.CopyFromScreen($v.Left, $v.Top, 0, 0, $full.Size); $g.Dispose()
-  $icons = '[]'
-  if ($part.Count -eq 4) {
+  $icons = '[]'; $uniques = '[]'; $pins = '[]'
+  if ($part.Count -ge 3) {
     $lock = $full.LockBits((New-Object System.Drawing.Rectangle 0, 0, $full.Width, $full.Height), 'ReadOnly', 'Format32bppArgb')
     $px = New-Object byte[] ($full.Width * $full.Height * 4)
     [System.Runtime.InteropServices.Marshal]::Copy($lock.Scan0, $px, 0, $px.Length); $full.UnlockBits($lock)
-    $icons = [Icons]::Find($px, $full.Width, $full.Height, $part[3], [int]$part[2])
+    if ($keep) { [Icons]::Remember($px, $full.Width, $full.Height, [int]$part[2], $x - $v.Left, $y - $v.Top); $full.Dispose(); continue }
+    $files = $part[3].Split('|')
+    $icons = [Icons]::Find($px, $full.Width, $full.Height, $files[0], [int]$part[2])
+    if ($files[1]) { $uniques = [Icons]::FindBig($files[1]) }
+    $pins = [Icons]::Pinned($x - $v.Left, $y - $v.Top)
   }
-  $l = [Math]::Max($v.Left, $x - 1000); $t = [Math]::Max($v.Top, $y - 1200)
-  $r = [Math]::Min($v.Right, $x + 1000); $b = [Math]::Min($v.Bottom, $y + 400)
-  $bmp = $full.Clone((New-Object System.Drawing.Rectangle ($l - $v.Left), ($t - $v.Top), ($r - $l), ($b - $t)), $full.PixelFormat); $full.Dispose()
+  # tout l'écran : à la manette, la souris reste dans un coin, loin de l'objet choisi
+  $l = $v.Left; $t = $v.Top; $bmp = $full
   # petit écran : image agrandie, sinon des mots entiers sont perdus (« parfaite », vu à 1080 de haut)
   $z = if ($v.Height -lt 1440) { 2 } else { 1 }
   if ($z -gt 1) {
@@ -64,15 +69,17 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     @{ t = $_.Text; x = [int]($l + $a / $z); y = [int]($t + $c / $z); w = [int](($d2 - $a) / $z); h = [int](($e - $c) / $z) }
   }))
   if (-not $text) { $text = '[]' }
-  [Console]::Out.WriteLine('{"l":' + $text + ',"i":' + $icons + ',"x":' + $v.Left + ',"y":' + $v.Top + '}')
+  [Console]::Out.WriteLine('{"l":' + $text + ',"i":' + $icons + ',"u":' + $uniques + ',"k":' + $pins + ',"x":' + $v.Left + ',"y":' + $v.Top + '}')
 }
 `.replace('IAsyncOperation@1', 'IAsyncOperation`1');
 
 /** Modèles d'images à chercher : le fichier de buildIcons et le côté d'une case. */
-export interface IconFile { file: string; cell: number }
+export interface IconFile { file: string; cell: number; big?: string }
+/** Reconnus à l'image : objets d'une case [numéro, x, y, barres], uniques [numéro, x, y, largeur, hauteur], objets retenus (leur numéro). */
+export interface Seen { icons: [number, number, number, number][]; uniques: [number, number, number, number, number][]; pins: number[] }
 
-/** Lance le lecteur ; `ask(x, y)` demande une lecture autour de ce point, `onLines` reçoit les lignes lues et les images reconnues [numéro, x, y]. */
-export function startScreenReader(onLines: (lines: ScreenLine[], icons: [number, number, number][]) => void, onMissing: () => void = () => {}): { ask: (x: number, y: number, icons?: IconFile) => boolean; stop: () => void } {
+/** Lance le lecteur ; `ask(x, y)` demande une lecture de l'écran où est ce point, `onLines` reçoit les lignes lues et les images reconnues. `remember` : retient l'objet à cet endroit. */
+export function startScreenReader(onLines: (lines: ScreenLine[], seen: Seen) => void, onMissing: () => void = () => {}): { ask: (x: number, y: number, icons?: IconFile) => boolean; remember: (id: number, x: number, y: number) => void; dead: () => boolean; stop: () => void } {
   const file = join(tmpdir(), 'overlay-ecran.ps1');
   writeFileSync(file, '﻿' + SCRIPT, 'utf8');
   const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
@@ -82,12 +89,13 @@ export function startScreenReader(onLines: (lines: ScreenLine[], icons: [number,
     buf += chunk;
     for (let k; (k = buf.indexOf('\n')) >= 0; buf = buf.slice(k + 1)) {
       busy = false;
-      try { const v = JSON.parse(buf.slice(0, k)); if (v === 'langue') { ps.kill(); onMissing(); return; } onLines(v.l, v.i.map(([n, x, y]: number[]) => [n!, x! + v.x, y! + v.y])); } catch { /* ligne d'erreur : ignorée */ }
+      try { const v = JSON.parse(buf.slice(0, k)); if (v === 'langue') { ps.kill(); onMissing(); return; } const move = ([n, x, y, ...size]: number[]) => [n!, x! + v.x, y! + v.y, ...size]; onLines(v.l, { icons: v.i.map(move), uniques: v.u.map(move), pins: v.k }); } catch { /* ligne d'erreur : ignorée */ }
     }
   });
   ps.stderr.on('data', (e) => console.error(String(e)));
   ps.on('error', (e) => console.error(e.message));
-  return { stop: () => ps.kill(), ask: (x, y, icons) => { if (busy || ps.exitCode !== null || ps.killed) return false; busy = true; ps.stdin.write(`${Math.round(x)} ${Math.round(y)}${icons ? ` ${icons.cell} ${icons.file}` : ''}\n`); return true; } };
+  ps.stdin.on('error', (e) => console.error(e.message)); // lecteur arrêté pendant l'envoi : sans ça, tout l'overlay s'arrête
+  return { stop: () => ps.kill(), dead: () => ps.exitCode !== null || ps.signalCode !== null, remember: (id, x, y) => { if (ps.exitCode === null && !ps.killed) ps.stdin.write(`m ${Math.round(x)} ${Math.round(y)} ${id}\n`); }, ask: (x, y, icons) => { if (busy || ps.exitCode !== null || ps.killed) return false; busy = true; ps.stdin.write(`${Math.round(x)} ${Math.round(y)}${icons ? ` ${icons.cell} ${icons.file}|${icons.big ?? ''}` : ''}\n`); return true; } };
 }
 
 export interface TooltipRow { text: string; label?: string; detail?: string }

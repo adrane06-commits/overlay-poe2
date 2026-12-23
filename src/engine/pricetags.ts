@@ -8,7 +8,7 @@ export interface ScreenLine { t: string; x: number; y: number; w: number; h: num
 /** onItem : posée sur l'image de l'objet (line : sa case), sinon à côté du nom ; text : remplace le prix calculé. */
 export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string }
 /** Objet reconnu à son image : nom anglais et coin de sa case. */
-export interface ScreenIcon { name: string; x: number; y: number }
+export interface ScreenIcon { name: string; x: number; y: number; w?: number; h?: number; unsure?: boolean }
 
 // sans accents, espaces ni ponctuation : ce que la reconnaissance de Windows confond le plus souvent
 const key = (s: string) => s.normalize('NFD').toUpperCase().replace(/Œ/g, 'OE').replace(/[^A-Z0-9]/g, '');
@@ -16,7 +16,7 @@ const key = (s: string) => s.normalize('NFD').toUpperCase().replace(/Œ/g, 'OE')
 /** Nom lu → nom anglais (celui de poe.ninja), pour tout ce qui a un prix. */
 export function pricedNames(prices: Prices, lang: Lang): Map<string, string> {
   const out = new Map<string, string>();
-  const add = (fr: string, en: string) => { if (prices.items[en] && key(fr).length >= 5) out.set(key(fr), en); };
+  const add = (fr: string, en: string) => { if ((prices.items[en] || prices.images[en]) && key(fr).length >= 5) out.set(key(fr), en); };
   for (const [fr, en] of Object.entries(lang.bases)) add(fr, en);
   for (const [en, fr] of Object.entries(lang.gems ?? {})) add(fr, en); // gemmes de lignée
   const fr = new Map(Object.entries(lang.bases).map(([f, en]) => [en, f]));
@@ -26,6 +26,9 @@ export function pricedNames(prices: Prices, lang: Lang): Map<string, string> {
   }
   return out;
 }
+
+/** Nom d'un équipement copié, tel que son info-bulle l'écrit (nom, puis base) : clé de la même table que pricedNames. */
+export const titleKey = (name: string, base: string) => key(`${name} ${base}`);
 
 /** Nom exact, ou le seul nom auquel il manque une lettre, perdue à la lecture (« Rune de l' té de Thane Myrk »). */
 function lookup(text: string, names: Map<string, string>): string | undefined {
@@ -59,7 +62,7 @@ function mergeRows(lines: ScreenLine[]): ScreenLine[] {
  * Étiquettes de prix : « 6x Ferraille d'armurier » compte pour 6 ; la plus chère est marquée s'il y en a plusieurs.
  * Un nom peut tenir sur deux lignes (échange de monnaies : « Rune de la Résolution » / « majeure ») ; cell : côté d'une case, pour l'échelle.
  */
-export function priceTags(lines: ScreenLine[], names: Map<string, string>, prices: Prices, cell = 70): PriceTag[] {
+export function priceTags(lines: ScreenLine[], names: Map<string, string>, prices: Prices, cell = 70, onMissing: (name: string) => void = () => {}): PriceTag[] {
   // « Prix de vente : 3x Orbe exalté » dans l'info-bulle d'un équipement : ce que paie le marchand, pas un prix du marché
   const sales = lines.filter((l) => key(l.t).endsWith('DEVENTE'));
   const mid = (l: ScreenLine) => l.x + l.w / 2;
@@ -81,7 +84,8 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
     // une suite alignée juste dessous, qui n'est pas elle-même un nom : le nom entier ou rien (« majeure » change le prix)
     const hit = (below && read(join(row, below))) ?? (below && !caps && !read(below) ? null : read(row));
     if (!hit) return [];
-    const cost = itemCost(prices, hit.name)!, line = hit.line;
+    const cost = itemCost(prices, hit.name), line = hit.line;
+    if (!cost) { onMissing(hit.name); return []; } // connu, mais pas encore de prix
     const count = Number((hit.amount || '1').replace(/[lI|]/g, '1')) || 1;
     const tag: PriceTag = { name: hit.name, count, div: cost.div * count, unsure: cost.unsure || (hit.name.includes('|') && corrupted.some((l) => Math.abs(mid(l) - mid(line)) < cell * 2)), best: false, line };
     // « Rune de la Résolution » seule alors que « … majeure » existe : la 2e ligne a pu ne pas être lue ; sûr seulement si la hauteur le confirme
@@ -101,11 +105,24 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
 }
 
 /** Prix à l'unité posé sur chaque objet reconnu à son image. */
-export function iconTags(icons: ScreenIcon[], cell: number, prices: Prices): PriceTag[] {
-  return markBest(icons.flatMap(({ name, x, y }) => {
+export function iconTags(icons: ScreenIcon[], cell: number, prices: Prices, onMissing: (name: string) => void = () => {}): PriceTag[] {
+  return markBest(icons.flatMap(({ name, x, y, w, h, unsure }) => {
     const cost = itemCost(prices, name);
-    return cost ? [{ name, count: 1, div: cost.div, unsure: cost.unsure, best: false, onItem: true, line: { t: name, x, y, w: cell, h: cell } }] : [];
+    if (!cost) onMissing(name);
+    return cost ? [{ name, count: 1, div: cost.div, unsure: cost.unsure || !!unsure, best: false, onItem: true, line: { t: name, x, y, w: w ?? cell, h: h ?? cell } }] : [];
   }));
+}
+
+/**
+ * Une lecture ratée ne fait pas disparaître un prix : il reste jusqu'à la lecture suivante. `again` : des prix sont dans ce cas, relire vite.
+ * prev : étiquettes de la lecture d'avant, sans celles déjà gardées une fois.
+ */
+export function steady(prev: PriceTag[], next: PriceTag[]): { tags: PriceTag[]; again: boolean } {
+  const near = (a: PriceTag, b: PriceTag) => Math.abs(a.line.x - b.line.x) < 15 && Math.abs(a.line.y - b.line.y) < 15;
+  // même endroit : remplacé ; même nom ailleurs, à côté d'un texte : l'info-bulle a bougé
+  const lost = prev.filter((p) => !next.some((n) => near(p, n) || (!p.onItem && !n.onItem && p.name === n.name)));
+  const best = next.some((n) => n.best);
+  return { tags: [...next, ...lost.map((p) => (best ? { ...p, best: false } : p))], again: lost.length > 0 };
 }
 
 function markBest(tags: PriceTag[]): PriceTag[] {

@@ -35,7 +35,8 @@ export function vaalOutcomes(c: Corruption, baseName: string, unique: boolean): 
 /** Orbe divine : chance que la valeur relancée soit plus haute que l'actuelle, chaque valeur de la plage supposée aussi probable (R19). */
 export function higherChance({ v, min, max, step }: Rolled): number {
   const [lo, hi] = min <= max ? [min, max] : [max, min];
-  return Math.round((hi - v) / step) / (Math.round((hi - lo) / step) + 1);
+  // valeur au-dessus de la plage (qualité, catalyseur) : jamais plus haute, pas une chance négative
+  return Math.min(1, Math.max(0, Math.round((hi - v) / step)) / (Math.round((hi - lo) / step) + 1));
 }
 
 /** Vaal sur un unique : valeur relancée « up to 0.78-1.22 current roll », même hors de la plage (Maxroll) ; arrondie au pas affiché. */

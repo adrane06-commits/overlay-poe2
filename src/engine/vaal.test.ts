@@ -31,6 +31,7 @@ describe('uniques', () => {
   it('Orbe divine : chance de faire plus haut, valeurs entières ou décimales', () => {
     expect(higherChance({ v: 21, min: 20, max: 40, step: 1 })).toBeCloseTo(19 / 21);
     expect(higherChance({ v: 40, min: 20, max: 40, step: 1 })).toBe(0);
+    expect(higherChance({ v: 48, min: 20, max: 40, step: 1 })).toBe(0); // qualité : au-dessus de la plage
     expect(higherChance({ v: 8.5, min: 6.1, max: 9, step: 0.1 })).toBeCloseTo(5 / 30);
   });
 

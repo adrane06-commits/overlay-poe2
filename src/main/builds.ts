@@ -75,10 +75,13 @@ export function buildFileName(name: string, stage: string): string {
 /** Fichiers .build d'un build gardé : un par étape (nom de fichier → contenu JSON). */
 export function stageFiles(s: StoredBuild, bd: BuildData, lang: Lang): Record<string, string> {
   const b = parseBuild(decodePob(s.code), bd, lang);
-  return Object.fromEntries(b.stages.map((st) => [
-    buildFileName(s.name, st.title),
-    JSON.stringify(toBuildFile(b, st, `${s.name} - ${st.title}`, lang), null, 2),
-  ]));
+  const taken = new Set<string>(); // deux étapes au même titre : « (2) », sinon l'une effaçait l'autre ; Windows ne distingue pas les majuscules
+  return Object.fromEntries(b.stages.map((st) => {
+    let title = st.title;
+    for (let i = 2; taken.has(buildFileName(s.name, title).toLowerCase()); i++) title = `${st.title} (${i})`;
+    taken.add(buildFileName(s.name, title).toLowerCase());
+    return [buildFileName(s.name, title), JSON.stringify(toBuildFile(b, st, `${s.name} - ${title}`, lang), null, 2)];
+  }));
 }
 
 /** Fichiers écrits par l'overlay : nom → empreinte sha1 du contenu écrit. */

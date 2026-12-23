@@ -157,7 +157,8 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
   let local = rarity === 'rare' ? lines[r + 2]! : lines[r + 1]!;
   if (rarity === 'magic') for (const p of parsed) local = local.replace(p.name, '');
   local = local.replace(/\s+/g, ' ').trim();
-  const baseName = lang.bases[local];
+  // « … supérieures » (qualité), « Exceptionnel … » : ITEM_SUPERIOR et ITEM_EXCEPTIONAL d'Exiled Exchange 2
+  const baseName = lang.bases[local] ?? lang.bases[local.replace(/ supérieure?s?$/, '').replace(/^Exceptionnel(?:le)?s? /, '')];
   if (!baseName) throw new Error(`base inconnue : « ${local} »`);
   const cls = data.classes.find((c) => c.bases.includes(baseName));
   if (!cls) throw new Error(`base hors des données de crafting : ${baseName}`);

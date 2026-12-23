@@ -24,7 +24,9 @@ export async function fetchPrices(): Promise<Prices> {
   const images: Prices['images'] = {};
   let exPerDiv = 0;
   for (const type of TYPES) {
-    const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
+    const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`)
+      .catch((e) => { if (type === 'Currency') throw e; console.error(e.message); return null; }); // une catégorie en panne n'enlève pas les autres prix
+    if (!j) continue;
     if (j?.core?.primary !== 'divine') throw new Error('poe.ninja : prix pas en divines'); // format attendu, vu le 10/11/2026
     exPerDiv = Number(j.core.rates?.exalted) || exPerDiv;
     const names = new Map<string, string>((j.items ?? []).map((i: any) => [i.id, i.name]));
@@ -42,7 +44,8 @@ export async function fetchPrices(): Promise<Prices> {
     if (j?.core?.primary !== 'divine') return;
     for (const l of j.lines ?? []) {
       // annonces de la réserve publique, pas des échanges : moins de 10, prix peu sûr
-      if (!l.corrupted && l.name && l.baseType && l.primaryValue > 0) items[`${l.name}|${l.baseType}`] = { div: l.primaryValue, volume: l.listingCount >= 10 ? Infinity : 0 };
+      if (!l.corrupted && l.name && l.baseType && l.primaryValue > 0) items[`${l.name}|${l.baseType}`] = { div: l.primaryValue, volume: l.listingCount / 10 };
+      if (!l.corrupted && l.name && l.baseType && typeof l.icon === 'string') images[`${l.name}|${l.baseType}`] = l.icon;
     }
   }));
   if (!exPerDiv) throw new Error('poe.ninja : taux exaltée/divine absent');

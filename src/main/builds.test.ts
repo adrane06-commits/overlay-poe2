@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
+import { decodePob } from '../engine/build.ts';
 import { loadBuildData, loadLang } from '../engine/loadPatch.ts';
 import { buildFileName, importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles } from './builds.ts';
 
@@ -54,6 +56,11 @@ describe('liste des builds', () => {
     const files = stageFiles(s!, bd, lang);
     expect(Object.keys(files)).toEqual(['Act 2', 'Act 3', 'Act 4', 'Interludes', 'Early Maps'].map((t) => `Overlay - Titan Séisme (pobb.in) - ${t}.build`));
     expect(JSON.parse(files['Overlay - Titan Séisme (pobb.in) - Act 2.build']!).name).toBe('Titan Séisme (pobb.in) - Act 2');
+  });
+  it('deux étapes au même titre (majuscules à part) : deux fichiers', () => {
+    const [s] = importBuild([], a, 'pobb.in', bd, lang);
+    const code = deflateSync(decodePob(a).replaceAll('"Act 3"', '"act 2"')).toString('base64');
+    expect(Object.keys(stageFiles({ ...s!, code }, bd, lang)).slice(0, 2)).toEqual(['Act 2', 'act 2 (2)'].map((t) => `Overlay - Titan Séisme (pobb.in) - ${t}.build`));
   });
 });
 

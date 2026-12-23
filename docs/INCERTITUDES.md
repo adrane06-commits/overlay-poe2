@@ -60,6 +60,9 @@ Chaque doute sur les données ou les règles de calcul est noté ici, avec sa so
 - Prix sur les objets (images) : sur une vraie capture de réserve (1440 de haut), 11 objets visibles sur 11 reconnus ; réduite à 1080, 8 sur 11, aucun faux. Non reconnus : images partagées par plusieurs objets (Orbe exalté / supérieur / parfait, gemmes brutes par niveau…), objets cachés sous une info-bulle, réserves à petites cases. Pas encore vus en jeu : fenêtre de Rituel, onglets spéciaux (Monétaires, Essences…).
 - Échange de monnaies en jeu (« Je veux ») : jusqu'à la 1.0.9, un nom sur deux lignes (« Rune de la Résolution / majeure ») recevait le prix de la version normale. Corrigé dans la 1.0.10 d'après l'écran du joueur (page des runes : 37 noms sur 38 lus, aucun faux ; le 38e, « Rune de Charge mineure », n'est peut-être pas coté) ; les autres pages n'ont pas été vues. Si la 2e ligne risque de ne pas avoir été lue, rien n'est affiché. Image réduite à 1080 : 25 à 32 noms sur 38, aucun faux.
 - Uniques au survol : prix des annonces relevées par poe.ninja (774 variantes, nom et base exigés car une base runeforgée change tout), pas des ventes ; ne tient pas compte des valeurs tirées. « ? » si moins de 10 annonces ou objet corrompu. Essayé sur des info-bulles fabriquées seulement, pas encore en jeu.
+- Réserve à la manette (capture du joueur, 1440 de haut, onglet Monétaires) : autre disposition et autre éclairage ; 26 objets reconnus sur 34 (5 avant correction), même résultat sur 23 images. Manquent : 4 objets sans image ressemblante chez poe.ninja, 2 présages trop ressemblants, la pierre à aiguiser et l'Etcher (coins de la case presque cachés). Orbes simple, supérieure et parfaite : départagées par « II » / « III », vu pour « II » seulement. Info-bulle à la manette : pas encore vue. Clignotement signalé par le joueur : pas reproduit ; un prix reste maintenant affiché si une seule lecture le rate.
+- Uniques à l'image (506 images) : pages fabriquées à 1440 de haut, 503 sur 506 reconnus, aucun faux ; réduites à 1080, 117 sur 149, aucun faux. Sur une vraie capture de marchand (fond rouge), 2 uniques reconnus, vérifiés à l'œil. Il faut au moins deux cases à fond bleu nuit à l'écran pour trouver la grille. « ? » quand la base normale et la runeforgée ont des prix éloignés (258 images sur 506), car l'image ne les distingue pas toujours ; l'image ne dit pas non plus si l'objet est corrompu ni ses valeurs. Pas encore vu dans un vrai onglet Uniques.
+- Objets magiques et rares : leur image ne dit rien de leur prix. Prix gardé affiché après F2, tant que l'objet et les cases autour ne changent pas (200 au plus, oubliés à la fermeture de l'overlay) ; si un voisin bouge, refaire F2.
 - Équipements : prix d'après les 10 annonces les moins chères ayant tous les mods au même palier ou mieux (3 sur 4 s'il y en a moins de 3) : du moins cher au prix du milieu. Ne tient pas compte des valeurs exactes ni de l'attrait d'une combinaison de mods.
 - Prix au survol : reconnaissance essayée sur une image fabriquée (10 noms sur 10, 0,2 s), pas encore en jeu. Fenêtre de Rituel : que des images, donc seulement le prix de l'objet survolé. Annonces : prix demandés par les vendeurs, pas prix de vente ; « Mods » compte les mods de même type, sans vérifier leur valeur.
 
@@ -244,6 +247,9 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 
 - Le niveau minimum de l'orbe vaut pour les deux mods de Greater Exaltation (un joueur en doutait sur le forum officiel ; CoE fait comme nous). Non vérifié en jeu.
 
+### R23. Noms « … supérieur » et « Exceptionnel … » (22/12/2026)
+- Un objet normal avec de la qualité était refusé (« base inconnue »). Formes françaises : ITEM_SUPERIOR et ITEM_EXCEPTIONAL d'Exiled Exchange 2. **Non vérifié** sur un objet réel du joueur.
+
 ### R22. Aides au craft (12/11/2026, 0.0.38 et 0.0.39)
 - Enchaînements de deux étapes (bestPairs) : chance exacte, égale à celle du simulateur sur ces deux étapes (test), donc aussi juste que lui (R11). Les autres mods de l'objet peuvent changer en route ; pas calculé avec un palier voulu.
 - Coût moyen (prix d'un essai ÷ chance), utilisé pour le classement « par coût moyen » : juste seulement si chaque essai repart du même objet (essence, ou orbe sur une copie identique). Les lignes de prix sous chaque choix (« l'essai · en moyenne », « 90 % de réussite : n essais ») ont été enlevées le 16/11/2026 à la demande du joueur.
@@ -396,3 +402,13 @@ Conception : docs/superpowers/specs/2026-11-24-suivi-de-build-design.md.
 - Vérifié sur un fichier Maxroll réel (Lich, variante « Late ») : 3 étapes par niveau (92-95, 96, 97-100), 155 à 157 passifs tous connus, 57 gemmes connues, gemmes et objets en français, 3 mods visés pour le casque ; le fichier est resté identique (empreinte SHA-1 avant et après). Vu aussi par le joueur dans la 0.0.49 installée, le 24/11/2026 : onglet Build identique.
 - Lecture de Claude, non vérifiée : un `level_interval` d'un seul nombre veut dire « à partir de ce niveau ». Pas d'exemple dans un vrai fichier.
 - Les lignes « Stat Priority » de l'auteur ne disent pas la valeur voulue (« # ») ni la rareté de l'objet ; « Pseudo +#% total Resistance » (stat du site de trade) reste en anglais. Pas vérifié sur un fichier de Mobalytics.
+
+### P1. Prix demandés sur le marché d'échange du site (22/12/2026, ouvert)
+Les matériaux de forge n'ont pas de cote chez poe.ninja. Relevé réel : Fer cramoisi, 14 vendeurs à 1 ex, 86 à 1 div, 1 à 50 ex. Beaucoup de vendeurs mettent « 1 » sans vouloir ce prix : la vraie valeur n'est pas connue. L'overlay montre donc « 1 ex à 1 div ? » (le plus bas demandé par 3 vendeurs, puis le vendeur du milieu), jamais un chiffre seul.
+
+### P2. Uniques dont une autre version vaut plus (22/12/2026)
+« ? » seulement si l'autre version (Runeforged, Runemastered) fait au moins 5 % des annonces : 12 uniques au lieu de 258. Une version rare de moins de 5 % reçoit donc le prix de la version courante, sans « ? ».
+
+### P3. Objets en vente (23/12/2026)
+Vérifié sur le vrai site, avec les annonces publiques d'un vendeur : 4 recherches construites sur 4 retrouvent exactement l'objet d'origine avec tous ses mods. Non vérifié : F3 dans le vrai jeu, et l'effet de F3 si le joueur l'a donnée à une action du jeu (l'overlay ne bloque pas la touche).
+

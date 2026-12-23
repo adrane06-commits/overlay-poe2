@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cooldown, readOffers, searchMarket } from './market.ts';
+import { accountSales, askedPrice, cooldown, isAccount, marketWait, readOffers, readSale, searchMarket } from './market.ts';
 
 const limits = (state: string, extra: Record<string, string> = {}) => new Headers({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '5:10:60,30:300:1800', 'x-rate-limit-ip-state': state, ...extra });
 describe('limites du site d\'échange', () => {
@@ -12,6 +12,20 @@ describe('limites du site d\'échange', () => {
     expect(cooldown(limits('6:10:45,6:300:0'))).toBe(45_000);
     expect(cooldown(limits('1:10:0,1:300:0', { 'retry-after': '120' }))).toBe(120_000);
     expect(cooldown(new Headers())).toBe(0);
+  });
+});
+describe('objets absents de poe.ninja', () => {
+  const sellers = (...l: [number, string, number][]) => ({ result: Object.fromEntries(l.map(([a, c, n], k) => [k, { listing: { offers: [{ exchange: { amount: a, currency: c }, item: { amount: n, currency: 'fer' } }] } }])) });
+  const unit = (c: string) => (c === 'divine' ? 1 : c === 'exalted' ? 1 / 300 : 0);
+  it('l\'appât seul à 1 ex ne compte pas ; 3 vendeurs à 1 ex, si', () => {
+    expect(askedPrice(sellers([1, 'divine', 1], [1, 'exalted', 1], [2, 'divine', 2], [50, 'exalted', 1], [1, 'divine', 1]), 'fer', unit)).toEqual({ low: 1, mid: 1 });
+    expect(askedPrice(sellers([1, 'exalted', 1], [1, 'exalted', 1], [1, 'exalted', 1], [1, 'divine', 1], [1, 'divine', 1], [1, 'divine', 1], [1, 'divine', 1]), 'fer', unit)).toEqual({ low: 1 / 300, mid: 1 });
+  });
+  it('pas assez de vendeurs d\'accord, autre objet, monnaie inconnue : pas de prix', () => {
+    expect(askedPrice(sellers([1, 'divine', 1], [9, 'divine', 1]), 'fer', unit)).toBeNull();
+    expect(askedPrice(sellers([1, 'divine', 1], [1, 'divine', 1], [1, 'divine', 1]), 'cuir', unit)).toBeNull();
+    expect(askedPrice(sellers([1, 'x', 1], [1, 'x', 1], [1, 'x', 1]), 'fer', unit)).toBeNull();
+    expect(askedPrice(null, 'fer', unit)).toBeNull();
   });
 });
 describe('annonces', () => {
@@ -35,5 +49,46 @@ describe('annonces', () => {
     expect(sent.slice(0, 2).map((x) => x[1].query.stats[0].value.min)).toEqual([4, 3]);
     await expect(searchMarket(q, 'L')).rejects.toThrow('réessaie dans 10 s');
     expect(sent).toHaveLength(3);
+  });
+  it('limite atteinte à la 2e recherche : les annonces de la première restent', async () => {
+    vi.useFakeTimers({ now: Date.now() + 3_600_000 }); // après les attentes du test d'avant
+    vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(url.includes('/search/') ? { id: 'q', total: 1, result: ['a'] } : { result }), { headers: url.includes('/search/') ? limits('4:10:0,4:300:0') : {} }));
+    const q = { query: { stats: [{ type: 'count', value: { min: 2 }, filters: [1, 2, 3, 4].map((n) => ({ id: `explicit.stat_${n}` })) }] } };
+    expect(await searchMarket(q, 'L')).toMatchObject({ total: 1, min: 4, offers: [{ amount: 2 }] });
+    vi.useRealTimers();
+  });
+});
+
+describe('objets mis en vente par le joueur', () => {
+  const mod = (id: string, description: string, ...mods: number[][]) => ({ hash: `stat.explicit.stat_${id}`, description, mods: mods.map((m) => ({ magnitudes: m.map((min) => ({ min: String(min), max: '99' })) })) });
+  it('rare : même règle que F2 (bas du palier, moyenne, somme, pas de minimum pour « réduit »)', () => { // forme relevée sur le site le 23/12/2026
+    const s = readSale({ listing: { stash: { name: '5', x: 3, y: 0 }, price: { amount: 1, currency: 'divine' } }, item: { rarity: 'Rare', name: ' Rideau géniteur', typeLine: 'Tenue ascétique', baseType: 'Tenue ascétique', ilvl: 51,
+      explicitMods: [mod('1', '+8 d\'Intelligence', [5]), mod('2', '34 à 42 Dégâts', [24, 36]), mod('3', '42% de Réduction de la Durée', [41]), mod('4', '+30 de Vie', [10], [20])] } })!;
+    expect(s).toMatchObject({ name: 'Rideau géniteur', base: 'Tenue ascétique', rare: true, tab: '5', x: 3, y: 0, asked: { amount: 1, currency: 'divine' } });
+    expect(s.query.query.stats[0]).toEqual({ type: 'count', value: { min: 2 }, filters: [{ id: 'explicit.stat_1', value: { min: 5 } }, { id: 'explicit.stat_2', value: { min: 30 } }, { id: 'explicit.stat_3' }, { id: 'explicit.stat_4', value: { min: 30 } }] });
+  });
+  it('unique : par son nom ; orbe : ignorée ; réponse abîmée : ignorée', () => {
+    expect(readSale({ item: { rarity: 'Unique', name: 'Chasseur de têtes', baseType: 'Ceinture lourde', explicitMods: [mod('1', 'x', [5])] } })!.query.query).toMatchObject({ name: 'Chasseur de têtes', stats: [{ type: 'and', filters: [] }] });
+    expect(readSale({ item: { rarity: 'Currency', baseType: 'Orbe du chaos' } })).toBeNull();
+    expect(readSale(null)).toBeNull();
+  });
+  it('ses propres annonces ne comptent pas dans le prix', () => {
+    const offer = (name: string) => ({ listing: { account: { name }, price: { amount: 1, currency: 'divine' } }, item: {} });
+    expect(readOffers({ result: [offer('Moi#1234'), offer('Autre#1')] }, [], 'moi#1234')).toHaveLength(1);
+  });
+  it('refus du site : attend, puis reprend', async () => {
+    vi.useFakeTimers({ now: Date.now() + 7_200_000 });
+    let n = 0;
+    vi.stubGlobal('fetch', async (url: string) => (++n === 1 ? new Response('{"error":{"message":"Rate limit exceeded"}}', { status: 429, headers: { 'retry-after': '30' } })
+      : new Response(JSON.stringify(url.includes('/search/') ? { id: 'q', total: 1, result: ['a'] } : { result: [{ item: { rarity: 'Rare', name: 'A', baseType: 'B' } }] }))));
+    const waits: number[] = [];
+    const r = await accountSales('Moi#1234', 'L', async () => { const w = marketWait(); if (w) { waits.push(w); vi.setSystemTime(Date.now() + w); } });
+    expect(waits).toEqual([30_000]);
+    expect(r.sales).toHaveLength(1);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('nom de compte', () => {
+    expect(['Moi#1234', 'Moi', '#1234', 'a#b#1234', ''].map(isAccount)).toEqual([true, false, false, false, false]);
   });
 });

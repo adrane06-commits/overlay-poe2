@@ -10,6 +10,12 @@ const fixture = (f: string) => readFileSync(new URL(`fixtures/${f}`, import.meta
 
 // Objets réels copiés en jeu (client français, Ctrl+Alt+C), fournis par le joueur le 10/11/2026.
 describe('parseItem (client français)', () => {
+  it('objet normal de qualité supérieure ou exceptionnel : même base', () => {
+    const base = Object.keys(fr.bases).find((k) => fr.bases[k] === 'Vaal Tower Shield')!;
+    const read = (name: string) => parseItem(`Rareté: Normal\n${name}\n--------\nNiveau de l'objet: 80`, data, fr).baseName;
+    for (const name of [base, `${base} supérieur`, `${base} supérieures`, `Exceptionnel ${base}`]) expect(read(name)).toBe('Vaal Tower Shield');
+    expect(() => read(`${base} inconnu`)).toThrow('base inconnue');
+  });
   it('bouclier rare : base, niveau et 4 mods', () => {
     expect(parseItem(fixture('bouclier-rare.txt'), data, fr)).toMatchObject({ // niveaux des mods : testés dans orbs.test.ts
       classId: 'Shields_str',

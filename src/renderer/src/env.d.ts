@@ -19,7 +19,9 @@ interface BuildsView { builds: BuildEntry[]; current?: string; message?: string;
 interface BuildWanted { build: string; stage: string; labels: string[]; lines: string[] }
 
 /** hover : prix au survol ; market : annonces du site d'échange dans l'overlay ; hoverError : pourquoi le survol ne marche pas. */
-interface Prefs { hover: boolean; market: boolean; hoverError: string }
+interface Prefs { hover: boolean; market: boolean; hoverError: string; account: string }
+/** Prix des objets mis en vente. text : prix d'annonces semblables ; undefined : pas encore cherché ; null : aucune annonce. */
+interface Sales { busy: boolean; wait?: number; error?: string; total: number; list: { name: string; base: string; tab: string; x: number; y: number; asked: { amount: number; currency: string } | null; text?: string | null }[] }
 
 /** Pont exposé par src/preload/index.ts. */
 interface Window {
@@ -41,6 +43,9 @@ interface Window {
     plan(item: unknown, wanted: string[], all: boolean): Promise<unknown>;
     onPrefs(cb: (p: Prefs) => void): void;
     setPref(key: 'hover' | 'market', on: boolean): void;
+    setAccount(name: string): void;
+    priceSales(): void;
+    onSales(cb: (s: Sales) => void): void;
     market(query: unknown, min?: number): Promise<import('../../main/market.ts').Market | { error: string }>;
     hide(): void;
     fit(height: number | null): void;

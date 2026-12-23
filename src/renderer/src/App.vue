@@ -209,16 +209,29 @@ const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaa
 const tradeUrl = computed(() => (view.value && 'trade' in view.value && prices.value
   ? `${TRADE_URL}${encodeURIComponent(prices.value.league)}?q=${encodeURIComponent(JSON.stringify(view.value.trade))}` : null));
 // Annonces du site d'échange, si le joueur les a activées : une recherche par objet copié (gardée par src/main/index.ts).
-const prefs = ref<Prefs>({ hover: true, market: false, hoverError: '' });
+const prefs = ref<Prefs>({ hover: true, market: false, hoverError: '', account: '' });
 window.overlay.onPrefs((p) => (prefs.value = p));
 const setPref = (key: 'hover' | 'market', on: boolean) => window.overlay.setPref(key, on);
+const sales = ref<Sales>({ busy: false, total: 0, list: [] });
+window.overlay.onSales((s) => (sales.value = s));
+const accountDraft = ref<string | null>(null); // null : pas en cours de saisie
+const accountBad = ref(false);
+function saveAccount() {
+  const v = (accountDraft.value ?? prefs.value.account).trim();
+  accountBad.value = !!v && !/^[^#\s][^#]{0,40}#\d{4,5}$/.test(v);
+  if (accountBad.value) return;
+  window.overlay.setAccount(v);
+  accountDraft.value = null;
+}
+const priceSales = () => window.overlay.priceSales();
 const market = ref<Market | { error: string } | null>(null);
 let marketAsk = 0;
 async function loadMarket(min?: number) {
   const v = view.value;
   const ask = ++marketAsk;
   market.value = null;
-  if (!v || !('trade' in v) || !prefs.value.market || !prices.value) return;
+  if (!v || !('trade' in v) || !prefs.value.market) return;
+  if (!prices.value) return void (market.value = { error: 'prix poe.ninja pas encore lus (nouvel essai tout seul)' });
   const r = await window.overlay.market(JSON.parse(JSON.stringify(v.trade)), min);
   if (ask === marketAsk) market.value = r;
 }
@@ -402,6 +415,7 @@ const stepOptions = computed<StepOption[]>(() => !ok.value ? [] : [
   ...ok.value.steps.orbs.map((s) => ({ group: 'orb' as const, step: { kind: 'orb' as const, ...s }, text: ORB[s.orb] + STRENGTH[s.strength] + omenText(s.orb, s.omen) })),
   ...ok.value.steps.essences.map((e) => ({ group: 'essence' as const, step: { kind: 'essence' as const, name: e.name, omen: e.omen }, text: e.label + crystalText(e.omen) })),
 ]);
+watch(stepOptions, (o) => { if (stepPick.value >= o.length) stepPick.value = 0; }); // moins d'étapes sur ce type d'objet : sinon « Ajouter » mettait une étape vide
 const MAX_STEPS = 8;
 async function simulate() {
   const v = ok.value!;
@@ -424,8 +438,8 @@ let pairAsk = 0;
 watch([() => wanted.value.join('\n'), rankAll, ok], async () => {
   pairs.value = null;
   const v = ok.value;
+  const ask = ++pairAsk; // avant la sortie : une réponse en route pour l'ancien choix ne compte plus
   if (!v || !wanted.value.length) return;
-  const ask = ++pairAsk;
   const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...target(rankAll.value)], rankAll.value)) as { pairs: { steps: Step[]; p: number }[] } | { error: string };
   if (ask === pairAsk && 'pairs' in r) pairs.value = r.pairs; // sinon une demande plus récente est partie
 });
@@ -879,6 +893,26 @@ const choiceText = (c: Choice) => {
         <a v-if="tradeUrl" :href="tradeUrl" target="_blank" title="Ouvre la recherche dans ton navigateur : achat immédiat, les moins chers d'abord">Voir sur le site d'échange</a>
         <span v-else class="meta">Lien indisponible : la ligue n'est pas encore lue sur poe.ninja.</span>
       </div>
+      <div class="card">
+        <p class="name">Mes objets en vente</p>
+        <p v-if="!prefs.market || !prefs.account" class="meta small">Le prix de tous tes objets mis en vente, d'un seul appui. Active les annonces et écris ton nom de compte dans <button @click="tab = 'reglages'">Réglages</button></p>
+        <template v-else>
+          <p><button :disabled="sales.busy" @click="priceSales">{{ sales.busy ? 'Recherche en cours…' : 'Chercher les prix' }}</button> <span class="meta small">ou <kbd>F3</kbd> en jeu<template v-if="sales.list.length"> · {{ sales.list.filter((s) => s.text !== undefined).length }}/{{ sales.list.length }}</template></span></p>
+          <p v-if="sales.busy && sales.wait" class="meta small">Le site d'échange demande d'attendre : reprise toute seule à {{ new Date(sales.wait).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}.</p>
+          <p v-if="sales.error" class="warn small">Recherche arrêtée : {{ sales.error }}</p>
+          <table v-if="sales.list.length">
+            <thead><tr><th>Objet</th><th class="num">Ton prix</th><th class="num">Semblables</th></tr></thead>
+            <tbody>
+              <tr v-for="(s, k) in sales.list" :key="k">
+                <td>{{ s.name }}<br /><span class="meta small">{{ s.tab }}, colonne {{ s.x + 1 }}, ligne {{ s.y + 1 }}</span></td>
+                <td class="num">{{ s.asked ? offerText(s.asked) : '?' }}</td>
+                <td class="num">{{ s.text === undefined ? '…' : s.text ?? 'aucune annonce' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="sales.list.length" class="meta small">Prix demandés par les autres vendeurs, pas prix de vente. Orbes et gemmes non comptées.<template v-if="sales.total > 100"> Le site ne donne que 100 de tes {{ sales.total }} objets.</template></p>
+        </template>
+      </div>
     </template>
 
     <template v-else-if="tab === 'build'">
@@ -892,13 +926,19 @@ const choiceText = (c: Choice) => {
 
     <template v-else>
     <p class="hotkey">
-      <span v-if="capturing">Appuie sur la touche ou le bouton de souris voulu (Échap : annuler)…</span>
+      <span v-if="capturing">Appuie sur la touche ou le bouton de souris voulu (pas Ctrl, Alt ni C ; Échap : annuler)…</span>
       <span v-else>Touche de copie dans le jeu : <kbd>{{ hotkey }}</kbd></span>
       <button v-if="!capturing" @click="changeHotkey">Changer</button>
     </p>
     <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix affichés sur les objets, sans touche (orbes, essences, présages, runes… ; objets uniques : au survol)</label>
     <p v-if="prefs.hoverError" class="warn small">{{ prefs.hoverError }}</p>
     <label class="set"><input type="checkbox" :checked="prefs.market" @change="setPref('market', ($event.target as HTMLInputElement).checked)" /> Annonces du site d'échange dans l'onglet Prix (non autorisé officiellement par GGG)</label>
+    <form v-if="prefs.market" class="set" @submit.prevent="saveAccount">
+      <input :value="accountDraft ?? prefs.account" placeholder="Nom#1234" aria-label="Nom de compte Path of Exile" @input="accountDraft = ($event.target as HTMLInputElement).value" />
+      <button>Enregistrer</button>
+    </form>
+    <p v-if="accountBad" class="warn small">Écris le nom complet, avec # et les chiffres (exemple : Nom#1234).</p>
+    <p v-if="prefs.market" class="meta small">Ton nom de compte sert au prix de tes objets en vente (<kbd>F3</kbd>). Il est envoyé au site d'échange officiel, et nulle part ailleurs. Jamais de mot de passe. Vide : rien n'est envoyé.</p>
     <footer>
       <span>
         Outil non affilié à Grinding Gear Games. Données de jeu © GGG. Builds : codes Path of Building (PoB2, licence MIT).
