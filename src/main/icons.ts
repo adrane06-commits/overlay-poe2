@@ -134,6 +134,13 @@ public static class Icons {
     return num / Math.Sqrt(pp * tt + 1e-6);
   }
   static byte[] I; static int W, H;
+  // morceau d'écran où il ne reste que le texte clair (info-bulle à demi transparente : le décor derrière gênait la lecture), en BGRA
+  public static byte[] Clean(int x0, int y0, int w, int h) {
+    byte[] p = new byte[w * h * 4];
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int o = ((y0 + y) * W + x0 + x) * 4, q = (y * w + x) * 4, v = Math.Max(I[o], Math.Max(I[o + 1], I[o + 2]));
+      p[q] = p[q + 1] = p[q + 2] = (byte)(v < 95 ? 0 : Math.Min(255, (v - 95) * 2)); p[q + 3] = 255; }
+    return p;
+  }
   // couleur d'un texte clair sur fond sombre : moyenne de ses points les plus lumineux (0xRRGGBB)
   public static int Tint(int x, int y, int w, int h) {
     if (I == null) return 0; int top = 0; long r = 0, g = 0, b = 0, n = 0;

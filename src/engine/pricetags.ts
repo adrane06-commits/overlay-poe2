@@ -5,8 +5,8 @@ import { itemCost, type Prices } from './prices.ts';
 
 /** Ligne lue à l'écran et son cadre, en pixels physiques ; c : couleur du texte (0xRRGGBB). */
 export interface ScreenLine { t: string; x: number; y: number; w: number; h: number; c?: number }
-/** onItem : posée sur l'image de l'objet (line : sa case), sinon à côté du nom ; text : remplace le prix calculé. */
-export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string; high?: number }
+/** onItem : posée sur l'image de l'objet (line : sa case), sinon à côté du nom ; text : remplace le prix calculé ; note : précision en petit. */
+export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string; note?: string; high?: number }
 /** Objet reconnu à son image : nom anglais et coin de sa case ; alt : autres objets aussi ressemblants. */
 export interface ScreenIcon { name: string; x: number; y: number; w?: number; h?: number; unsure?: boolean; alt?: string[] }
 
@@ -158,6 +158,21 @@ export function steady(prev: PriceTag[], next: PriceTag[], lines: ScreenLine[] =
   const lost = prev.filter((p) => !hidden(p) && !next.some((n) => near(p, n) || (!p.onItem && !n.onItem && (p.name === n.name || (p.name.startsWith('lu:') && n.name.startsWith('lu:'))))));
   const best = next.some((n) => n.best);
   return { tags: [...next, ...lost.map((p) => (best ? { ...p, best: false } : p))], again: lost.length > 0 };
+}
+
+/** Prix d'objets sans ceux que recouvre une info-bulle : elle est à demi transparente, l'objet dessous est encore reconnu. titles : les noms en haut des info-bulles. */
+export function uncovered(tags: PriceTag[], titles: ScreenLine[], lines: ScreenLine[], h: number): PriceTag[] {
+  const u = h / 1440, mid = (l: ScreenLine) => l.x + l.w / 2;
+  const boxes = titles.map((title) => {
+    let half = Math.max(200 * u, title.w / 2), bottom = title.y + title.h;
+    for (const l of lines.filter((l) => l.y > title.y && Math.abs(mid(l) - mid(title)) < 25 * u).sort((a, b) => a.y - b.y)) {
+      if (l.y - bottom > 90 * u) break; // plus rien à lire : fin de l'info-bulle
+      bottom = l.y + l.h;
+      half = Math.max(half, l.w / 2);
+    }
+    return { x: mid(title) - half - 20 * u, r: mid(title) + half + 20 * u, y: title.y - 15 * u, b: bottom + 15 * u };
+  });
+  return tags.filter((t) => !t.onItem || !boxes.some((o) => t.line.x < o.r && t.line.x + t.line.w > o.x && t.line.y < o.b && t.line.y + t.line.h > o.y));
 }
 
 function markBest(tags: PriceTag[]): PriceTag[] {

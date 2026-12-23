@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountSales, askedPrice, cooldown, isAccount, marketWait, readOffers, readSale, searchMarket } from './market.ts';
+import { accountSales, askedPrice, cooldown, findSimilar, isAccount, marketWait, readOffers, readSale, searchMarket, typicalPrice } from './market.ts';
 
 const limits = (state: string, extra: Record<string, string> = {}) => new Headers({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '5:10:60,30:300:1800', 'x-rate-limit-ip-state': state, ...extra });
 describe('limites du site d\'échange', () => {
@@ -7,6 +7,11 @@ describe('limites du site d\'échange', () => {
     expect(cooldown(limits('1:10:0,1:300:0'))).toBe(0);
     expect(cooldown(limits('4:10:0,4:300:0'))).toBe(10_000);
     expect(cooldown(limits('1:10:0,29:300:0'))).toBe(300_000);
+  });
+  it('repart dès que notre plus ancienne requête sort de la fenêtre', () => {
+    expect(cooldown(limits('4:10:0,4:300:0'), [91_000, 95_000, 98_000, 99_000], 100_000)).toBe(1500);
+    expect(cooldown(limits('1:10:0,29:300:0'), [95_000], 100_000)).toBe(295_500);
+    expect(cooldown(limits('5:10:0,5:300:0'), [99_000], 100_000)).toBe(10_000); // les autres viennent d'ailleurs : heure inconnue
   });
   it('sanction en cours ou « Retry-After »', () => {
     expect(cooldown(limits('6:10:45,6:300:0'))).toBe(45_000);
@@ -47,7 +52,7 @@ describe('annonces', () => {
     const q = { query: { stats: [{ type: 'count', value: { min: 2 }, filters: [1, 2, 3, 4].map((n) => ({ id: `explicit.stat_${n}` })) }] } };
     expect(await searchMarket(q, 'L')).toMatchObject({ total: 12, min: 3, mods: 4, offers: [{ amount: 2 }] });
     expect(sent.slice(0, 2).map((x) => x[1].query.stats[0].value.min)).toEqual([4, 3]);
-    await expect(searchMarket(q, 'L')).rejects.toThrow('réessaie dans 10 s');
+    await expect(searchMarket(q, 'L')).rejects.toThrow(/réessaie dans \d+ s/);
     expect(sent).toHaveLength(3);
   });
   it('limite atteinte à la 2e recherche : les annonces de la première restent', async () => {
@@ -90,5 +95,22 @@ describe('objets mis en vente par le joueur', () => {
   });
   it('nom de compte', () => {
     expect(['Moi#1234', 'Moi', '#1234', 'a#b#1234', ''].map(isAccount)).toEqual([true, false, false, false, false]);
+  });
+});
+
+describe('objets semblables', () => {
+  const query = { query: { stats: [{ type: 'count', filters: [{ id: 'a', value: { min: 20 } }, { id: 'b', value: { min: 10 } }, { id: 'c' }, { id: 'd' }] }], filters: { equipment_filters: { filters: { ar: { min: 400 } } } } } };
+  const run = async (counts: number[]) => {
+    const asked: unknown[] = [];
+    const r = await findSimilar(query, async (q: any, min) => { asked.push([min, q.query.stats[0].filters[0].value.min, q.query.filters.equipment_filters.filters.ar.min]); const n = counts.shift()!; return { total: n, min: 0, mods: 4, offers: Array(n).fill({}) } as never; });
+    return [r.loose, r.offers.length, asked];
+  };
+  it('tous les critères, puis plus bas, puis 3 sur 4 : on s\'arrête dès la première annonce', async () => {
+    expect(await run([1])).toEqual([false, 1, [[4, 20, 400]]]);
+    expect(await run([0, 2])).toEqual([true, 2, [[4, 20, 400], [4, 15, 300]]]);
+    expect(await run([0, 0, 5])).toEqual([true, 5, [[4, 20, 400], [4, 15, 300], [3, 15, 300]]]);
+  });
+  it('un seul prix : la 3e annonce la moins chère', () => {
+    expect([typicalPrice([54, 5, 21, 129]), typicalPrice([8]), typicalPrice([])]).toEqual([54, 8, null]);
   });
 });

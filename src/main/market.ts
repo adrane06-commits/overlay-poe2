@@ -8,15 +8,22 @@ export interface Offer { amount: number; currency: string; indexed: string; ilvl
 export interface Market { total: number; min: number; mods: number; offers: Offer[] }
 type Query = { query: { stats: { type: string; value?: { min: number }; filters: { id: string }[] }[] } };
 
-/** Temps d'attente (ms) avant la prochaine requête, d'après « max:fenêtre:sanction » et « compte:fenêtre:sanction en cours ». */
-export function cooldown(headers: { get(name: string): string | null }): number {
+/**
+ * Temps d'attente (ms) avant la prochaine requête, d'après « max:fenêtre:sanction » et « compte:fenêtre:sanction en cours ».
+ * sent : heures de nos requêtes, de la plus ancienne à la plus récente ; la place se libère quand la plus ancienne sort de la fenêtre,
+ * pas à la fin d'une fenêtre entière. Sans elles (requêtes faites ailleurs) : la fenêtre entière.
+ */
+export function cooldown(headers: { get(name: string): string | null }, sent: number[] = [], now = Date.now()): number {
   let wait = (Number(headers.get('retry-after')) || 0) * 1000;
   for (const rule of (headers.get('x-rate-limit-rules') ?? '').split(',').filter(Boolean)) {
     const states = (headers.get(`x-rate-limit-${rule}-state`) ?? '').split(',').map((s) => s.split(':').map(Number));
     (headers.get(`x-rate-limit-${rule}`) ?? '').split(',').map((s) => s.split(':').map(Number)).forEach(([max, window], i) => {
       const [count, , banned] = states[i] ?? [];
       if (banned) wait = Math.max(wait, banned * 1000);
-      else if (count! >= max! - 1) wait = Math.max(wait, window! * 1000); // une de marge : dépasser bloque jusqu'à 30 minutes
+      else if (count! >= max! - 1) { // une de marge : dépasser bloque jusqu'à 30 minutes
+        const last = sent.filter((t) => t > now - window! * 1000)[count! - max! + 1]; // celle dont la sortie laisse de nouveau une place
+        wait = Math.max(wait, last === undefined ? window! * 1000 : last + window! * 1000 - now + 500);
+      }
     });
   }
   return wait;
@@ -33,12 +40,13 @@ export function readOffers(json: any, ids: string[], except?: string): Offer[] {
   });
 }
 
-const until = { search: 0, fetch: 0, exchange: 0 };
+const until = { search: 0, fetch: 0, exchange: 0 }, sent: Record<keyof typeof until, number[]> = { search: [], fetch: [], exchange: [] };
 async function call(kind: keyof typeof until, url: string, body?: object): Promise<any> {
   const left = until[kind] - Date.now();
   if (left > 0) throw new Error(`limite de recherches du site atteinte, réessaie dans ${left > 90_000 ? `${Math.ceil(left / 60_000)} min` : `${Math.ceil(left / 1000)} s`}`);
+  sent[kind] = [...sent[kind].filter((t) => t > Date.now() - 6 * 3600_000), Date.now()]; // 6 h : la plus longue fenêtre du site
   const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: HEADERS, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
-  until[kind] = Date.now() + cooldown(r.headers);
+  until[kind] = Date.now() + cooldown(r.headers, sent[kind]);
   const j = await r.json().catch(() => null);
   if (!r.ok || !j || j.error) throw new Error(j?.error?.message ?? `site d'échange : HTTP ${r.status}`);
   return j;
@@ -59,6 +67,26 @@ export async function searchMarket(query: Query, league: string, min?: number, e
   const f = ids.length ? await call('fetch', `${API}/fetch/${ids.join()}?query=${encodeURIComponent(s.id)}&realm=poe2`) : null;
   return { total: Number(s.total) || ids.length, min: k, mods, offers: readOffers(f, group.filters.map((x) => x.id), except) };
 }
+
+/**
+ * Objets semblables lus à l'écran : tous les critères ; sans annonce, tous un quart plus bas ; sinon 3 sur 4 (`loose`). Lâcher un critère d'abord
+ * donnait 10 000 bagues à 1 ex pour une bague demandée 3 div (mesuré le 23/12/2026) : c'est la réunion des mods qui fait le prix.
+ */
+export async function findSimilar(query: Query, ask: (q: Query, min?: number) => Promise<Market>): Promise<Market & { loose: boolean }> {
+  const group = query.query.stats[0]!, n = group.type === 'count' ? group.filters.length : 0;
+  let r = { ...await ask(query, n || undefined), loose: false };
+  const lower = structuredClone(query) as Query & { query: { filters?: { equipment_filters?: { filters: Record<string, { min: number }> } } } };
+  const mins = [...lower.query.stats[0]!.filters.flatMap((f) => (f as { value?: { min: number } }).value ?? []), ...Object.values(lower.query.filters?.equipment_filters?.filters ?? {})];
+  for (const v of mins) v.min = Math.floor(v.min * 7.5) / 10;
+  for (const min of mins.length ? new Set([n, Math.ceil(n * 0.75)]) : []) {
+    if (r.offers.length) break;
+    try { r = { ...await ask(lower, min || undefined), loose: true }; } catch { break; } // limite du site atteinte : on garde ce qu'on a
+  }
+  return r;
+}
+
+/** Un seul prix : la 3e annonce la moins chère (les premières sont souvent des appâts), ou la plus chère s'il y en a moins de 3. */
+export const typicalPrice = (values: number[]): number | null => [...values].sort((a, b) => a - b)[Math.min(2, values.length - 1)] ?? null;
 
 /** Objets empilables du site d'échange (nom anglais → id et image) : ceux que poe.ninja ne cote pas (matériaux de forge…) y ont une image et des annonces. */
 export async function tradeStatic(): Promise<Map<string, { id: string; image: string }>> {

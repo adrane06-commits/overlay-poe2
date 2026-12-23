@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadLang } from './loadPatch.ts';
-import { gemLevel, iconTags, menuOpen, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey } from './pricetags.ts';
+import { gemLevel, iconTags, menuOpen, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey, uncovered } from './pricetags.ts';
 import type { Prices } from './prices.ts';
 
 const lang = loadLang('fr');
@@ -125,5 +125,16 @@ describe('onglets Gemmes et Essence', () => {
     const seen = (icons: Parameters<typeof iconTags>[0]) => iconTags(icons, 70, p).map((t) => [t.name, t.div, t.high]);
     expect(seen([tie, { name: 'Essence of Ruin', x: 72, y: 0, w: 60, h: 60 }])).toEqual([['Lesser Essence of Ruin', 3, undefined], ['Essence of Ruin', 5, undefined]]);
     expect(seen([tie])).toEqual([['Lesser Essence of Ice', 1, 3]]);
+  });
+});
+
+describe('info-bulle par-dessus des objets', () => {
+  it('le prix des objets recouverts part, celui des voisins et de l\'info-bulle reste', () => {
+    const line = (t: string, x: number, y: number, w: number) => ({ t, x, y, w, h: 20 });
+    const tag = (name: string, x: number, y: number, onItem = true) => ({ name, count: 1, div: 1, unsure: false, best: false, onItem, line: { t: name, x, y, w: 70, h: 70 } });
+    const title = line('SERRES', 950, 100, 100), lines = [title, line('GANTS', 960, 150, 80), line('+30 DE VIE MAXIMALE', 700, 220, 600), line('ANGE', 960, 600, 80)];
+    const tags = [tag('sous le texte', 720, 215), tag('sous le bord', 1290, 120), tag('à côté', 1330, 120), tag('plus bas', 960, 400), tag('SERRES', 950, 100, false)];
+    expect(uncovered(tags, [title], lines, 1440).map((t) => t.name)).toEqual(['à côté', 'plus bas', 'SERRES']);
+    expect(uncovered(tags, [], lines, 1440)).toHaveLength(5);
   });
 });

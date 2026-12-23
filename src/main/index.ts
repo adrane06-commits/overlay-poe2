@@ -11,7 +11,7 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
-import { gemLevel, iconTags, menuOpen, steady, pricedNames, priceTags, titleKey, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
+import { gemLevel, iconTags, menuOpen, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { tooltipReader } from '../engine/tooltip.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
@@ -21,7 +21,7 @@ import { writeWhole } from './files.ts';
 import { foregroundTitle, foregroundWindow, stopForeground } from './foreground.ts';
 import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
 import { bigIconList, buildBigIcons, buildIcons, cellSize, iconList, iconName, type BigIcon, type IconName } from './icons.ts';
-import { type Asked, type Market, accountSales, exchangeReady, isAccount, marketWait, patient, searchExchange, searchMarket, tradeStatic } from './market.ts';
+import { type Asked, type Market, accountSales, exchangeReady, isAccount, findSimilar, marketWait, patient, searchExchange, searchMarket, tradeStatic, typicalPrice } from './market.ts';
 import { fetchPrices } from './ninja.ts';
 import { tagWindow } from './tagwindow.ts';
 import electronUpdater from 'electron-updater';
@@ -297,35 +297,75 @@ else app.whenReady().then(async () => {
   };
   let askedModels: Models = null;
   // Équipement magique, rare ou commun dont l'info-bulle est à l'écran (demande du joueur, 23/12/2026) : cherché sur le site d'échange,
-  // sans touche, si les annonces sont activées. Lu deux fois de suite pareil avant de chercher.
+  // sans touche, si les annonces sont activées. Vu une fois, puis relu seul et en grand ; cherché dès que tous ses mods sont reconnus, sinon quand deux lectures en grand disent pareil.
   const readTip = tooltipReader(data, lang);
-  const tips = new Map<string, { text: string; at: number }>(), tipCalls: number[] = [];
-  let tipKey = '', tipBusy = false;
-  const tipTag = (lines: ScreenLine[], h: number): PriceTag | null => {
-    const tip = settings.market && prices ? readTip(lines, h) : null, before = tipKey;
-    tipKey = tip?.key ?? '';
-    if (!tip) return null;
-    const tag = (text: string): PriceTag => ({ name: `lu:${tip.key}`, count: 1, div: 0, unsure: true, best: false, line: tip.title, text });
-    if (tip.known * 3 < tip.mods * 2) return tag('mods mal lus'); // moins de 2 mods sur 3 : un prix serait trompeur
-    const had = tips.get(tip.key), now = Date.now();
-    if (had && now - had.at < 30 * 60_000) return tag(had.text);
+  // Prix trouvés, gardés d'un lancement à l'autre : un objet déjà vu a le sien tout de suite, refait après 30 minutes sans l'enlever de l'écran.
+  type Tip = { key: string; text: string; note?: string; at: number };
+  const tipsFile = join(app.getPath('userData'), 'prix-lus.json'), tips = new Map<string, Tip>();
+  try { for (const [k, t] of JSON.parse(readFileSync(tipsFile, 'utf8')) as [string, Tip][]) if (typeof t?.text === 'string' && Date.now() - t.at < 12 * 3600_000) tips.set(k, t); } catch { /* premier lancement */ }
+  // À chercher : le dernier objet regardé d'abord. Ceux d'avant suivent dès que le site le permet, même s'ils ne sont plus à l'écran.
+  const queue = new Map<string, { key: string; query: Parameters<typeof searchMarket>[0] }>(), tipCalls: number[] = [];
+  let tipKey = '', searching = '', pumping = false, tipSpot: ReturnType<typeof readTip.spot> = null;
+  const tipWait = () => {
+    const now = Date.now();
     while (tipCalls.length && now - tipCalls[0]! > 300_000) tipCalls.shift();
-    // le site permet 30 recherches en 5 minutes ; un objet en prend une ou deux, et F2 en garde quelques-unes
-    const full = tipCalls.length >= 12 ? tipCalls[0]! + 300_000 - now : 0, wait = Math.max(marketWait(), full);
-    if (wait > 0) return tag(`prix dans ${Math.ceil(wait / 1000)} s`);
-    if (tipKey === before && !tipBusy) {
-      tipBusy = true;
-      tipCalls.push(now);
-      const query = tip.query as Parameters<typeof searchMarket>[0], league = prices!.league;
-      marketFor(query, league).then((r) => (r.offers.length || r.mods < 3 ? r : marketFor(query, league, Math.ceil(r.mods / 2)))).then((r) => { // rien d'assez semblable : la moitié des mods, dit sur l'étiquette
-        const range = rangeOf(r, prices!);
-        tips.set(tip.key, { text: range ? `${range.text} ?` : 'aucune annonce', at: Date.now() });
-      }, (e) => { console.error((e as Error).message); if (!marketWait()) tips.set(tip.key, { text: 'site muet', at: Date.now() - 29 * 60_000 }); }) // nouvel essai dans une minute
-        .finally(() => { tipBusy = false; asked = 0; });
-    }
-    return tag('prix…');
+    return Math.max(marketWait(), tipCalls.length >= 20 ? tipCalls[0]! + 300_000 - now : 0); // le site permet 30 recherches en 5 minutes ; F2 et F3 en gardent quelques-unes
   };
-  let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, inGame = false;
+  const pump = async () => {
+    if (pumping) return;
+    pumping = true;
+    while (queue.size && settings.market && prices) {
+      const wait = tipWait();
+      if (wait > 0) { await new Promise((r) => setTimeout(r, Math.min(wait, 1000))); continue; }
+      const [id, w] = [...queue].at(-1)!, p = prices;
+      queue.delete(id);
+      searching = w.key;
+      try {
+        const r = await findSimilar(w.query, (q, min) => { tipCalls.push(Date.now()); return marketFor(q, p.league, min); });
+        const price = typicalPrice(valuesOf(r, p)), few = r.offers.length < 3 ? `${r.offers.length} annonce${r.offers.length > 1 ? 's' : ''}` : undefined;
+        tips.set(id, { key: w.key, at: Date.now(), ...(price === null ? { text: 'aucune annonce' } : { text: `≈ ${priceText({ name: '', count: 1, div: price, unsure: true, best: false, line: { t: '', x: 0, y: 0, w: 1, h: 1 } })}`, note: r.loose ? 'à peu près' : few }) });
+        if (queue.get(id)?.key === w.key) queue.delete(id); // redemandé entre-temps
+        writeWhole(tipsFile, JSON.stringify([...tips].filter(([, t]) => Date.now() - t.at < 12 * 3600_000)));
+      } catch (e) {
+        console.error((e as Error).message);
+        if (marketWait()) queue.set(id, w); // le site a dit d'attendre : on reprend après
+        else tips.set(id, { key: w.key, text: 'site muet', at: Date.now() - 29 * 60_000 }); // nouvel essai dans une minute
+      }
+      searching = '';
+      asked = 0;
+    }
+    pumping = false;
+  };
+  const tipTag = (lines: ScreenLine[], zoomed: ScreenLine[] | null | undefined, h: number): PriceTag | null => {
+    const was = tipSpot, before = tipKey;
+    tipKey = '';
+    const spot = tipSpot = settings.market && prices ? readTip.spot(lines, h) : null;
+    if (!spot) return null;
+    if (!zoomed) asked = 0; // relire en grand tout de suite
+    const tip = zoomed && was && Math.abs(spot.zone[0]! - was.zone[0]!) < 30 && Math.abs(spot.zone[1]! - was.zone[1]!) < 30 ? readTip.read(zoomed, h) : null;
+    const id = spot.id ?? tip?.key, had = id ? tips.get(id) : undefined, age = had ? Date.now() - had.at : 0;
+    const tag = (text: string, note?: string): PriceTag => ({ name: `lu:${id}`, count: 1, div: 0, unsure: true, best: false, line: spot.title, text, note });
+    const old = had && tag(had.text, [had.note, age > 3600_000 ? `il y a ${Math.floor(age / 3600_000)} h` : ''].filter(Boolean).join(' · '));
+    if (!tip || !id) return old ?? null;
+    tipKey = tip.key;
+    if (tip.known * 3 < tip.mods * 2) return old ?? tag('mods mal lus'); // moins de 2 mods sur 3 : un prix serait trompeur
+    const all = tip.known === tip.mods;
+    if (had && age < 30 * 60_000 && (had.key === tip.key || !all)) return old!;
+    if (!all && before !== tip.key) asked = 0; // tout n'est pas reconnu : une lecture de contrôle
+    else if (searching !== tip.key) {
+      queue.delete(id);
+      queue.set(id, { key: tip.key, query: tip.query as Parameters<typeof searchMarket>[0] });
+      if (queue.size > 15) queue.delete(queue.keys().next().value!);
+      void pump();
+    }
+    const wait = tipWait();
+    if (had?.key === tip.key) return old!;
+    return tag('recherche…', wait > 10_000 ? `le site fait attendre ${wait > 90_000 ? `${Math.ceil(wait / 60_000)} min` : `${Math.ceil(wait / 1000)} s`}` : undefined); // objet modifié (orbe) : son ancien prix ne vaut plus
+  };
+  // cases recouvertes depuis le début de la lecture en cours : elle les montre encore, leur prix ne doit pas revenir
+  let covered: { x: number; y: number; at: number }[] = [];
+  const isCovered = (t: PriceTag, since: number) => !!t.onItem && covered.some((c) => c.at >= since && Math.abs(c.x - t.line.x) < 3 && Math.abs(c.y - t.line.y) < 3);
+  let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, readAt = 0, inGame = false, inMenu = false;
   const watchScreen = async () => {
     const off = settings.hover === false || !!hoverError;
     if (!prices || (off && !pinned)) return hideTags();
@@ -343,12 +383,13 @@ else app.whenReady().then(async () => {
     prepareIcons(cellSize(display.size.height * display.scaleFactor));
     // souris en mouvement (combat) : pas de lecture, sauf pour retirer des étiquettes devenues fausses
     if (!still && !shown) return;
-    // objet suivant : lecture immédiate ; même endroit : toutes les 600 ms, pour ne pas charger le PC
-    if (Date.now() - asked < 600 && (!still || away || Math.hypot(p.x - read.x, p.y - read.y) < 20)) return;
+    // objet suivant : lecture immédiate ; même endroit : presque en continu dans un menu, toutes les 600 ms sur la carte pour ne pas charger le PC
+    if (Date.now() - asked < (inMenu ? 350 : 600) && (!still || away || Math.hypot(p.x - read.x, p.y - read.y) < 20)) return;
     if (reader?.dead() && Date.now() - asked > 30_000) reader = null; // lecteur arrêté : relancé
     reader ??= startScreenReader((lines, seen) => {
       if (!inGame || !prices || settings.hover === false) return hideTags();
-      if (!menuOpen(lines, seen.icons.length + seen.uniques.length, (askedModels?.cell ?? 70) * 1440 / 70)) return hideTags(); // sur la carte : rien
+      inMenu = menuOpen(lines, seen.icons.length + seen.uniques.length, (askedModels?.cell ?? 70) * 1440 / 70);
+      if (!inMenu) return hideTags(); // sur la carte : rien
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
       const m = askedModels; // ceux de cette lecture : la liste a pu changer depuis
       const objects = m ? iconTags([
@@ -359,24 +400,34 @@ else app.whenReady().then(async () => {
         }),
         ...seen.uniques.flatMap(([n, x, y, w, h]) => { const u = m.uniques[n]; return u?.name ? [{ name: u.name, x, y, w, h, unsure: u.unsure }] : []; }),
       ], m.cell, prices, (n) => seenMissing.add(n)) : [];
-      const next = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell, (n) => seenMissing.add(n))].map((t) => {
+      const all = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell, (n) => seenMissing.add(n))].map((t) => {
         if (t.name.startsWith('rare:')) return { ...t, text: rares.get(t.name.slice(5))?.text, unsure: false };
         if (t.high) return { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: t.high })) };
         const asked = asks.get(t.name)?.asked; // demandes très écartées : la fourchette, pas un chiffre faux
         return asked && !t.text && asked.mid > asked.low * 1.5 ? { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: asked.mid * t.count })) } : t;
       });
-      const tip = tipTag(lines, (m?.cell ?? 70) * 1440 / 70);
-      if (tip && !next.some((t) => Math.abs(t.line.y - tip.line.y) < 50 && Math.abs(t.line.x - tip.line.x) < 300 && !t.onItem)) next.push(tip); // un prix déjà connu (F2) passe avant
-      const s = steady(fresh, next, lines);
-      fresh = next;
-      scanned = s.tags;
+      const tip = tipTag(lines, seen.zone, (m?.cell ?? 70) * 1440 / 70);
+      if (tip && !all.some((t) => Math.abs(t.line.y - tip.line.y) < 50 && Math.abs(t.line.x - tip.line.x) < 300 && !t.onItem)) all.push(tip); // un prix déjà connu (F2) passe avant
+      const h = (m?.cell ?? 70) * 1440 / 70, heads = all.filter((t) => !t.onItem && t.line.t === t.line.t.toUpperCase()).map((t) => t.line); // noms en capitales : info-bulles
+      if (tipSpot) heads.push(tipSpot.title);
+      const next = uncovered(all, heads, lines, h), s = steady(uncovered(fresh, heads, lines, h), next, lines);
+      fresh = next.filter((t) => !isCovered(t, readAt));
+      scanned = s.tags.filter((t) => !isCovered(t, readAt));
+      covered = [];
       if (s.again) asked = 0;
       draw();
-    }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); });
+    }, () => { hoverError = 'La lecture du français n\'est pas installée dans Windows (Paramètres, Heure et langue, Langue : Français).'; sendPrefs(); }, (cells) => {
+      const at = Date.now();
+      covered.push(...cells.map(([x, y]) => ({ x, y, at })));
+      fresh = fresh.filter((t) => !isCovered(t, at));
+      scanned = scanned.filter((t) => !isCovered(t, at));
+      asked = 0; // une info-bulle vient de s'ouvrir : lue tout de suite
+      draw();
+    });
     const using = models;
-    if (reader.ask(at.x, at.y, using ?? undefined)) { asked = Date.now(); read = p; askedModels = using; }
+    if (reader.ask(at.x, at.y, using ? { ...using, zone: tipSpot?.zone } : undefined)) { asked = readAt = Date.now(); read = p; askedModels = using; }
   };
-  setInterval(() => void watchScreen(), 200);
+  setInterval(() => void watchScreen(), 100);
   app.on('will-quit', () => reader?.stop());
 
   const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, hoverError, account: settings.account ?? '' });
@@ -388,19 +439,23 @@ else app.whenReady().then(async () => {
     sendPrefs();
     if (key === 'market' && on && prices) { const p = { ...prices }; void addMissing(p).then(() => { prices = p; names = pricedNames(p, lang); for (const [k, r] of rares) names.set(k, r.id); }); }
   });
-  const markets = new Map<string, Market>(); // un objet recopié ne refait pas la recherche
+  const markets = new Map<string, { r: Market; at: number }>(); // un objet recopié dans la demi-heure ne refait pas la recherche
   const marketFor = async (query: Parameters<typeof searchMarket>[0], league: string, min?: number) => {
     const key = JSON.stringify([query, min]);
-    const r = markets.get(key) ?? await searchMarket(query, league, min, settings.account);
-    markets.set(key, r);
+    const had = markets.get(key);
+    if (had && Date.now() - had.at < 30 * 60_000) return had.r;
+    const r = await searchMarket(query, league, min, settings.account);
+    markets.set(key, { r, at: Date.now() });
     return r;
   };
+  /** Prix des annonces en divines, du moins cher au plus cher. */
+  const valuesOf = (r: Market, p: NonNullable<typeof prices>) => r.offers.flatMap((o) => {
+    const unit = o.currency === 'divine' ? 1 : p.items[p.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / p.exPerDiv : 0);
+    return unit ? [o.amount * unit] : [];
+  }).sort((a, b) => a - b);
   /** Du moins cher au prix du milieu des 10 premières annonces ; null : aucune annonce lisible. */
   const rangeOf = (r: Market, p: NonNullable<typeof prices>) => {
-    const values = r.offers.flatMap((o) => {
-      const unit = o.currency === 'divine' ? 1 : p.items[p.ids[o.currency] ?? '']?.div ?? (o.currency === 'exalted' ? 1 / p.exPerDiv : 0);
-      return unit ? [o.amount * unit] : [];
-    }).sort((a, b) => a - b);
+    const values = valuesOf(r, p);
     if (!values.length) return null;
     const tag: PriceTag = { name: '', count: 1, div: values[0]!, unsure: false, best: true, onItem: true, line: { t: '', x: 0, y: 0, w: 1, h: 1 } };
     const low = priceText(tag), middle = priceText({ ...tag, div: values[values.length >> 1]! });

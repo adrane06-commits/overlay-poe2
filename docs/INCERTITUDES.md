@@ -422,9 +422,13 @@ Mesuré sur 100 captures du joueur (2560 × 1440), rejouées dans le lecteur :
 
 ### P5. Prix des rares, magiques et communs lus à l'écran (23/12/2026, ouvert)
 Demande du joueur : un prix sans touche, à la manette. L'info-bulle est lue (src/engine/tooltip.ts) et sert seulement à chercher des objets semblables sur le site d'échange.
-- Garde-fous : rareté d'après la couleur du nom, même lecture deux fois de suite, chaque valeur dans un palier réel du mod, recherche au bas de ce palier, « ? » toujours affiché, rien si moins de 2 mods sur 3 sont reconnus.
+- Garde-fous : rareté d'après la couleur du nom, info-bulle relue seule et en grand (une deuxième fois si un mod n'est pas reconnu), chaque valeur dans un palier réel du mod, « ? » toujours affiché, rien si moins de 2 mods sur 3 sont reconnus.
 - Vérifié sur 5 info-bulles du joueur (3 rares, 1 joyau, 1 charme) : 20 mods sur 20 reconnus. Aucun commun dans ces captures.
 - Pas de palier dans nos données pour joyaux, charmes et flacons : valeur lue moins 10 %, donc une valeur mal lue passe.
 - Niveau d'objet absent de l'info-bulle : un commun au haut niveau peut valoir plus que le prix affiché.
 - Aucun prix hors des menus (menuOpen, src/engine/pricetags.ts). À la souris, une fenêtre sans titre lu et avec moins de 3 objets n'aurait pas de prix.
-- 12 objets nouveaux par 5 minutes au plus (limites du site, communes à toute la connexion).
+- Depuis la 1.0.15, un rare est comparé à tout son type d'objet : armure/évasion/bouclier ou dégâts par seconde (88 %), total des résistances (90 %), autres mods (90 % de la valeur ou bas du palier). Mods jugés sans effet sur le prix (lumière, prérequis, étourdissement, régénération) ignorés : choix de Claude, non mesuré.
+- Aucune annonce : mêmes critères un quart plus bas, puis 3 sur 4 (« à peu près »). Prix affiché : la 3e annonce la moins chère. Cette règle n'a PAS été comparée à de vrais prix : l'essai du 23/12/2026 a été arrêté, il bloquait le site pour le joueur. Mesuré avant ce choix : lâcher des critères d'abord donnait 1 ex pour une bague demandée 3 divines.
+- Jusqu'à 3 recherches par objet, plus aucune nouvelle après 20 en 5 minutes (limites du site, communes à toute la connexion).
+- Depuis la 1.0.16 : prix gardés d'un lancement à l'autre (prix-lus.json, 12 h au plus, refaits après 30 minutes), objets en attente cherchés même s'ils ne sont plus à l'écran. Un rare est retrouvé à son nom et sa base : deux rares de même nom et même base montreraient un instant le même prix, jusqu'à la lecture des mods.
+- Un rare jamais vu attend toujours la réponse du site : aucune source de prix téléchargeable d'avance pour les rares n'est connue.
