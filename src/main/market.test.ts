@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountSales, askedPrice, cooldown, findSimilar, isAccount, marketWait, readOffers, readSale, searchMarket, typicalPrice } from './market.ts';
+import { accountSales, askedPrice, cooldown, findSimilar, isAccount, marketWait, readOffers, readSale, searchMarket, totalWait, typicalPrice } from './market.ts';
 
 const limits = (state: string, extra: Record<string, string> = {}) => new Headers({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '5:10:60,30:300:1800', 'x-rate-limit-ip-state': state, ...extra });
 describe('limites du site d\'échange', () => {
@@ -12,6 +12,12 @@ describe('limites du site d\'échange', () => {
     expect(cooldown(limits('4:10:0,4:300:0'), [91_000, 95_000, 98_000, 99_000], 100_000)).toBe(1500);
     expect(cooldown(limits('1:10:0,29:300:0'), [95_000], 100_000)).toBe(295_500);
     expect(cooldown(limits('5:10:0,5:300:0'), [99_000], 100_000)).toBe(10_000); // les autres viennent d'ailleurs : heure inconnue
+  });
+  it('plafond commun à toutes les demandes sur 5 minutes', () => {
+    expect(totalWait([1000, 2000, 3000], 4, 10_000)).toBe(0);
+    expect(totalWait([1000, 2000, 3000], 3, 10_000)).toBe(291_000);
+    expect(totalWait([3000, 1000, 2000], 2, 10_000)).toBe(292_000);
+    expect(totalWait([1000, 2000, 3000], 3, 302_000)).toBe(0);
   });
   it('sanction en cours ou « Retry-After »', () => {
     expect(cooldown(limits('6:10:45,6:300:0'))).toBe(45_000);
@@ -110,7 +116,8 @@ describe('objets semblables', () => {
     expect(await run([0, 2])).toEqual([true, 2, [[4, 20, 400], [4, 15, 300]]]);
     expect(await run([0, 0, 5])).toEqual([true, 5, [[4, 20, 400], [4, 15, 300], [3, 15, 300]]]);
   });
-  it('un seul prix : la 3e annonce la moins chère', () => {
+  it('un seul prix : celui que 3 annonces partagent, sinon la 3e', () => {
+    expect(typicalPrice([1, 5, 5, 10, 10, 10, 10, 11])).toBe(10); // amulette du joueur, 23/12/2026
     expect([typicalPrice([54, 5, 21, 129]), typicalPrice([8]), typicalPrice([])]).toEqual([54, 8, null]);
   });
 });

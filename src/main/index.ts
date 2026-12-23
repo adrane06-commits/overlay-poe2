@@ -3,7 +3,7 @@
 // dans le jeu, envoie UNE copie Ctrl+Alt+C (un appui = une action). Aucune autre touche, rien dans le jeu.
 import { app, BrowserWindow, clipboard, ipcMain, screen, shell } from 'electron';
 import { readTooltip, startScreenReader } from './screenread.ts';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
@@ -13,12 +13,13 @@ import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
 import { gemLevel, iconTags, menuOpen, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
-import { tooltipReader } from '../engine/tooltip.ts';
+import { listingLines, tooltipReader } from '../engine/tooltip.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
 import { writeWhole } from './files.ts';
-import { foregroundTitle, foregroundWindow, stopForeground } from './foreground.ts';
+import { collector } from './collect.ts';
+import { foregroundTitle, foregroundWindow, stopForeground, windowOpen } from './foreground.ts';
 import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
 import { bigIconList, buildBigIcons, buildIcons, cellSize, iconList, iconName, type BigIcon, type IconName } from './icons.ts';
 import { type Asked, type Market, accountSales, exchangeReady, isAccount, findSimilar, marketWait, patient, searchExchange, searchMarket, tradeStatic, typicalPrice } from './market.ts';
@@ -133,7 +134,7 @@ else app.whenReady().then(async () => {
   const settingsFile = join(app.getPath('userData'), 'settings.json');
   // hover : prix au survol (oui par défaut) ; market : annonces du site d'échange dans l'overlay (non tant que le joueur ne l'active pas).
   // buildFiles : fichiers .build écrits par l'overlay dans le dossier du planificateur du jeu, avec leur empreinte.
-  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written; hover?: boolean; market?: boolean; account?: string } = { hotkey: DEFAULT_HOTKEY };
+  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written; hover?: boolean; market?: boolean; collect?: boolean; account?: string } = { hotkey: DEFAULT_HOTKEY };
   try { settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) }; } catch { /* premier lancement */ }
   if (!usableHotkey(settings.hotkey)) settings.hotkey = DEFAULT_HOTKEY; // choisie avec une version d'avant
   const save = () => writeWhole(settingsFile, JSON.stringify(settings));
@@ -304,13 +305,9 @@ else app.whenReady().then(async () => {
   const tipsFile = join(app.getPath('userData'), 'prix-lus.json'), tips = new Map<string, Tip>();
   try { for (const [k, t] of JSON.parse(readFileSync(tipsFile, 'utf8')) as [string, Tip][]) if (typeof t?.text === 'string' && Date.now() - t.at < 12 * 3600_000) tips.set(k, t); } catch { /* premier lancement */ }
   // À chercher : le dernier objet regardé d'abord. Ceux d'avant suivent dès que le site le permet, même s'ils ne sont plus à l'écran.
-  const queue = new Map<string, { key: string; query: Parameters<typeof searchMarket>[0] }>(), tipCalls: number[] = [];
+  const queue = new Map<string, { key: string; query: Parameters<typeof searchMarket>[0] }>();
   let tipKey = '', searching = '', pumping = false, tipSpot: ReturnType<typeof readTip.spot> = null;
-  const tipWait = () => {
-    const now = Date.now();
-    while (tipCalls.length && now - tipCalls[0]! > 300_000) tipCalls.shift();
-    return Math.max(marketWait(), tipCalls.length >= 20 ? tipCalls[0]! + 300_000 - now : 0); // le site permet 30 recherches en 5 minutes ; F2 et F3 en gardent quelques-unes
-  };
+  const tipWait = () => marketWait(20); // F2 et F3 gardent quelques demandes
   const pump = async () => {
     if (pumping) return;
     pumping = true;
@@ -321,7 +318,7 @@ else app.whenReady().then(async () => {
       queue.delete(id);
       searching = w.key;
       try {
-        const r = await findSimilar(w.query, (q, min) => { tipCalls.push(Date.now()); return marketFor(q, p.league, min); });
+        const r = await findSimilar(w.query, (q, min) => marketFor(q, p.league, min));
         const price = typicalPrice(valuesOf(r, p)), few = r.offers.length < 3 ? `${r.offers.length} annonce${r.offers.length > 1 ? 's' : ''}` : undefined;
         tips.set(id, { key: w.key, at: Date.now(), ...(price === null ? { text: 'aucune annonce' } : { text: `≈ ${priceText({ name: '', count: 1, div: price, unsure: true, best: false, line: { t: '', x: 0, y: 0, w: 1, h: 1 } })}`, note: r.loose ? 'à peu près' : few }) });
         if (queue.get(id)?.key === w.key) queue.delete(id); // redemandé entre-temps
@@ -428,12 +425,17 @@ else app.whenReady().then(async () => {
     if (reader.ask(at.x, at.y, using ? { ...using, zone: tipSpot?.zone } : undefined)) { asked = readAt = Date.now(); read = p; askedModels = using; }
   };
   setInterval(() => void watchScreen(), 100);
+  // Réserve d'annonces (collect.ts) : seulement là où le fichier existe, annonces activées, jeu fermé, et aucune autre recherche en cours.
+  const reserveFile = join(app.getPath('userData'), 'reserve.jsonl');
+  const collect = collector(reserveFile, () => prices?.league, async () => !!settings.market && settings.collect !== false && !marketWait(14) && !queue.size && !sales.busy && !await windowOpen(GAME_TITLE),
+    (item) => readTip.read(listingLines(item), 1440), (c) => (c === 'divine' ? 1 : prices!.items[prices!.ids[c] ?? '']?.div ?? (c === 'exalted' ? 1 / prices!.exPerDiv : 0)));
+  setInterval(() => void collect.tick().then(() => { if (win.isVisible()) sendPrefs(); }), 8000);
   app.on('will-quit', () => reader?.stop());
 
-  const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, hoverError, account: settings.account ?? '' });
+  const sendPrefs = () => win.webContents.send('prefs', { hover: settings.hover !== false, market: !!settings.market, collect: existsSync(reserveFile) ? { on: settings.collect !== false, count: collect.count() } : null, hoverError, account: settings.account ?? '' });
   win.webContents.on('did-finish-load', sendPrefs);
   ipcMain.on('pref', (_e, key: unknown, on: unknown) => {
-    if ((key !== 'hover' && key !== 'market') || typeof on !== 'boolean') return;
+    if ((key !== 'hover' && key !== 'market' && key !== 'collect') || typeof on !== 'boolean') return;
     settings[key] = on;
     save();
     sendPrefs();

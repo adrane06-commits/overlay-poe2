@@ -19,7 +19,7 @@ interface BuildsView { builds: BuildEntry[]; current?: string; message?: string;
 interface BuildWanted { build: string; stage: string; labels: string[]; lines: string[] }
 
 /** hover : prix au survol ; market : annonces du site d'échange dans l'overlay ; hoverError : pourquoi le survol ne marche pas. */
-interface Prefs { hover: boolean; market: boolean; hoverError: string; account: string }
+interface Prefs { hover: boolean; market: boolean; collect: { on: boolean; count: number } | null; hoverError: string; account: string }
 /** Prix des objets mis en vente. text : prix d'annonces semblables ; undefined : pas encore cherché ; null : aucune annonce. */
 interface Sales { busy: boolean; wait?: number; error?: string; total: number; list: { name: string; base: string; tab: string; x: number; y: number; asked: { amount: number; currency: string } | null; text?: string | null }[] }
 
@@ -42,7 +42,7 @@ interface Window {
     simulate(item: unknown, steps: unknown): Promise<unknown>;
     plan(item: unknown, wanted: string[], all: boolean): Promise<unknown>;
     onPrefs(cb: (p: Prefs) => void): void;
-    setPref(key: 'hover' | 'market', on: boolean): void;
+    setPref(key: 'hover' | 'market' | 'collect', on: boolean): void;
     setAccount(name: string): void;
     priceSales(): void;
     onSales(cb: (s: Sales) => void): void;

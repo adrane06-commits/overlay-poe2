@@ -209,9 +209,9 @@ const vaal = computed(() => (view.value && 'vaal' in view.value ? view.value.vaa
 const tradeUrl = computed(() => (view.value && 'trade' in view.value && prices.value
   ? `${TRADE_URL}${encodeURIComponent(prices.value.league)}?q=${encodeURIComponent(JSON.stringify(view.value.trade))}` : null));
 // Annonces du site d'échange, si le joueur les a activées : une recherche par objet copié (gardée par src/main/index.ts).
-const prefs = ref<Prefs>({ hover: true, market: false, hoverError: '', account: '' });
+const prefs = ref<Prefs>({ hover: true, market: false, collect: null, hoverError: '', account: '' });
 window.overlay.onPrefs((p) => (prefs.value = p));
-const setPref = (key: 'hover' | 'market', on: boolean) => window.overlay.setPref(key, on);
+const setPref = (key: 'hover' | 'market' | 'collect', on: boolean) => window.overlay.setPref(key, on);
 const sales = ref<Sales>({ busy: false, total: 0, list: [] });
 window.overlay.onSales((s) => (sales.value = s));
 const accountDraft = ref<string | null>(null); // null : pas en cours de saisie
@@ -933,6 +933,7 @@ const choiceText = (c: Choice) => {
     <label class="set"><input type="checkbox" :checked="prefs.hover" @change="setPref('hover', ($event.target as HTMLInputElement).checked)" /> Prix affichés sur les objets, sans touche (orbes, essences, présages, runes… ; objets uniques : au survol)</label>
     <p v-if="prefs.hoverError" class="warn small">{{ prefs.hoverError }}</p>
     <label class="set"><input type="checkbox" :checked="prefs.market" @change="setPref('market', ($event.target as HTMLInputElement).checked)" /> Annonces du site d'échange dans l'onglet Prix (non autorisé officiellement par GGG)</label>
+    <label v-if="prefs.market && prefs.collect" class="set"><input type="checkbox" :checked="prefs.collect.on" @change="setPref('collect', ($event.target as HTMLInputElement).checked)" /> Réserve de prix, remplie quand le jeu est fermé ({{ prefs.collect.count.toLocaleString('fr-FR') }} annonces)</label>
     <form v-if="prefs.market" class="set" @submit.prevent="saveAccount">
       <input :value="accountDraft ?? prefs.account" placeholder="Nom#1234" aria-label="Nom de compte Path of Exile" @input="accountDraft = ($event.target as HTMLInputElement).value" />
       <button>Enregistrer</button>

@@ -13,8 +13,8 @@ const percent = (s: string) => s.replace(/(\d)\s?0?\s*\/\s*[60OÇ]/g, '$1%').rep
 const mid = (l: ScreenLine) => l.x + l.w / 2, near = (a: ScreenLine, b: ScreenLine, u: number) => Math.abs(mid(a) - mid(b)) < 25 * u;
 const NUM = /[+-]?\d+(?:[.,]\d+)?/g;
 
-/** query : la recherche d'objets semblables ; mods : lignes de mods lues, known : celles reconnues ; key : le même objet relu a la même. */
-export interface ReadItem { rarity: 'normal' | 'magic' | 'rare'; base: string; query: object; mods: number; known: number; title: ScreenLine; key: string }
+/** category : type d'objet du site ; features : mods et chiffres de l'objet, pour l'estimer. query : la recherche d'objets semblables ; mods : lignes de mods lues, known : celles reconnues ; key : le même objet relu a la même. */
+export interface ReadItem { rarity: 'normal' | 'magic' | 'rare'; base: string; category?: string; features: Record<string, number>; query: object; mods: number; known: number; title: ScreenLine; key: string }
 
 /** Couleur du nom : jaune (rare), bleu (magique), blanc (commun) ; null : autre chose (orange : unique, texte ordinaire). */
 export function rarityOf(rgb: number): 'normal' | 'magic' | 'rare' | null {
@@ -35,6 +35,20 @@ const LOCAL_DEFENCE = /^local_.*(armour|evasion|energy_shield|physical_damage_re
 const MINOR = /light_radius|attribute_requirements|requirement_|stun_threshold|life_regeneration_rate/;
 /** Combien de résistances élémentaires une stat donne : 1, 2 (« feu et froid ») ou 3 (toutes). */
 const resists = (s: string) => (s === 'base_resist_all_elements_%' ? 3 : /^(base|(fire|cold|lightning)_and)?_?(fire|cold|lightning|chaos)_damage_resistance_%$/.test(s) ? (s.match(/fire|cold|lightning/g) ?? []).length : 0);
+
+/** Un objet du site d'échange (en français), écrit comme son info-bulle à l'écran (1440 de haut) : le même lecteur sert aux deux. */
+export function listingLines(item: any): ScreenLine[] {
+  const clean = (t: unknown) => String(t).replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2'), out: ScreenLine[] = [];
+  const color = ({ Rare: 0xfbf564, Magic: 0x8faffb, Normal: 0xd0d0d0 } as Record<string, number>)[item?.rarity] ?? 0;
+  let y = 500;
+  const add = (text: unknown, c: number, gap = 30) => { y += gap; for (const t of clean(text).split('\n')) { out.push({ t: t.toUpperCase(), x: 1200, y, w: 200, h: 20, c }); y += 30; } y -= 30; };
+  if (item?.rarity === 'Rare') { add(item.name, color); add(item.baseType, color); } else add(item?.typeLine, color);
+  add('OBJET', 0xc0c0c0, 50);
+  for (const p of item?.properties ?? []) if (p?.values?.length) add(`${p.name}: ${p.values.map((v: unknown[]) => v[0]).join(', ')}`, 0xc0c0c0);
+  for (const kinds of [['implicitMods'], ['fracturedMods', 'explicitMods', 'desecratedMods', 'craftedMods']]) kinds.flatMap((k) => item?.[k] ?? []).forEach((m: any, i) => add(m?.description ?? m, 0xbabaf8, i ? 30 : 45));
+  if (item?.corrupted) add('CORROMPU', 0xf66f6f, 45);
+  return out;
+}
 
 /** Chiffres propres à l'objet : armure, évasion, bouclier, esprit, dégâts par seconde physiques et élémentaires. */
 function readProps(lines: string[]) {
@@ -109,7 +123,7 @@ export function tooltipReader(data: PatchData, lang: Lang) {
       const b = rarity === 'normal' ? -1 : parsed.findLastIndex((p) => p.length); // le dernier bloc : les mods ; avant : implicite, rune
       const rows = b < 0 ? [] : parsed[b]!;
       if (rarity !== 'normal' && !rows.length) return null;
-      const id = base.cls?.id ?? '', category = CATEGORY.find(([start]) => id.startsWith(start))?.[1];
+      const id = base.cls?.id ?? '', category = /^(Time-Lost )?(Ruby|Emerald|Sapphire|Diamond)$/.test(base.en) ? 'jewel' : CATEGORY.find(([start]) => id.startsWith(start))?.[1];
       const gear = /^(armour|weapon)/.test(category ?? '') && !/quiver/.test(category!); // ses mods locaux changent ses propres chiffres
       const melee = /^weapon/.test(category ?? '') && !/wand|staff$|sceptre/.test(category!) || category === 'weapon.warstaff';
       const props = readProps(blocks.flat().map((l) => l.t));
@@ -118,12 +132,18 @@ export function tooltipReader(data: PatchData, lang: Lang) {
 
       const pools = Object.values(base.cls?.pools ?? {}).flatMap((p) => [...(p?.prefixes ?? []), ...(p?.suffixes ?? [])]);
       const filters: { id: string; value?: { min: number } }[] = [];
-      let known = 0, elemental = 0, attributes = 0;
+      let known = 0, elemental = 0, attributes = 0, counted = false;
+      const features: Record<string, number> = Object.fromEntries(Object.entries(melee ? { pdps: props.pdps, edps: props.edps } : gear ? { ar: props.ar, ev: props.ev, es: props.es, spirit: props.spirit } : {}).filter(([, v]) => v > 0));
       for (const [n, r] of parsed.slice(0, Math.max(b + 1, 0)).flatMap((p, n) => p.map((r) => [n, r] as const))) {
         const { ids, values, less } = r, value = values.reduce((a, v) => a + v, 0) / values.length;
         const times = Math.max(...ids.map(resists)), points = ids.some((s) => /^additional_(strength|dexterity|intelligence)$/.test(s)) ? 1 : ids.includes('additional_all_attributes') ? 3 : 0;
         if (n < b && !base.cls) continue; // charme : effet pendant l'utilisation
-        if (n < b) { elemental += times * value; attributes += points * value; continue; } // implicite : compte dans les totaux seulement
+        if (n < b) { // implicite : compte dans les totaux ; un autre est cherché par sa base, plus bas
+          elemental += times * value;
+          attributes += points * value;
+          counted ||= times > 0 || points > 0;
+          continue;
+        }
         const own = ids.filter((s) => s.startsWith('local_')).length ? [...ids].sort((a, c) => (Number(c.startsWith('local_')) - Number(a.startsWith('local_'))) * (gear ? 1 : -1)) : ids;
         const tradeId = own.flatMap((s) => lang.trade?.[s] ?? []).find((t) => t.startsWith('explicit'));
         // palier dont la plage contient ce qui est lu ; « 18 à 26 dégâts » : la phrase du jeu porte le minimum, la stat suivante est le maximum
@@ -140,8 +160,11 @@ export function tooltipReader(data: PatchData, lang: Lang) {
         if (rarity === 'rare' && ids.some((s) => MINOR.test(s))) continue;
         if (gear && Object.keys(equipment).length && ids.some((s) => (melee ? LOCAL_DAMAGE : LOCAL_DEFENCE).test(s))) continue; // déjà dans ses chiffres
         const min = Math.max(fits[0]?.low ?? 0, Math.floor(value * 9) / 10);
+        features[tradeId] = (features[tradeId] ?? 0) + (less ? -value : value);
         filters.push(less ? { id: tradeId } : { id: tradeId, value: { min } });
       }
+      if (elemental) features.elemental = elemental;
+      if (attributes) features.attributes = attributes;
       if (elemental) filters.push({ id: 'pseudo.pseudo_total_elemental_resistance', value: { min: Math.floor(elemental * 0.9) } });
       if (attributes >= 20 || (attributes && rarity === 'magic')) filters.push({ id: 'pseudo.pseudo_total_attributes', value: { min: Math.floor(attributes * 0.85) } });
       const mods = b < 0 ? 0 : Math.max(rows.length, blocks[b]!.filter((l) => /\d/.test(l.t) && !rune(l)).length);
@@ -150,13 +173,15 @@ export function tooltipReader(data: PatchData, lang: Lang) {
       if (filters.length) search.query.stats = [{ type: 'count', value: { min: filters.length }, filters }];
       // un rare vaut par ses mods et ses chiffres, pas par le nom de sa base : tout son type d'objet ; magique et commun : la même base
       const wide = rarity === 'rare' && !!category;
-      if (wide) delete search.query.type;
+      // sauf quand la base porte un mod qui fait le prix (13 d'Esprit : sans lui, une Amulette solaire à 10 ex était donnée à 1 ex) ou une aptitude
+      const sameBase = /^accessory/.test(category ?? '') ? !counted : /jewel|quiver|wand|weapon\.staff|sceptre/.test(category ?? '');
+      if (wide && !sameBase) delete search.query.type;
       Object.assign(search.query.filters, {
         type_filters: { filters: { rarity: { option: rarity }, ...(wide ? { category: { option: category } } : {}) } },
         ...(Object.keys(equipment).length ? { equipment_filters: { filters: equipment } } : {}),
         trade_filters: { filters: { collapse: { option: 'true' } } }, // une annonce par vendeur
       });
-      return { rarity, base: base.en, query: search, mods, known, title, key: JSON.stringify([k, search]) };
+      return { rarity, base: base.en, category, features, query: search, mods, known, title, key: JSON.stringify([k, search]) };
     }
     return null;
   };

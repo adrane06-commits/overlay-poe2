@@ -41,8 +41,17 @@ export function readOffers(json: any, ids: string[], except?: string): Offer[] {
 }
 
 const until = { search: 0, fetch: 0, exchange: 0 }, sent: Record<keyof typeof until, number[]> = { search: [], fetch: [], exchange: [] };
+/**
+ * Limite que le site n'annonce pas, déduite le 23/12/2026 : 30 demandes en 4 minutes, recherches et annonces ensemble, puis 10 minutes de refus.
+ * Temps (ms) avant de repasser sous `max` demandes en 5 minutes.
+ */
+const TOTAL = 26, WINDOW = 300_000;
+export function totalWait(times: number[], max = TOTAL, now = Date.now()): number {
+  const recent = times.filter((t) => t > now - WINDOW).sort((a, b) => a - b);
+  return recent.length < max ? 0 : recent[recent.length - max]! + WINDOW - now;
+}
 async function call(kind: keyof typeof until, url: string, body?: object): Promise<any> {
-  const left = until[kind] - Date.now();
+  const left = Math.max(until[kind] - Date.now(), totalWait(Object.values(sent).flat()));
   if (left > 0) throw new Error(`limite de recherches du site atteinte, réessaie dans ${left > 90_000 ? `${Math.ceil(left / 60_000)} min` : `${Math.ceil(left / 1000)} s`}`);
   sent[kind] = [...sent[kind].filter((t) => t > Date.now() - 6 * 3600_000), Date.now()]; // 6 h : la plus longue fenêtre du site
   const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: HEADERS, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
@@ -68,6 +77,14 @@ export async function searchMarket(query: Query, league: string, min?: number, e
   return { total: Number(s.total) || ids.length, min: k, mods, offers: readOffers(f, group.filters.map((x) => x.id), except) };
 }
 
+/** Objets d'un type et d'une rareté entre deux prix (équivalent orbes exaltés), pour la réserve (collect.ts). */
+export async function searchListings(league: string, category: string, rarity: string, min: number, max: number): Promise<{ id: string; total: number; ids: string[] }> {
+  const s = await call('search', `${API}/search/poe2/${encodeURIComponent(league)}`, { query: { status: { option: 'securable' }, stats: [{ type: 'and', filters: [] }], filters: {
+    type_filters: { filters: { category: { option: category }, rarity: { option: rarity } } }, trade_filters: { filters: { price: { min, max }, collapse: { option: 'true' } } } } }, sort: { price: 'asc' } });
+  return { id: String(s.id), total: Number(s.total) || 0, ids: s.result ?? [] };
+}
+export const fetchListings = async (query: string, ids: string[]): Promise<any[]> => (await call('fetch', `${API}/fetch/${ids.join()}?query=${encodeURIComponent(query)}&realm=poe2`)).result?.filter(Boolean) ?? [];
+
 /**
  * Objets semblables lus à l'écran : tous les critères ; sans annonce, tous un quart plus bas ; sinon 3 sur 4 (`loose`). Lâcher un critère d'abord
  * donnait 10 000 bagues à 1 ex pour une bague demandée 3 div (mesuré le 23/12/2026) : c'est la réunion des mods qui fait le prix.
@@ -85,8 +102,14 @@ export async function findSimilar(query: Query, ask: (q: Query, min?: number) =>
   return r;
 }
 
-/** Un seul prix : la 3e annonce la moins chère (les premières sont souvent des appâts), ou la plus chère s'il y en a moins de 3. */
-export const typicalPrice = (values: number[]): number | null => [...values].sort((a, b) => a - b)[Math.min(2, values.length - 1)] ?? null;
+/**
+ * Un seul prix : le plus bas que 3 annonces partagent à moitié près (1, 5, 5, 10, 10, 10, 11 ex : 10 ; les premières sont souvent des appâts) ;
+ * sans accord, la 3e annonce la moins chère, ou la plus chère s'il y en a moins de 3.
+ */
+export const typicalPrice = (values: number[]): number | null => {
+  const v = [...values].sort((a, b) => a - b);
+  return v.find((x, i) => i + 2 < v.length && v[i + 2]! <= x * 1.5) ?? v[Math.min(2, v.length - 1)] ?? null;
+};
 
 /** Objets empilables du site d'échange (nom anglais → id et image) : ceux que poe.ninja ne cote pas (matériaux de forge…) y ont une image et des annonces. */
 export async function tradeStatic(): Promise<Map<string, { id: string; image: string }>> {
@@ -117,8 +140,8 @@ export const searchExchange = async (id: string, league: string, unit: (currency
   askedPrice(await call('exchange', `${API}/exchange/poe2/${encodeURIComponent(league)}`, { query: { status: { option: 'online' }, want: [id], have: ['exalted', 'divine'] }, sort: { have: 'asc' }, engine: 'new' }), id, unit);
 export const exchangeReady = () => Date.now() >= until.exchange;
 
-/** Temps à attendre (ms) avant de pouvoir refaire une recherche sans dépasser les limites du site. */
-export const marketWait = () => Math.max(0, until.search - Date.now(), until.fetch - Date.now());
+/** Temps à attendre (ms) avant de pouvoir refaire une recherche sans dépasser les limites du site ; max : demandes en 5 minutes que cet usage s'autorise. */
+export const marketWait = (max = TOTAL - 1) => Math.max(0, until.search - Date.now(), until.fetch - Date.now(), totalWait(Object.values(sent).flat(), max)); // une recherche en fait deux : la liste, puis les annonces
 
 /** Site qui refuse (trop de demandes, par exemple faites aussi dans le navigateur) : on attend ce qu'il dit, puis on reprend ; 3 essais. */
 export async function patient<T>(pause: () => Promise<void>, ask: () => Promise<T>): Promise<T> {

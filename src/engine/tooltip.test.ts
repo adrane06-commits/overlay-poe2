@@ -18,6 +18,14 @@ describe('info-bulle lue à l\'écran', () => {
     expect(query.stats[0]!.filters.map((f) => [f.id, f.value.min])).toEqual([['explicit.stat_3299347043', 69.3], ['pseudo.pseudo_total_elemental_resistance', 15]]);
     expect([query.type, query.filters.equipment_filters!.filters, query.filters.type_filters!.filters]).toEqual([undefined, { ar: { min: 358 } }, { rarity: { option: 'rare' }, category: { option: 'armour.boots' } }]);
   });
+  it('mod de base (implicite) : la même base est cherchée : l\'amulette du joueur, 23/12/2026', () => {
+    const r = read(tip([['ROSAIRE GÉNITEUR', 465, YELLOW], ['AMULETTE SOLAIRE', 496, YELLOW], ['AMULETTE', 544, GREY], ['PRÉREQUIS : NIVEAU 52', 574, GREY], ["+13 D'ESPRIT", 616, MOD],
+      ["44% D'AUGMENTATION DU BOUCLIER D'ÉNERGIE MAXIMAL", 657, MOD], ['+26% À LA RÉSISTANCE AU FEU', 687, MOD], ['+22% À LA RÉSISTANCE AU FROID', 717, MOD], ['+35% À LA RÉSISTANCE À LA FOUDRE', 747, MOD]]), 1440)!;
+    const { query } = r.query as { query: { type?: string; stats: { filters: { id: string; value: { min: number } }[] }[] } };
+    expect(query.type).toBe('Amulette solaire');
+    expect(query.stats[0]!.filters.map((f) => [f.id, f.value.min])).toEqual([['explicit.stat_2482852589', 39.6], ['pseudo.pseudo_total_elemental_resistance', 74]]);
+    expect([r.known, r.mods]).toEqual([4, 4]);
+  });
   it('arme : dégâts par seconde ; ligne lue en deux morceaux recollée ; endroit à relire en grand', () => {
     const bow: [string, number, number][] = [['FLÉAU NOIR', 551, YELLOW], ['ARC COMPOSITE', 580, YELLOW], ['ARC', 632, GREY], ['DÉGÂTS PHYSIQUES: 20-40', 660, GREY], ['ATTAQUES PAR SECONDE: 1.5', 690, GREY], ["50% D'AUGMENTATION DES DÉGÂTS PHYSIQUES", 734, MOD]];
     const r = read(tip(bow), 1440)!;
