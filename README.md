@@ -10,7 +10,7 @@ Outil non affilié à Grinding Gear Games. Données de jeu © Grinding Gear Game
 3. Jeu en **plein écran fenêtré**, **client en français**. Survoler un objet et appuyer sur **F2** (ou Ctrl+Alt+C) : le panneau s'ouvre à droite de l'écran.
 4. Nouvelle version : le panneau l'annonce (« Télécharger » ouvre sa page), il suffit de lancer le nouvel installateur.
 
-Ce que fait l'overlay, et ce qu'il ne fait pas : il lit le texte de l'objet copié (presse-papiers) et affiche des chiffres. Jamais de clic, jamais d'orbe appliquée, aucune lecture de la mémoire du jeu ; F2 envoie un seul Ctrl+Alt+C, et seulement si la fenêtre au premier plan est Path of Exile 2.
+Ce que fait l'overlay, et ce qu'il ne fait pas : il lit le texte de l'objet copié (presse-papiers), lit l'écran du jeu pour poser les prix dans les menus (désactivable dans Réglages ; image jamais enregistrée ni envoyée), et affiche des chiffres. Jamais de clic, jamais d'orbe appliquée, aucune lecture de la mémoire du jeu ; F2 envoie un seul Ctrl+Alt+C, et seulement si la fenêtre au premier plan est Path of Exile 2.
 
 Jeu 1.0 : une partie des poids des mods ne sont pas encore publiés (épées, dagues, boucliers, armes de lanceur…). Ils sont estimés et marqués « poids estimé » dans le panneau ; ces chances sont non vérifiées jusqu'à la prochaine version.
 

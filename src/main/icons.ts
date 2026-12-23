@@ -134,6 +134,13 @@ public static class Icons {
     return num / Math.Sqrt(pp * tt + 1e-6);
   }
   static byte[] I; static int W, H;
+  // couleur d'un texte clair sur fond sombre : moyenne de ses points les plus lumineux (0xRRGGBB)
+  public static int Tint(int x, int y, int w, int h) {
+    if (I == null) return 0; int top = 0; long r = 0, g = 0, b = 0, n = 0;
+    for (int pass = 0; pass < 2; pass++) for (int j = Math.Max(0, y); j < Math.Min(H, y + h); j++) for (int i = Math.Max(0, x); i < Math.Min(W, x + w); i++) {
+      int o = (j * W + i) * 4, v = Math.Max(I[o], Math.Max(I[o + 1], I[o + 2])); if (pass == 0) top = Math.Max(top, v); else if (v * 10 >= top * 8) { b += I[o]; g += I[o + 1]; r += I[o + 2]; n++; } }
+    return n == 0 ? 0 : (int)(r / n << 16 | g / n << 8 | b / n);
+  }
   // carré de l'écran ramené à S pixels de côté
   static float[] Cut(double x, double y, double side) {
     if (x < 0 || y < 0 || x + side > W || y + side > H) return null;

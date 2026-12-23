@@ -66,7 +66,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   $text = (ConvertTo-Json -Compress @($res.Lines | ForEach-Object {
     $a = 1e9; $c = 1e9; $d2 = 0; $e = 0
     foreach ($w in $_.Words) { $q = $w.BoundingRect; $a = [Math]::Min($a, $q.X); $c = [Math]::Min($c, $q.Y); $d2 = [Math]::Max($d2, $q.X + $q.Width); $e = [Math]::Max($e, $q.Y + $q.Height) }
-    @{ t = $_.Text; x = [int]($l + $a / $z); y = [int]($t + $c / $z); w = [int](($d2 - $a) / $z); h = [int](($e - $c) / $z) }
+    @{ t = $_.Text; x = [int]($l + $a / $z); y = [int]($t + $c / $z); w = [int](($d2 - $a) / $z); h = [int](($e - $c) / $z); c = [Icons]::Tint([int]($a / $z), [int]($c / $z), [int](($d2 - $a) / $z), [int](($e - $c) / $z)) }
   }))
   if (-not $text) { $text = '[]' }
   [Console]::Out.WriteLine('{"l":' + $text + ',"i":' + $icons + ',"u":' + $uniques + ',"k":' + $pins + ',"x":' + $v.Left + ',"y":' + $v.Top + '}')

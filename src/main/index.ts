@@ -11,8 +11,9 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
-import { gemLevel, iconTags, steady, pricedNames, priceTags, titleKey, type PriceTag } from '../engine/pricetags.ts';
+import { gemLevel, iconTags, menuOpen, steady, pricedNames, priceTags, titleKey, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
+import { tooltipReader } from '../engine/tooltip.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
@@ -256,6 +257,8 @@ else app.whenReady().then(async () => {
     const p = prices!, v = t.div >= 1 ? t.div : t.div * p.exPerDiv;
     return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} ${t.div >= 1 ? 'div' : 'ex'}${t.unsure ? ' ?' : ''}`;
   };
+  // « 2 à 3 ex » : l'unité une seule fois, pour tenir sur la case
+  const span = (a: string, b: string) => `${a.replace(/ (ex|div)$/, (u) => (b.includes(u) ? '' : u))} à ${b}`;
   const tags = tagWindow(priceText);
   let reader: ReturnType<typeof startScreenReader> | null = null;
   let shown = false; // des étiquettes sont affichées
@@ -293,6 +296,35 @@ else app.whenReady().then(async () => {
     });
   };
   let askedModels: Models = null;
+  // Équipement magique, rare ou commun dont l'info-bulle est à l'écran (demande du joueur, 23/12/2026) : cherché sur le site d'échange,
+  // sans touche, si les annonces sont activées. Lu deux fois de suite pareil avant de chercher.
+  const readTip = tooltipReader(data, lang);
+  const tips = new Map<string, { text: string; at: number }>(), tipCalls: number[] = [];
+  let tipKey = '', tipBusy = false;
+  const tipTag = (lines: ScreenLine[], h: number): PriceTag | null => {
+    const tip = settings.market && prices ? readTip(lines, h) : null, before = tipKey;
+    tipKey = tip?.key ?? '';
+    if (!tip) return null;
+    const tag = (text: string): PriceTag => ({ name: `lu:${tip.key}`, count: 1, div: 0, unsure: true, best: false, line: tip.title, text });
+    if (tip.known * 3 < tip.mods * 2) return tag('mods mal lus'); // moins de 2 mods sur 3 : un prix serait trompeur
+    const had = tips.get(tip.key), now = Date.now();
+    if (had && now - had.at < 30 * 60_000) return tag(had.text);
+    while (tipCalls.length && now - tipCalls[0]! > 300_000) tipCalls.shift();
+    // le site permet 30 recherches en 5 minutes ; un objet en prend une ou deux, et F2 en garde quelques-unes
+    const full = tipCalls.length >= 12 ? tipCalls[0]! + 300_000 - now : 0, wait = Math.max(marketWait(), full);
+    if (wait > 0) return tag(`prix dans ${Math.ceil(wait / 1000)} s`);
+    if (tipKey === before && !tipBusy) {
+      tipBusy = true;
+      tipCalls.push(now);
+      const query = tip.query as Parameters<typeof searchMarket>[0], league = prices!.league;
+      marketFor(query, league).then((r) => (r.offers.length || r.mods < 3 ? r : marketFor(query, league, Math.ceil(r.mods / 2)))).then((r) => { // rien d'assez semblable : la moitié des mods, dit sur l'étiquette
+        const range = rangeOf(r, prices!);
+        tips.set(tip.key, { text: range ? `${range.text} ?` : 'aucune annonce', at: Date.now() });
+      }, (e) => { console.error((e as Error).message); if (!marketWait()) tips.set(tip.key, { text: 'site muet', at: Date.now() - 29 * 60_000 }); }) // nouvel essai dans une minute
+        .finally(() => { tipBusy = false; asked = 0; });
+    }
+    return tag('prix…');
+  };
   let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, inGame = false;
   const watchScreen = async () => {
     const off = settings.hover === false || !!hoverError;
@@ -316,6 +348,7 @@ else app.whenReady().then(async () => {
     if (reader?.dead() && Date.now() - asked > 30_000) reader = null; // lecteur arrêté : relancé
     reader ??= startScreenReader((lines, seen) => {
       if (!inGame || !prices || settings.hover === false) return hideTags();
+      if (!menuOpen(lines, seen.icons.length + seen.uniques.length, (askedModels?.cell ?? 70) * 1440 / 70)) return hideTags(); // sur la carte : rien
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
       const m = askedModels; // ceux de cette lecture : la liste a pu changer depuis
       const objects = m ? iconTags([
@@ -328,11 +361,13 @@ else app.whenReady().then(async () => {
       ], m.cell, prices, (n) => seenMissing.add(n)) : [];
       const next = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell, (n) => seenMissing.add(n))].map((t) => {
         if (t.name.startsWith('rare:')) return { ...t, text: rares.get(t.name.slice(5))?.text, unsure: false };
-        if (t.high) return { ...t, text: `${priceText({ ...t, unsure: false })} à ${priceText({ ...t, div: t.high })}` };
+        if (t.high) return { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: t.high })) };
         const asked = asks.get(t.name)?.asked; // demandes très écartées : la fourchette, pas un chiffre faux
-        return asked && !t.text && asked.mid > asked.low * 1.5 ? { ...t, text: `${priceText({ ...t, unsure: false })} à ${priceText({ ...t, div: asked.mid * t.count })}` } : t;
+        return asked && !t.text && asked.mid > asked.low * 1.5 ? { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: asked.mid * t.count })) } : t;
       });
-      const s = steady(fresh, next);
+      const tip = tipTag(lines, (m?.cell ?? 70) * 1440 / 70);
+      if (tip && !next.some((t) => Math.abs(t.line.y - tip.line.y) < 50 && Math.abs(t.line.x - tip.line.x) < 300 && !t.onItem)) next.push(tip); // un prix déjà connu (F2) passe avant
+      const s = steady(fresh, next, lines);
       fresh = next;
       scanned = s.tags;
       if (s.again) asked = 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadLang } from './loadPatch.ts';
-import { gemLevel, iconTags, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey } from './pricetags.ts';
+import { gemLevel, iconTags, menuOpen, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey } from './pricetags.ts';
 import type { Prices } from './prices.ts';
 
 const lang = loadLang('fr');
@@ -102,6 +102,14 @@ describe('équipement déjà cherché', () => {
   });
 });
 
+describe('menu ouvert', () => {
+  const at = (t: string, y: number) => [{ t, x: 500, y, w: 200, h: 20 }];
+  it('barre de boutons ou titre du menu : oui ; carte, coffre au sol, même mot ailleurs : non', () => {
+    expect([at('L Editer la recherche', 1397), at('B Fermer', 1397), at('INVENTAIRE', 117), at("MARCHÉ D'ÉCHANGE", 151)].map((l) => menuOpen(l, 0, 1440))).toEqual([true, true, true, true]);
+    expect([at('RÉSERVE', 277), at("Marché d'échange", 905), at('Ramasser', 700), at('Orbe royal', 700), []].map((l) => menuOpen(l, 0, 1440))).toEqual([false, false, false, false, false]);
+    expect(menuOpen([], 3, 1440)).toBe(true);
+  });
+});
 describe('onglets Gemmes et Essence', () => {
   const at = (t: string, x: number, y: number) => ({ t, x, y, w: 80, h: 15 });
   it('niveau d\'une gemme brute : le dernier titre au-dessus ; onglet trié autrement : rien', () => {

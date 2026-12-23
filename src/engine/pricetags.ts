@@ -3,8 +3,8 @@
 import type { Lang } from './parseItem.ts';
 import { itemCost, type Prices } from './prices.ts';
 
-/** Ligne lue à l'écran et son cadre, en pixels physiques. */
-export interface ScreenLine { t: string; x: number; y: number; w: number; h: number }
+/** Ligne lue à l'écran et son cadre, en pixels physiques ; c : couleur du texte (0xRRGGBB). */
+export interface ScreenLine { t: string; x: number; y: number; w: number; h: number; c?: number }
 /** onItem : posée sur l'image de l'objet (line : sa case), sinon à côté du nom ; text : remplace le prix calculé. */
 export interface PriceTag { name: string; count: number; div: number; unsure: boolean; best: boolean; line: ScreenLine; onItem?: boolean; text?: string; high?: number }
 /** Objet reconnu à son image : nom anglais et coin de sa case ; alt : autres objets aussi ressemblants. */
@@ -104,6 +104,15 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
   return markBest(tags);
 }
 
+/**
+ * Un menu est ouvert (demande du joueur, 23/12/2026 : aucun prix pendant qu'il joue). Manette : barre de boutons tout en bas, absente sur la
+ * carte ; souris : titre du menu, ou au moins 3 objets reconnus dans des cases. « RÉSERVE » n'en est pas un : c'est aussi le nom du coffre au sol.
+ */
+export function menuOpen(lines: ScreenLine[], objects: number, h: number): boolean {
+  return objects >= 3 || lines.some((l) => (l.y < h * 0.25 && /^(INVENTAIRE|MARCHEDECHANGE)$/.test(key(l.t))) // plus bas : une réponse proposée par un personnage
+    || (l.y > h * 0.955 && /RAMASSER|SELECTIONNER|EDITERLARECHERCHE|EFFACERLARECHERCHE|CRAFTINGMENU|VERIFICATIONDEPRIX|BFERMER|COLLECTER/.test(key(l.t))));
+}
+
 /** Niveau d'une gemme brute dans l'onglet Gemmes : « NIVEAU : 16 » au-dessus de sa rangée ; null si l'onglet est trié autrement. */
 export function gemLevel(x: number, y: number, lines: ScreenLine[], cell: number): number | null {
   const heads = lines.filter((l) => /^(NIVEAU|RANG|LIGNAGE|PASDERANG)/.test(key(l.t)) && l.y < y && l.x < x + cell && x - l.x < cell * 13).sort((a, b) => b.y - a.y);
@@ -140,12 +149,13 @@ export function iconTags(icons: ScreenIcon[], cell: number, prices: Prices, onMi
 
 /**
  * Une lecture ratée ne fait pas disparaître un prix : il reste jusqu'à la lecture suivante. `again` : des prix sont dans ce cas, relire vite.
- * prev : étiquettes de la lecture d'avant, sans celles déjà gardées une fois.
+ * prev : étiquettes de la lecture d'avant, sans celles déjà gardées une fois. lines : textes lus ; une case sous une info-bulle perd son prix tout de suite.
  */
-export function steady(prev: PriceTag[], next: PriceTag[]): { tags: PriceTag[]; again: boolean } {
+export function steady(prev: PriceTag[], next: PriceTag[], lines: ScreenLine[] = []): { tags: PriceTag[]; again: boolean } {
   const near = (a: PriceTag, b: PriceTag) => Math.abs(a.line.x - b.line.x) < 15 && Math.abs(a.line.y - b.line.y) < 15;
   // même endroit : remplacé ; même nom ailleurs, à côté d'un texte : l'info-bulle a bougé
-  const lost = prev.filter((p) => !next.some((n) => near(p, n) || (!p.onItem && !n.onItem && p.name === n.name)));
+  const hidden = (p: PriceTag) => p.onItem && lines.some((l) => l.t.length > 8 && l.x < p.line.x + p.line.w && l.x + l.w > p.line.x && l.y < p.line.y + p.line.h && l.y + l.h > p.line.y);
+  const lost = prev.filter((p) => !hidden(p) && !next.some((n) => near(p, n) || (!p.onItem && !n.onItem && (p.name === n.name || (p.name.startsWith('lu:') && n.name.startsWith('lu:'))))));
   const best = next.some((n) => n.best);
   return { tags: [...next, ...lost.map((p) => (best ? { ...p, best: false } : p))], again: lost.length > 0 };
 }

@@ -419,3 +419,12 @@ Mesuré sur 100 captures du joueur (2560 × 1440), rejouées dans le lecteur :
 - Gemmes brutes : une seule image pour tous les niveaux. Le niveau vient du titre « NIVEAU : N » ; onglet trié autrement : pas de prix.
 - Onglet Uniques et équipement porté : reconnus à l'image, à des seuils réglés sur ces seules captures. Places de l'équipement : interface manette, écran 16:9.
 - Sans prix : tablettes, joyaux, objets magiques et rares jamais passés à F2 (l'image ne dit pas les mods) ; objets cachés par une info-bulle.
+
+### P5. Prix des rares, magiques et communs lus à l'écran (23/12/2026, ouvert)
+Demande du joueur : un prix sans touche, à la manette. L'info-bulle est lue (src/engine/tooltip.ts) et sert seulement à chercher des objets semblables sur le site d'échange.
+- Garde-fous : rareté d'après la couleur du nom, même lecture deux fois de suite, chaque valeur dans un palier réel du mod, recherche au bas de ce palier, « ? » toujours affiché, rien si moins de 2 mods sur 3 sont reconnus.
+- Vérifié sur 5 info-bulles du joueur (3 rares, 1 joyau, 1 charme) : 20 mods sur 20 reconnus. Aucun commun dans ces captures.
+- Pas de palier dans nos données pour joyaux, charmes et flacons : valeur lue moins 10 %, donc une valeur mal lue passe.
+- Niveau d'objet absent de l'info-bulle : un commun au haut niveau peut valoir plus que le prix affiché.
+- Aucun prix hors des menus (menuOpen, src/engine/pricetags.ts). À la souris, une fenêtre sans titre lu et avec moins de 3 objets n'aurait pas de prix.
+- 12 objets nouveaux par 5 minutes au plus (limites du site, communes à toute la connexion).

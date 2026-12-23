@@ -7,7 +7,7 @@ import type { Pixels } from './icons.ts';
 const HTML = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;overflow:hidden;background:transparent}
 div{position:absolute;transform:translate(-100%,-50%);white-space:nowrap;font:600 18px 'Segoe UI',sans-serif;color:#ece7dc;background:#14161b;border:1px solid #444a56;border-radius:4px;padding:1px 7px}
-div.item{transform:translate(-50%,-100%);font-size:14px;padding:0 4px} div.right{transform:translate(0,-50%)} div.best{color:#ffd76a;border-color:#e3c27e}
+div.item{transform:translate(-50%,-100%);font-size:16px;line-height:18px;padding:0 3px} div.right{transform:translate(0,-50%)} div.best{color:#ffd76a;border-color:#e3c27e}
 </style><script>
 function show(tags){document.body.replaceChildren(...tags.map(t=>{const d=document.createElement('div');d.textContent=t.text;d.className=(t.best?'best ':'')+t.side;d.style.left=t.x+'px';d.style.top=t.y+'px';return d}))}
 async function pixels(list){
