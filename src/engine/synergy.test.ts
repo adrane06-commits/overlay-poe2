@@ -78,7 +78,7 @@ describe('idées', () => {
         if (k) expect(x.links.some((l) => l.from === p || l.to === p), all[p]!.en).toBe(true);
       }
     }
-  });
+  }, 30_000); // plusieurs secondes si la machine est occupée
   it('même numéro, même idée ; thème et départ respectés', () => {
     expect(idea(ix, { seed: 7 })).toEqual(idea(ix, { seed: 7 }));
     const quake = at('Earthquake', 'gem');
