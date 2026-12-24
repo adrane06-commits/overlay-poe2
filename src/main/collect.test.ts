@@ -41,6 +41,26 @@ describe('réserve d\'annonces', () => {
     await c.tick();
     expect(JSON.parse(asked[0]!).query.filters.trade_filters.filters.price).toMatchObject({ min: CELLS[1]!.min });
   });
+  it('annonce redemandée une seule fois après 20 h : là, partie ou absente ; un refus du site ne la redemande pas', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'ventes-')), file = join(d, 'reserve.jsonl'), sales = join(d, 'ventes.jsonl'), urls: string[] = [];
+    const line = (h: string, hours: number, q = 'q1') => JSON.stringify({ i: h, l: 'L', k: CELLS[0]!.k, n: 1, b: 'B', f: {}, p: 1, t: Date.now() - hours * 3600_000, x: {}, h, q }) + '\n';
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      if (url.includes('q2')) return new Response('{"error":{"message":"non"}}', { status: 404 });
+      return new Response(JSON.stringify(url.includes('/search/') ? { id: 'n', total: 0, result: [] } : { result: [{ id: 'a', item: {}, listing: { price: { amount: 3, currency: 'divine' } } }, { id: 'b', gone: true, item: {}, listing: {} }, null] }));
+    });
+    writeFileSync(file, line('a', 21) + line('b', 21) + line('c', 200) + line('neuve', 1) + line('d', 21, 'q2'));
+    const make = () => collector(file, () => 'L', async () => true, () => null, () => 1);
+    const c = make();
+    await c.tick();
+    expect(urls[0]).toContain('/fetch/a,b,c?query=q1');
+    const rows = () => readFileSync(sales, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    expect(rows().map((s) => [s.i, s.p, s.c.e, s.c.p])).toEqual([['a', 1, 'là', 3], ['b', 1, 'partie', undefined], ['c', 1, 'absente', undefined]]);
+    await c.tick();
+    expect(rows()[3]).toMatchObject({ err: 'non' });
+    await make().tick(); // relancé : seule celle que le site a refusée est retentée
+    expect(urls.map((u) => /fetch\/([^?]*)/.exec(u)?.[1])).toEqual(['a,b,c', 'd', 'd']);
+  });
   it('rien sans le fichier, rien quand le jeu est ouvert ; sinon une demande à la fois, sans le vendeur', async () => {
     const file = join(dir, 'reserve.jsonl'), calls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
@@ -58,7 +78,17 @@ describe('réserve d\'annonces', () => {
     await c.tick();
     await c.tick();
     expect(calls).toEqual(['recherche', 'annonces']);
-    expect(c.samples()).toMatchObject([{ i: 'y', k: CELLS[0]!.k, n: 7, b: 'Ruby', p: 0.05 }]);
+    expect(c.samples()).toMatchObject([{ i: 'y', k: CELLS[0]!.k, n: 7, b: 'Ruby', p: 0.05, h: 'y', q: 'q' }]);
     expect(readFileSync(file, 'utf8')).not.toContain('Vendeur');
+  });
+  it('site qui refuse les vieilles recherches : deux essais, puis la collecte continue', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'ventes-')), 'reserve.jsonl'), urls: string[] = [];
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 24 * 3600_000 }); // loin des demandes des autres tests (limite du site) ; reste en dernier : il laisse une attente dans le futur
+    vi.stubGlobal('fetch', async (url: string) => { urls.push(url.includes('/search/') ? 'recherche' : 'annonces'); return url.includes('/search/') ? new Response('{"id":"n","total":0,"result":[]}') : new Response('{"error":{"message":"non"}}', { status: 404 }); });
+    writeFileSync(file, ['q1', 'q2', 'q3'].map((q) => JSON.stringify({ i: q, l: 'L', k: CELLS[0]!.k, n: 1, b: 'B', f: {}, p: 1, t: Date.now() - 21 * 3600_000, x: {}, h: q, q }) + '\n').join(''));
+    const c = collector(file, () => 'L', async () => true, () => null, () => 1);
+    for (let i = 0; i < 3; i++) { await c.tick(); vi.setSystemTime(Date.now() + 11 * 60_000); }
+    vi.useRealTimers();
+    expect(urls).toEqual(['annonces', 'annonces', 'recherche']);
   });
 });
