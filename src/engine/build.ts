@@ -146,7 +146,16 @@ export function frLine(line: string, lang: Lang): string | null {
     const rest = line.startsWith('-') ? frLine(line.slice(1), lang) : null; // « -(20-5)% to all Elemental Resistances »
     return rest && /^\d/.test(rest) ? `-${rest}` : null;
   }
-  const text = fillRanges(fr, [...line.matchAll(VALUE)].map((m) => (m[1] ? [Number(m[1]), Number(m[2])] : [Number(m[0]), Number(m[0])])));
+  let values = [...line.matchAll(VALUE)].map((m) => (m[1] ? [Number(m[1]), Number(m[2])] : [Number(m[0]), Number(m[0])]));
+  // Nombre écrit en clair dans le texte français (« tous les 4 d'Esprit ») : il doit être celui de la ligne, au même rang ; sinon
+  // on afficherait une fausse valeur : l'anglais. Un 1 peut manquer (« Has 1 Socket » : « Possède une Châsse »).
+  const slots = fr.match(/#|\d+(?:[.,]\d+)?/g) ?? [], isOne = ([a, b]: number[]) => a === 1 && b === 1;
+  if (values.length > (fr.match(/#/g)?.length ?? 0)) {
+    if (slots.length < values.length) values = values.filter((v) => !isOne(v));
+    if (slots.length !== values.length || slots.some((s, k) => s !== '#' && values[k]!.some((v) => v !== Number(s.replace(',', '.'))))) return null;
+    values = values.filter((_, k) => slots[k] === '#');
+  }
+  const text = fillRanges(fr, values);
   return text.includes('#') && !line.includes('#') ? null : text; // valeurs pas toutes placées : l'anglais, plutôt qu'un « # »
 }
 

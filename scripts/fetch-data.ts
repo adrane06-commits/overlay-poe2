@@ -131,7 +131,7 @@ for (const [id, list] of enMatchers) {
     // Texte changé par le jeu (site de trade, plus haut) : affiché à la place de celui d'EE2, seulement pour les mods de nos données.
     // Ailleurs (joyaux uniques, cartes), le site donne parfois une autre variante de la stat (« lignée de Medved » pour « de Vorana »).
     const fresh = !m.negate && craftable.has(enNorm(m.string)) ? tradeText.get(id) : undefined;
-    if (same) en[enNorm(m.string)] ??= (fresh ?? same.string).replace(/\u00a0/g, ' '); // EE2 1.0 : parfois une espace insécable
+    if (same) en[enNorm(m.string)] ??= (fresh ?? same.string).replace(/\u00a0/g, ' ').replace(/\\'/g, "'").replace(/ {2,}/g, ' '); // EE2 1.0 : parfois une espace insécable, « l\' », deux espaces
   });
 }
 // EE2 range les variantes d'une même stat dans un ordre différent en anglais et en français : « même rang » donne alors un autre nom

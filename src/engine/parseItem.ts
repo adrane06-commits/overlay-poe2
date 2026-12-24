@@ -208,7 +208,9 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
         const k = left.findIndex(({ range: [x, y] }) => (x === a && y === b) || (x === -b! && y === -a!));
         return k < 0 ? undefined : left.splice(k, 1)[0]!.text;
       });
-      return read.length === vals.length && vals.every((v) => v !== undefined) ? (vals as string[]) : undefined;
+      // valeur fixe que le texte du mod ne montre pas (« Rareté des Monstres d'Expédition » des tablettes : 15-25, et 20 caché)
+      const hidden = vals.length > (m.text.match(/#/g)?.length ?? 0) ? vals.filter((v, k) => v === undefined && tier.ranges[k]![0] === tier.ranges[k]![1]).length : 0;
+      return !left.length && read.length === vals.length - hidden && vals.filter((v) => v === undefined).length === hidden ? (vals.filter((v) => v !== undefined) as string[]) : undefined;
     };
     // Sans palier (mod propre à une essence : « of the Essence », sans « Tier », dans les exemples d'EE2) : le palier aux plages du jeu.
     const tierOf = (m: Mod) => (p.tier ? m.tiers[m.tiers.length - p.tier] : m.tiers.length === 1 ? m.tiers[0] : m.tiers.find((t) => match(m, t)));

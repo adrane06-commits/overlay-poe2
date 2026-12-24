@@ -392,3 +392,19 @@ it('version de l\'arbre du build : 0.5 pour les deux vrais builds, dont un a 5 p
   expect([...L.stages, ...M.stages].every((s) => s.tree === '0.5')).toBe(true);
   expect([M.stages[0]!.unknownPassives, parseBuild(decodePob(fixture('pob-titan-midnight.txt')), loadBuildData('1.0.0'), lang).stages[0]!.unknownPassives]).toEqual([0, 5]);
 });
+
+describe('nombre écrit en clair dans le texte français', () => {
+  it('jamais une autre valeur que celle de la ligne : l’anglais, plutôt', () => {
+    expect(frLine('Maximum Physical Damage Reduction is 75%', lang)).toBeNull(); // le texte français dit 50 %
+    expect(frLine('Maximum Physical Damage Reduction is 50%', lang)).toMatch(/50%$/);
+    expect(frLine('+2 to Armour per Strength', lang)).toBeNull();
+  });
+  it('même nombre au même rang : la ligne est traduite', () => {
+    expect(frLine('7% increased Attack Speed per 10 Dexterity', lang)).toBe("7% d'Augmentation de Vitesse d'Attaque tous les 10 de Dextérité");
+    expect(frLine('7% increased Attack Speed per 15 Dexterity', lang)).toBeNull();
+    expect(frLine('Has 1 Socket', lang)).toBe('Possède une Châsse');
+  });
+  it('aucun antislash dans les textes affichés', () => {
+    expect(Object.values(lang.en!).filter((t) => t.includes('\\'))).toEqual([]);
+  });
+});
