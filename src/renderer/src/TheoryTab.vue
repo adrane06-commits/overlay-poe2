@@ -6,7 +6,7 @@ import { THEMES, isStyle } from '../../engine/synergy.ts';
 
 const props = defineProps<{ build: { key: string; name: string } | null; start: { i: number; name: string } | null; unique: string | null }>();
 const emit = defineEmits<{ open: [i: number]; start: [s: { i: number; name: string } | null] }>();
-const KIND: Record<string, string> = { gem: 'Compétence', support: 'Soutien', unique: 'Unique', passive: 'Passif', rune: 'Rune' };
+const KIND: Record<string, string> = { gem: 'Compétence', support: 'Soutien', unique: 'Unique', passive: 'Passif', rune: 'Rune', small: 'Petit passif' };
 const LIST = Object.entries(THEMES).filter(([t]) => !isStyle(t)).map(([id, t]) => ({ id, fr: t.fr })).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
 const theme = ref(''), view = shallowRef<IdeaView | null>(null), asked = ref(false), around = shallowRef<Hit[]>([]);
 // à partir du build suivi, sauf si le joueur a choisi une fiche précise ou « au hasard »
@@ -53,10 +53,16 @@ async function fromUnique() {
 
   <template v-if="view && view.pieces.length > 1">
     <p class="big idea">{{ view.themes.slice(0, 2).join(' + ') }}</p>
-    <p class="meta small">Idée <strong>non testée</strong> : les liens viennent des textes du jeu, la force n'est pas calculée.<template v-if="onBuild"> Ce sont des ajouts possibles : à toi de voir ce que tu y perds.</template></p>
+    <p class="meta small">Idée <strong>non testée</strong> : les liens viennent des textes du jeu, la force n'est pas calculée.<template v-if="onBuild"> Un unique prend la place d'un de tes objets : regarde ce que tu perdrais.</template></p>
     <div v-for="p in view.pieces" :key="p.i" class="card piece">
       <p><span class="tier kind">{{ KIND[p.kind] ?? p.kind }}</span> <button class="link" @click="emit('open', p.i)">{{ p.name }}</button> <span class="meta small">{{ p.sub }}</span></p>
-      <p v-if="p.instead" class="small bad">À la place de : {{ p.instead }}</p>
+      <template v-if="p.instead">
+        <p class="small bad">À la place de : {{ p.instead.map((x) => x.name).join(' ou ') }}</p>
+        <template v-for="x in p.instead" :key="x.name"><p v-for="l in x.only" :key="l.theme" class="small bad">{{ x.name }} est ta seule source trouvée de {{ l.theme }}, dont profite {{ few(l.want) }}</p></template>
+        <details class="small"><summary>Ce que tu perdrais</summary>
+          <template v-for="x in p.instead" :key="x.name"><p><strong>{{ x.name }}</strong></p><p v-for="(l, k) in x.lines" :key="k">{{ l }}</p><p v-if="!x.lines.length" class="meta">Aucune ligne lue.</p></template>
+        </details>
+      </template>
       <p v-if="!p.reasons.length" class="small start">{{ p.text[0] }}</p>
       <template v-for="(r, k) in p.reasons.slice(0, 1)" :key="k">
         <p class="small"><span class="gain">{{ r.from }}</span> {{ gives(r) }}</p>
@@ -75,7 +81,7 @@ async function fromUnique() {
     <p v-for="f in used" :key="f.theme" class="small"><span class="gain">{{ f.theme }}</span> : {{ few(f.give) }} → {{ few(f.want) }}</p>
     <template v-if="lost.length"><p class="small"><strong>Donné, mais rien trouvé qui en profite</strong></p><p v-for="f in lost" :key="f.theme" class="small">{{ f.theme }} : {{ few(f.give) }}</p></template>
     <template v-if="missing.length"><p class="small"><strong>Utilisé, mais rien trouvé qui le donne</strong></p><p v-for="f in missing" :key="f.theme" class="small">{{ f.theme }} : {{ few(f.want) }}</p></template>
-    <p class="meta small">D'après les textes des gemmes, objets et passifs importants. Les petits passifs ne sont pas lus.<template v-if="own.unknown.length"> Gemmes non reconnues : {{ own.unknown.join(', ') }}.</template></p>
+    <p class="meta small">D'après les textes des gemmes, des objets et des passifs.<template v-if="own.unknown.length"> Gemmes non reconnues : {{ own.unknown.join(', ') }}.</template></p>
   </details>
   <details v-if="(start || onBuild) && around.length">
     <summary>Tout ce qui va avec {{ start ? start.name : 'ton build' }} ({{ around.length }}{{ onBuild ? ', les mieux reliés' : '' }})</summary>
@@ -91,6 +97,7 @@ async function fromUnique() {
 <style>
 .mine { display: flex; flex-direction: column; gap: 4px; }
 p.big.idea { white-space: normal; overflow: visible; font-size: 20px; }
+.piece .bad { color: #e2a07a; }
 .piece { display: flex; flex-direction: column; gap: 3px; }
 .kind { margin-left: 0; text-transform: uppercase; letter-spacing: .04em; }
 .start { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

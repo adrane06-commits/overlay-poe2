@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodePob, parseBuild } from './build.ts';
 import { loadBuildData, loadGame, loadLang } from './loadPatch.ts';
-import { advice, flows, ownedOf, pickAdvice } from './mybuild.ts';
+import { advice, flows, lost, ownedOf, pickAdvice } from './mybuild.ts';
 import { buildIndex, isStyle, readRoles, slotOf, supports } from './synergy.ts';
 
 const bd = loadBuildData('1.0.0'), lang = loadLang('fr'), ix = buildIndex(loadGame('1.0.0'));
@@ -28,7 +28,7 @@ describe('idées pour le build importé', () => {
 
   it('chaque idée est utilisable par le build, pas déjà prise, et prouvée par un lien', () => {
     for (const o of [titan, quake]) for (let k = 0; k < o.skills.length; k++) {
-      const all = o.ix.data.entries, s = o.skills[k]!, skill = all[s.gem]!, mine = new Set([s.gem, ...s.supports, ...o.skills.map((x) => x.gem), ...o.items, ...o.passives]);
+      const all = o.ix.data.entries, s = o.skills[k]!, skill = all[s.gem]!, mine = new Set([...o.skills.flatMap((x) => [x.gem, ...x.supports]), ...o.items, ...o.passives]);
       for (const a of advice(o, k)) {
         const e = all[a.entry]!, at = `${skill.en} : ${e.en}`;
         expect(mine.has(a.entry) || !!e.granted, at).toBe(false);
@@ -69,6 +69,31 @@ describe('idées pour le build importé', () => {
     const rage = advice(quake, quake.main, 'rage');
     expect(rage.length).toBeGreaterThan(5);
     expect(rage.every((a) => a.links.every((l) => l.theme === 'rage'))).toBe(true);
+  });
+
+  it('petits passifs : reconnus dans le build, jamais proposés', () => {
+    for (const o of [titan, quake]) {
+      const all = o.ix.data.entries;
+      expect(o.passives.filter((i) => all[i]!.kind === 'small').length).toBeGreaterThan(15);
+      for (let k = 0; k < o.skills.length; k++) expect(advice(o, k).some((a) => all[a.entry]!.kind === 'small')).toBe(false);
+    }
+    // un identifiant de l'arbre ne sert qu'à une fiche
+    const ids = ix.data.entries.flatMap((e) => [...(e.ids ?? []), ...(e.kind === 'passive' ? [e.id!] : [])]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThan(3000);
+  });
+
+  it('ce que l’on perd : seulement les thèmes dont l’objet est la seule source, et dont autre chose profite', () => {
+    const all = titan.ix.data.entries, f = flows(titan, titan.main);
+    // le bouclier Nightfall est la seule source de Blocage, dont profite Lever de bouclier
+    const shield = titan.items.find((i) => all[i]!.en === 'Nightfall')!;
+    const own = lost(titan, titan.main, shield);
+    for (const i of titan.items) for (const l of lost(titan, titan.main, i)) {
+      expect(f.find((x) => x.theme === l.theme)!.give).toEqual([i]);
+      expect(l.want.length > 0 && !l.want.includes(i)).toBe(true);
+    }
+    const block = f.find((x) => x.theme === 'block')!;
+    expect(own.some((l) => l.theme === 'block')).toBe(block.give.length === 1);
   });
 
   it('changer de compétence change les idées', () => {

@@ -80,7 +80,7 @@ export interface Item {
 export interface Role { theme: string; dir: 'give' | 'want'; line: number; limits?: string[]; weapons?: string[]; on?: string[] }
 /** Une chose du jeu (data/patches/<patch>/game.json). lines : textes français du jeu, mots-clés entre crochets ([Clé|texte]). */
 export interface GameEntry {
-  kind: 'gem' | 'support' | 'unique' | 'passive' | 'rune' | 'currency' | 'mod' | 'base';
+  kind: 'gem' | 'support' | 'unique' | 'passive' | 'small' | 'rune' | 'currency' | 'mod' | 'base';
   name: string; en: string; sub: string; lines: string[];
   /** Lignes restées en anglais, faute de texte français. */
   english?: number[];
@@ -96,5 +96,7 @@ export interface GameEntry {
   ascendancy?: string; slot?: string;
   /** Passif : son identifiant dans l'arbre. Objet : sa classe dans le jeu (« Two Hand Mace »). */
   id?: string; cls?: string;
+  /** Petit passif : tous les points de l'arbre qui ont ce même texte. */
+  ids?: string[];
 }
 export interface GameData { source: string; terms: Record<string, [string, string]>; entries: GameEntry[] }

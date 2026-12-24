@@ -5,7 +5,7 @@ import type { Card, Hits } from '../../main/game.ts';
 
 const props = defineProps<{ open: number | null }>();
 const emit = defineEmits<{ ideas: [i: number, name: string]; opened: [] }>();
-const KINDS = [['', 'Tout'], ['gem', 'Compétences'], ['support', 'Soutiens'], ['unique', 'Uniques'], ['passive', 'Passifs'], ['rune', 'Runes'], ['currency', 'Monnaies'], ['mod', 'Mods'], ['base', 'Bases']] as const;
+const KINDS = [['', 'Tout'], ['gem', 'Compétences'], ['support', 'Soutiens'], ['unique', 'Uniques'], ['passive', 'Passifs importants'], ['small', 'Petits passifs'], ['rune', 'Runes'], ['currency', 'Monnaies'], ['mod', 'Mods'], ['base', 'Bases']] as const;
 const query = ref(''), kind = ref('');
 const hits = shallowRef<Hits | null>(null), card = shallowRef<Card | null>(null);
 let ask = 0;

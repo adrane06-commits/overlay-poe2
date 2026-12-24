@@ -38,7 +38,7 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     return entries.length - 1;
   });
   const ids = new Set(stage.passives.map((p) => p.id));
-  const passives = all.flatMap((e, i) => (e.kind === 'passive' && e.id && ids.has(e.id) ? [i] : []));
+  const passives = all.flatMap((e, i) => ((e.id && ids.has(e.id)) || e.ids?.some((x) => ids.has(x)) ? [i] : []));
   // l'ascendance vient des passifs pris ; sinon de celle du build
   const ascendancy = passives.map((i) => all[i]!.ascendancy).find(Boolean) ?? build.ascendancyId;
   return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown };
@@ -56,7 +56,8 @@ function rule(o: Owned, skill: GameEntry) {
     return fits(r, isStyle(r.theme) && isSkill(other) ? other : skill);
   };
 }
-const pieces = (o: Owned, k: number) => { const s = o.skills[k]; return [...(s ? [s.gem, ...s.supports] : []), ...o.skills.filter((x) => x !== s).map((x) => x.gem), ...o.items, ...o.passives]; };
+// les soutiens des autres compétences aussi : ce qu'ils posent sur l'ennemi ou sur toi sert à tout le build
+const pieces = (o: Owned, k: number) => { const s = o.skills[k]; return [...new Set([...(s ? [s.gem, ...s.supports] : []), ...o.skills.filter((x) => x !== s).flatMap((x) => [x.gem, ...x.supports]), ...o.items, ...o.passives])]; };
 
 /** Un thème dans le build : les pièces qui le donnent ou le renforcent, et celles qui en profitent. */
 export interface Flow { theme: string; give: number[]; want: number[] }
@@ -71,6 +72,11 @@ export function flows(o: Owned, k: number): Flow[] {
   return [...out.values()].sort((a, b) => b.give.length * b.want.length - a.give.length * a.want.length || o.ix.weight[b.theme]! - o.ix.weight[a.theme]!);
 }
 
+/** Ce que le build perd sans cet objet : les thèmes dont il est la seule source, et ce qui s'en servait. */
+export function lost(o: Owned, k: number, item: number): Flow[] {
+  return flows(o, k).map((f) => ({ ...f, want: f.want.filter((w) => w !== item) })).filter((f) => f.give.length === 1 && f.give[0] === item && f.want.length);
+}
+
 /** instead : objets du build au même emplacement, dont il faudrait prendre la place. */
 export interface Advice { entry: number; score: number; links: Link[]; instead: number[] }
 /** Ce que le build n'a pas et qui se relie à lui, du plus relié au moins relié. */
@@ -79,7 +85,7 @@ export function advice(o: Owned, k: number, only?: string): Advice[] {
   const names = new Set(o.items.map((i) => all[i]!.en)), state = new Map(flows(o, k).map((f) => [f.theme, f]));
   const weapons = [...o.worn].filter(WEAPON), hand = [...o.worn].filter((c) => slotOf(c) === 'Main gauche');
   const usable = (e: GameEntry) => {
-    if (e.granted) return false;
+    if (e.granted || e.kind === 'small') return false;
     if (e.kind === 'support') return supports(e, skill) && !chosen.supports.some((s) => all[s]!.family === e.family);
     if (e.kind === 'passive') return (!e.ascendancy || e.ascendancy === o.ascendancy) && (!e.weapons || !weapons.length || e.weapons.some((w) => o.worn.has(w)));
     if (e.kind === 'rune') return (e.roles ?? []).some((r) => r.on?.some((c) => o.worn.has(c)));

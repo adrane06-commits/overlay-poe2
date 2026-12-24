@@ -174,8 +174,8 @@ export interface Index { data: GameData; weight: Record<string, number>; by: Rec
 /** Un thème rare rapproche plus que « Zone » ou « Attaques ». */
 export function buildIndex(data: GameData): Index {
   const by: Index['by'] = Object.fromEntries(Object.keys(THEMES).map((t) => [t, { give: [], want: [] }]));
-  data.entries.forEach((e, i) => { for (const r of e.roles ?? []) { const l = by[r.theme]![r.dir]; if (l.at(-1) !== i) l.push(i); } });
-  const total = data.entries.filter((e) => e.roles?.length).length;
+  data.entries.forEach((e, i) => { if (e.kind === 'small') return; /* trop faibles et trop nombreux pour être proposés */ for (const r of e.roles ?? []) { const l = by[r.theme]![r.dir]; if (l.at(-1) !== i) l.push(i); } });
+  const total = data.entries.filter((e) => e.roles?.length && e.kind !== 'small').length;
   const weight = Object.fromEntries(Object.entries(by).map(([t, b]) => [t, Math.log(1 + total / (1 + b.give.length + b.want.length)) * (isStyle(t) ? 0.35 : 1)]));
   return { data, weight, by };
 }

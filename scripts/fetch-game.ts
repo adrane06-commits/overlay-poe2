@@ -128,7 +128,7 @@ function statPairs(stats: Record<string, number>): Pair[] {
     if (!t || done.has(t)) continue;
     done.add(t);
     const values = t[0].ids.map((x: string) => stats[x] ?? 0), en = say(t[0].English, values);
-    if (en) out.push([en, say(t[1].French, values)]);
+    if (en && values.some(Boolean)) out.push([en, say(t[1].French, values)]);
   }
   return out;
 }
@@ -156,11 +156,12 @@ function gameLine(line: string): Pair | null {
 }
 // ---- Passifs : notables, clés de voûte, ascendances (les petits points ne portent qu'un nom générique). Ceux de l'arbre de PoB seulement.
 const inTree = new Map<string, any>(Object.values(pobTree.nodes as Record<string, any>).map((n) => [n.stringId ?? '', n]));
-let checked = 0;
+let checked = 0, smallChecked = 0, smallWrong = 0;
 const wrong: string[] = [];
+const small = new Map<string, Omit<GameEntry, 'lines'> & { pairs: Pair[]; ids: string[] }>(); // même nom, même texte : une seule fiche, ajoutée à la fin
 for (const [k, p] of Object.entries<any>(tree.passives)) {
   const node = inTree.get(p.id), house = p.ascendancy && asc[p.ascendancy];
-  if (!node || DNT.test(p.name) || !(p.is_notable || p.is_keystone) || (house && DNT.test(house.name))) continue;
+  if (!node || DNT.test(p.name) || (house && DNT.test(house.name))) continue;
   const pairs = statPairs(p.stats ?? {});
   if (p.granted_skill && gems[p.granted_skill]) pairs.push([`Grants Skill: ${gems[p.granted_skill].base_item.display_name}`, `Donne la compétence ${gemsFr[p.granted_skill].base_item.display_name}`]);
   const split = (t: string[]) => t.flatMap((x) => plain(x).split('\n')).map((x) => x.replace(/^\s*•\s*/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -169,6 +170,15 @@ for (const [k, p] of Object.entries<any>(tree.passives)) {
   // stat sans phrase dans RePoE (moins de 5 % des passifs) : la ligne de Path of Building, si le jeu a la même phrase
   const own = split(pairs.map((x) => x[0]));
   if (split(pobLines).length > own.length) for (const l of pobLines) { const t = split([l]).join(' ').toLowerCase(), hit = !own.join(' ').toLowerCase().includes(t) && gameLine(l); if (hit) pairs.push(hit); }
+  if (!p.is_notable && !p.is_keystone) {
+    if (!pairs.length) continue; // attribut au choix, emplacement de joyau, départ
+    const key = [p.name, p.ascendancy, ...pairs.map((x) => x[0])].join('|'), old = small.get(key);
+    if (old) old.ids.push(p.id);
+    else small.set(key, { kind: 'small', name: treeFr.passives[k].name || p.name, en: p.name, sub: house ? `Ascendance ${ascFr[p.ascendancy].name}` : 'Petit passif', pairs, ids: [p.id], ...(house ? { ascendancy: p.ascendancy } : {}) });
+    smallChecked++;
+    if (norm(pairs.map((x) => x[0])) !== pobText) wrong.push(`petit : ${p.name} : « ${norm(pairs.map((x) => x[0]))} » / PoB « ${pobText} »`), smallWrong++;
+    continue;
+  }
   checked++;
   if (norm(pairs.map((x) => x[0])) !== pobText) wrong.push(`${p.name} : « ${norm(pairs.map((x) => x[0]))} » / PoB « ${pobText} »`);
   const weapons = weaponsIn(pairs.map((x) => plain(x[0])).join('\n'));
@@ -178,7 +188,8 @@ for (const [k, p] of Object.entries<any>(tree.passives)) {
     pairs, id: p.id, ...(house ? { ascendancy: p.ascendancy } : {}), ...(weapons.length ? { weapons } : {}),
   }, true);
 }
-console.log(`passifs : ${checked - wrong.length} textes identiques à Path of Building sur ${checked}`);
+console.log(`petits passifs : ${small.size} fiches pour ${smallChecked} points, ${smallChecked - smallWrong} textes identiques à Path of Building`);
+console.log(`passifs : ${checked - wrong.length + smallWrong} textes identiques à Path of Building sur ${checked}`);
 if (process.env.VOIR) console.log(wrong.join('\n'));
 
 const uniqueInfo = new Map(Object.keys(uniques).map((k) => [uniques[k].name, { cls: uniques[k].item_class, fr: uniquesFr[k].name }]));
@@ -300,6 +311,8 @@ for (const f of family.values()) {
     pairs: tiers.length > 1 ? [[`Lv ${tiers[0]!.ilvl}: ${tiers[0]!.en}`, `Niveau ${tiers[0]!.ilvl} : ${tiers[0]!.fr}`], [`Lv ${best.ilvl}: ${best.en}`, `Niveau ${best.ilvl} : ${best.fr}`]] : [[`Lv ${best.ilvl}: ${best.en}`, `Niveau ${best.ilvl} : ${best.fr}`]],
   }, false);
 }
+
+for (const p of small.values()) add(p, true);
 
 // ---- Mots-clés du jeu (« Gel », « Rage »…) : seulement ceux que les textes gardés citent.
 const cited = new Set(entries.flatMap((e) => e.lines.flatMap((l) => [...l.matchAll(/\[([^\]|]+)/g)].map((m) => m[1]!))));
