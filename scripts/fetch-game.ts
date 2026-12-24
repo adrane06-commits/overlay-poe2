@@ -28,7 +28,7 @@ const [[gems, gemsFr], [skills, skillsFr], [tree, treeFr], [mods, modsFr], [base
   get(`https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/${EE2_COMMIT}/renderer/public/data/en/items.ndjson`),
 ]);
 const entries: GameEntry[] = [];
-const clean = (t: string) => t.replace(/\r/g, '').replace(/\u00a0/g, ' ').trim();
+const clean = (t: string) => t.replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/ {2,}/g, ' ').replace(/@(?=[+-]?\d)/g, ' : ').trim(); // « par bond@20% » : colonne d'un tableau du jeu
 const DNT = /\bDNT\b|UNUSED|^\s*$/;
 const className = (c: string) => plain(classesFr[c]?.name || classes[c]?.name || c);
 
@@ -189,6 +189,35 @@ for (const [k, p] of Object.entries<any>(tree.passives)) {
     pairs, id: p.id, ...(house ? { ascendancy: p.ascendancy } : {}), ...(weapons.length ? { weapons } : {}),
   }, true);
 }
+// Passif à choix (« Fils du chaos ») : le jeu exporte le passif sans texte ; ses options viennent de Path of Building, dans la langue du
+// jeu quand la même phrase existe. Montrées, mais hors des rôles : une seule est prise, Théorie ne peut pas compter dessus.
+const gemByName = new Map(gemKeys.map((k) => [gems[k].base_item.display_name as string, gemsFr[k].base_item.display_name as string]));
+let options = 0;
+entries.forEach((e, i) => {
+  if (e.kind !== 'passive' || !e.id) return;
+  const show = (en: string, fr: string | undefined) => { if (!fr) (e.english ??= []).push(e.lines.length); e.lines.push(fr ?? en); plainOf[i]!.push(en); };
+  const node = inTree.get(e.id), list = node?.options, same = (t: string) => plain(t).replace(/\W+/g, ' ').trim().toLowerCase(), own = new Set(plainOf[i]!.flatMap((l) => l.split('\n')).map(same));
+  if (Array.isArray(list)) for (const o of list as { name: string; stats: string[] }[]) {
+    // sans les lignes que le passif dit déjà lui-même
+    const lines = o.stats.reduce<string[]>((a, l) => (/^[a-z]/.test(l) && a.length ? [...a.slice(0, -1), `${a.at(-1)} ${l}`] : [...a, l]), []).filter((l) => !own.has(same(l))); // une phrase sur deux lignes : recollée
+    if (!lines.length && o.stats.length) continue;
+    const whole = lines.length > 1 ? gameLine(lines.join('\n')) : null;
+    const said = whole?.[1] ? [whole] : lines.map((l): Pair => { const skill = l.match(/^Grants Skill: (.+)$/)?.[1]; return skill ? [l, gemByName.get(skill) && `Donne la compétence ${gemByName.get(skill)}`] : gameLine(l)?.[1] ? gameLine(l)! : [l, undefined]; });
+    const what = (k: 0 | 1) => `Au choix, ${o.name}${said.length ? ` : ${said.map((x) => x[k] ?? x[0]).join(' ; ')}` : ' (effet absent des fichiers du jeu)'}`;
+    show(what(0), said.every((x) => x[1]) ? what(1) : undefined);
+    if (said.some((x) => x[1])) e.lines[e.lines.length - 1] = what(1);
+    options++;
+  }
+  // choix entre plusieurs passifs de l'arbre (« Cherche-voie »)
+  if (node?.isMultipleChoice) {
+    const next = (node.connections ?? []).flatMap((c: any) => Object.entries<any>(tree.passives).filter(([, x]) => x.hash === c.id && x.is_multiple_choice_option).map(([k]) => treeFr.passives[k].name));
+    if (next.length) show('', `Au choix : ${next.join(' ou ')}`);
+  }
+  const p = Object.values<any>(tree.passives).find((x) => x.id === e.id);
+  if (p?.weapon_set_points) show('', `${p.weapon_set_points} points de passif deviennent des points d'Ensemble d'armes`);
+  if (p?.skill_points) show('', `Donne ${p.skill_points} point${p.skill_points > 1 ? 's' : ''} de passif`);
+});
+console.log(`passifs à choix : ${options} options ; ${entries.filter((e) => e.kind === 'passive' && !e.lines.length).length} passifs sans texte`);
 console.log(`petits passifs : ${small.size} fiches pour ${smallChecked} points, ${smallChecked - smallWrong} textes identiques à Path of Building`);
 console.log(`passifs : ${checked - wrong.length + smallWrong} textes identiques à Path of Building sur ${checked}`);
 if (process.env.VOIR) console.log(wrong.join('\n'));

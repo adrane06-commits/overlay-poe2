@@ -115,3 +115,18 @@ describe('recherche', () => {
     expect(near.every((h) => h.why)).toBe(true);
   });
 });
+
+describe('textes des fiches (game.json)', () => {
+  const entries = loadGame('1.0.0').entries;
+  it('aucun passif notable ou d’ascendance sans texte ; les passifs à choix montrent leurs options', () => {
+    expect(entries.filter((e) => e.kind === 'passive' && !e.lines.length).map((e) => e.en)).toEqual([]);
+    const threads = entries.find((e) => e.en === 'Threads of Chaos')!;
+    expect(threads.lines).toHaveLength(4);
+    expect(threads.roles).toBeUndefined(); // une seule option est prise : Théorie ne compte dessus pour aucune
+    expect(entries.find((e) => e.en === 'Weapon Master')!.lines).toEqual(["100 points de passif deviennent des points d'Ensemble d'armes"]);
+  });
+  it('ni colonne de tableau « @20% », ni antislash, ni double espace', () => {
+    expect(entries.flatMap((e) => e.lines).filter((l) => /@[+-]?\d|\\|\S {2,}\S/.test(l))).toEqual([]);
+  });
+});
+
