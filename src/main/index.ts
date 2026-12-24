@@ -17,7 +17,7 @@ import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { listingLines, tooltipReader } from '../engine/tooltip.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
-import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, type StoredBuild, type Written } from './builds.ts';
+import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, writtenFor, type StoredBuild, type Written } from './builds.ts';
 import { writeWhole } from './files.ts';
 import { collector } from './collect.ts';
 import { foregroundTitle, foregroundWindow, stopForeground, windowOpen } from './foreground.ts';
@@ -645,7 +645,8 @@ else app.whenReady().then(async () => {
     const s = stored.builds.find((b) => b.code === code)!;
     stored.current = s.key;
     saveBuilds();
-    showBuilds({ open: s.key, message: writeFiles(stageFiles(s, bd, lang)) });
+    const files = stageFiles(s, bd, lang);
+    showBuilds({ open: s.key, message: writeFiles(files, writtenFor(s.name, settings.buildFiles ?? {}).filter((f) => !(f in files))) });
   }
   ipcMain.on('build-stage', (_e, key: unknown, stage: unknown) => {
     if (typeof key !== 'string' || !Number.isInteger(stage) || (stage as number) < 0) return;
@@ -660,8 +661,7 @@ else app.whenReady().then(async () => {
   ipcMain.on('build-delete', (_e, key: unknown) => {
     const s = stored.builds.find((b) => b.key === key);
     if (!s) return;
-    let files: string[] = [];
-    try { files = Object.keys(stageFiles(s, bd, lang)); } catch { /* code devenu illisible : pas de fichier connu */ }
+    const files = writtenFor(s.name, settings.buildFiles ?? {});
     stored.builds = stored.builds.filter((b) => b !== s);
     if (stored.current === s.key) stored.current = stored.builds.at(-1)?.key;
     saveBuilds();
@@ -670,7 +670,8 @@ else app.whenReady().then(async () => {
   // Mods que le build suivi vise pour ce type d'objet (« Boots ») : l'objet rare de l'étape choisie, s'il y en a un.
   ipcMain.handle('build-wanted', (_e, itemClass: unknown) => {
     if (typeof itemClass !== 'string') return null;
-    const s = allBuilds().list.find((b) => b.key === stored.current);
+    const { list } = allBuilds();
+    const s = list.find((b) => b.key === stored.current) ?? list.at(-1); // le même que celui de l'onglet Build
     if (!s) return null;
     try {
       const st = s.build.stages[s.stage] ?? s.build.stages[0];

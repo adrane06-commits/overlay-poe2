@@ -11,12 +11,13 @@ import type { BuildData } from '../engine/types.ts';
 
 /**
  * Sites dont PoB2 sait télécharger le code brut à partir du lien copié. Repris de PoB2 src/Modules/BuildSiteTools.lua
- * (commit 601768bd105869618c3d6581b883e5d7aeec91b2, licence MIT). Mobalytics n'y est pas : on copie son code PoB.
+ * (commit cce19dded62c037ef570ebbcb7080dc18adb83cb, licence MIT). Mobalytics n'y est pas : on copie son code PoB.
  * quiet : site de textes en tout genre (filtres, scripts…) ; si ce n'est pas un build, l'overlay ne dit rien.
  */
 export const BUILD_SITES: { label: string; match: RegExp; raw: (id: string) => string; quiet?: true }[] = [
   { label: 'Maxroll', match: /^https:\/\/maxroll\.gg\/poe2\/pob\/([\w-]+)\/?$/, raw: (id) => `https://maxroll.gg/poe2/api/pob/${id}` },
-  { label: 'pobb.in', match: /^https:\/\/pobb\.in\/(?:pob\/)?([\w-]+)\/?$/, raw: (id) => `https://pobb.in/pob/${id}` },
+  { label: 'pob.codes', match: /^https:\/\/pob\.codes\/b\/([\w-]+)\/?$/, raw: (id) => `https://api.pob.codes/${id}/raw` },
+  { label: 'pobb.in', match: /^https:\/\/pobb\.in\/(?:pob\/)?((?:u\/[\w-]+\/)?[\w-]+)\/?$/, raw: (id) => `https://pobb.in/pob/${id}` },
   { label: 'poe.ninja', match: /^https:\/\/poe2?\.ninja\/(?:poe2\/)?pob\/([\w-]+)\/?$/, raw: (id) => `https://poe.ninja/poe2/pob/raw/${id}` },
   { label: 'poe2db', match: /^https:\/\/poe2db\.tw\/pob\/([\w-]+)\/?$/, raw: (id) => `https://poe2db.tw/pob/${id}/raw` },
   { label: 'pastebin', match: /^https:\/\/pastebin\.com\/(\w+)\/?$/, raw: (id) => `https://pastebin.com/raw/${id}`, quiet: true },
@@ -29,7 +30,7 @@ export function readClipboardBuild(text: string): { code: string } | { url: stri
   const t = text.trim();
   if (!t || t.length > MAX) return null;
   for (const s of BUILD_SITES) {
-    const id = t.match(s.match)?.[1];
+    const id = t.replace(/[?#].*$/, '').match(s.match)?.[1];
     if (id) return { url: s.raw(id), site: s.label, ...(s.quiet ? { quiet: s.quiet } : {}) };
   }
   if (t.length < 100 || !/^[A-Za-z0-9_\-+/=]+$/.test(t)) return null;
@@ -84,6 +85,12 @@ export function stageFiles(s: StoredBuild, bd: BuildData, lang: Lang): Record<st
   }));
 }
 
+/** Noms des fichiers écrits pour ce build, même sous un titre d'étape qui a changé depuis (autre version de l'overlay). */
+export function writtenFor(name: string, written: Written): string[] {
+  const start = buildFileName(name, '').replace(/\.build$/, '');
+  return Object.keys(written).filter((f) => f.startsWith(start));
+}
+
 /** Fichiers écrits par l'overlay : nom → empreinte sha1 du contenu écrit. */
 export type Written = Record<string, string>;
 
@@ -109,7 +116,7 @@ export function writeBuildFiles(dir: string, files: Record<string, string>, writ
   for (const name of remove) {
     const path = join(dir, name);
     try {
-      if (!ours(path, name)) { refused.push(name); continue; }
+      if (!ours(path, name)) { refused.push(name); delete next[name]; continue; } // modifié : il est au joueur, et sera montré comme tel
       if (existsSync(path)) unlinkSync(path);
       delete next[name];
     } catch {

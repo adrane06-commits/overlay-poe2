@@ -387,15 +387,19 @@ Conception : docs/superpowers/specs/2026-11-24-suivi-de-build-design.md.
 - Vérifié le 24/11/2026 par le joueur : le planificateur du jeu (P, icône en haut à gauche) affiche un fichier exporté par Maxroll mis dans ce dossier (sur OneDrive chez lui). Le dossier est donc le bon ; reste le contenu de nos fichiers.
 - Charmes : PoB2 (donc nos fichiers) les met dans `Flask1` aux places 2 à 4 ; un fichier exporté par Maxroll (24/11/2026) les met dans `Trinket1` aux places 2 à 4. L'un des deux est peut-être ignoré par le jeu.
 
+- Pas repris de PoB2 (commit cce19dde), qui les écrit dans ses .build : l'attribut choisi sur un passif (« Allocate Strength »), les notes de l'auteur, le niveau et la qualité des gemmes.
+- Un fichier de l'overlay modifié par quelqu'un d'autre n'est toujours pas effacé avec son build ; depuis le 24/12/2026 il est ensuite montré comme un fichier du joueur, au lieu de rester caché.
+- Les fichiers déjà écrits ne sont pas refaits seuls après une mise à jour de l'overlay : recopier le code du build les réécrit et retire ceux aux anciens titres.
+
 ### B2. Documents sur OneDrive (ouvert)
 - Sur le PC du joueur, Documents est redirigé vers OneDrive (`%USERPROFILE%\OneDrive\Documentos`). Selon un guide non officiel (allthings.how), la synchronisation peut retarder l'apparition d'un nouveau fichier en jeu ; relancer le jeu peut être nécessaire. Le 24/11/2026, un fichier Maxroll mis là est apparu dans le jeu ; un éventuel délai n'a pas été mesuré.
 
 ### B3. Liens des sites de build (en partie vérifié)
-- Adresses de code brut reprises de PoB2 (`src/Modules/BuildSiteTools.lua`, commit 601768bd) : Maxroll, pobb.in, poe.ninja, poe2db, pastebin, rentry. Un site peut les changer sans prévenir : le panneau dit alors « Build non téléchargé… Copie plutôt son code PoB ».
+- Adresses de code brut reprises de PoB2 (`src/Modules/BuildSiteTools.lua`, commit cce19dde) : Maxroll, pob.codes (ajouté le 24/12/2026, pas vérifié), pobb.in, poe.ninja, poe2db, pastebin, rentry. Un site peut les changer sans prévenir : le panneau dit alors « Build non téléchargé… Copie plutôt son code PoB ».
 - Vérifié le 24/11/2026 : pobb.in (code renvoyé tel quel, lien inexistant → HTTP 404 affiché). Pas vérifié : Maxroll, poe.ninja, poe2db, pastebin, rentry. Mobalytics n'a pas de lien reconnu : copier son code PoB.
 
 ### B4. Étapes d'un build (règle simplifiée)
-- Une étape = chaque arbre, avec le jeu de gemmes et le jeu d'objets de même titre, ou le seul jeu s'il n'y en a qu'un (règle des « loadouts » de PoB2, `Build.lua` SyncLoadouts) ; sans jeu de même titre, le jeu actif de PoB : aucun arbre n'est perdu. Les liens `{id}` des titres PoB ne sont pas gérés (le jeu actif les remplace). Vérifié sur 2 builds réels (5 étapes, 1 étape) et un build construit (titres en partie différents).
+- Une étape = chaque arbre, avec le jeu de gemmes et le jeu d'objets de même titre, ou le seul jeu s'il n'y en a qu'un (règle des « loadouts » de PoB2, `Build.lua` SyncLoadouts) ; sans jeu de même titre, le jeu actif de PoB : aucun arbre n'est perdu. Liens `{id}` des titres (« Campagne {1} ») gérés depuis le 24/12/2026 : une étape par lien (testé sur un build construit). Vérifié sur 2 builds réels (5 étapes, 1 étape) et un build construit (titres en partie différents).
 - Groupe à deux gemmes actives (Blasphème + une malédiction) : les supports vont à la gemme choisie dans PoB (`mainActiveSkill`), l'autre est montrée sans supports. Les deux vont dans le .build, alors que PoB2 n'exporte que la gemme choisie.
 - Les compétences qu'un objet ou PoB ajoute (attribut `source` : « Item:6:… », « Thorns », « Explode ») ne sont ni affichées ni exportées : ce ne sont pas des gemmes à prendre.
 
@@ -403,7 +407,9 @@ Conception : docs/superpowers/specs/2026-11-24-suivi-de-build-design.md.
 - Une ligne de mod anglaise est traduite par le texte d'EE2 (comme les mods de craft) ; sinon elle reste en anglais, marquée « non traduit ».
 - « Mettre dans Je veux » ne propose que les mods tirés au hasard ou profanés de la classe de l'objet (rare) ; les mods d'essence, implicites, runes et enchantements n'y sont pas. Un objet magique n'est pas relié (sa base est mêlée à son nom).
 - Un mod hybride (« #% increased Armour / +# to maximum Life ») n'est retenu que si aucun mod simple ne couvre ses lignes : quand l'objet a vraiment l'hybride ET ces lignes, l'overlay retient les mods simples.
-- Unique à variantes (lignes `{variant:…}` de PoB) : les mods de toutes les variantes s'affichent. Pas de fixture pour le vérifier.
+- Unique à variantes (lignes `{variant:…}`, `{version:…}`, `{group:…}`, `{base:…}` de PoB) : depuis le 24/12/2026, seulement les mods choisis par l'auteur (règle de PoB2, `Item.lua` CheckModLineVariant, commit cce19dde). Testé sur des objets écrits à la main dans ce format : pas de vrai build avec un tel unique.
+- Joyaux posés dans l'arbre : affichés depuis le 24/12/2026 (5 dans le vrai build Titan), absents de nos fichiers .build, comme dans ceux de PoB2 (pas d'emplacement prévu).
+- Mods « Bonded: » des runes : le mot français affiché en jeu n'est pas connu, il reste en anglais ; la suite de la ligne est traduite.
 
 ### B6. Nom de l'ascendance en anglais
 - « Titan », « Invoker »… : pas de source française dans nos données (EE2, RePoE). Le nom du build et le planificateur l'écrivent en anglais.
@@ -413,6 +419,7 @@ Conception : docs/superpowers/specs/2026-11-24-suivi-de-build-design.md.
 - Vérifié sur un fichier Maxroll réel (Lich, variante « Late ») : 3 étapes par niveau (92-95, 96, 97-100), 155 à 157 passifs tous connus, 57 gemmes connues, gemmes et objets en français, 3 mods visés pour le casque ; le fichier est resté identique (empreinte SHA-1 avant et après). Vu aussi par le joueur dans la 0.0.49 installée, le 24/11/2026 : onglet Build identique.
 - Lecture de Claude, non vérifiée : un `level_interval` d'un seul nombre veut dire « à partir de ce niveau ». Pas d'exemple dans un vrai fichier.
 - Les lignes « Stat Priority » de l'auteur ne disent pas la valeur voulue (« # ») ni la rareté de l'objet ; « Pseudo +#% total Resistance » (stat du site de trade) reste en anglais. Pas vérifié sur un fichier de Mobalytics.
+- Fichier .build exporté par PoB2 : objets lus depuis le 24/12/2026 (nom, base, lignes sans numéro), d'après `BuildExportPoE2.lua` ; pas de vrai fichier pour le vérifier. Implicites, runes et mods y sont mêlés : rien n'est proposé dans « Je veux » pour ces objets.
 
 ### P1. Prix demandés sur le marché d'échange du site (22/12/2026, ouvert)
 Les matériaux de forge n'ont pas de cote chez poe.ninja. Relevé réel : Fer cramoisi, 14 vendeurs à 1 ex, 86 à 1 div, 1 à 50 ex. Beaucoup de vendeurs mettent « 1 » sans vouloir ce prix : la vraie valeur n'est pas connue. L'overlay montre donc « 1 ex à 1 div ? » (le plus bas demandé par 3 vendeurs, puis le vendeur du milieu), jamais un chiffre seul.

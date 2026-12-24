@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { buildModIds, buildName, classOfItem, decodePob, frLine, iconOf, itemLines, parseBuild, parseBuildFile, parseXml, toBuildFile } from './build.ts';
+import { buildModIds, buildName, classOfItem, decodePob, frLine, iconOf, INVENTORY_SLOTS, itemLines, parseBuild, parseBuildFile, parsePobItem, parseXml, toBuildFile } from './build.ts';
 import { loadBuildData, loadIcons, loadLang, loadPatch } from './loadPatch.ts';
 
 const bd = loadBuildData('0.5.0');
@@ -58,7 +58,7 @@ describe('code PoB', () => {
   });
   it('objets de l\'étape : implicites, mods et runes à part', () => {
     const items = L.stages[0]!.items;
-    expect(items).toHaveLength(12);
+    expect(items).toHaveLength(13); // dont le joyau posé dans l'arbre
     expect(items.find((i) => i.slot === 'Amulet')).toEqual({
       slot: 'Amulet', rarity: 'rare', name: 'Rage Heart', base: 'Stellar Amulet',
       implicits: ['+5 to all Attributes'], mods: ['+13 to maximum Life', '+34 to maximum Mana', '+18 to Strength'], optional: [], runes: [],
@@ -245,5 +245,79 @@ describe('noms propres des lignes de mod', () => {
       return gem && lang.gems?.[gem] && !v.endsWith(lang.gems[gem]!);
     });
     expect(wrong).toEqual([]);
+  });
+});
+
+// Relecture du 24/12/2026, d'après la source de PoB2 (commit cce19dde : Item.lua BuildRaw, PassiveSpec.lua, Build.lua SyncLoadouts).
+describe('relecture du 24/12/2026', () => {
+  const bd10 = loadBuildData('1.0.0');
+  const xml = (inside: string) => `<PathOfBuilding2><Build level="90" className="Warrior" ascendClassName="Titan" mainSocketGroup="1"/>${inside}</PathOfBuilding2>`;
+  const mods = (text: string) => parsePobItem(text, 'x').mods;
+
+  it('joyaux posés dans l\'arbre : montrés avec les objets, absents du .build (pas d\'emplacement)', () => {
+    const b = parseBuild(decodePob(fixture('pob-titan-midnight.txt')), bd10, lang), st = b.stages[0]!;
+    expect(st.items.filter((i) => i.slot.startsWith('Jewel')).map((i) => i.name).sort()).toEqual(['Flesh Crucible', 'From Nothing', 'Heart of the Well', 'Heroic Tragedy', 'Split Personality']);
+    expect(toBuildFile(b, st, 'x', lang).inventory_slots.some((s) => /Heart of the Well/.test(s.additional_text))).toBe(false);
+  });
+
+  it('phrase sur deux lignes : traduite entière', () => {
+    const jewel = parsePobItem('Rarity: UNIQUE\nFrom Nothing\nDiamond\nImplicits: 0\nPassives in Radius of Oasis can be Allocated\nwithout being connected to your tree\nCorrupted', 'Jewel 1');
+    expect(itemLines(jewel, lang)).toEqual([{ kind: 'mod', translated: true, text: 'Les Talents situés dans le Rayon de Oasis peuvent être Attribués sans être connectés à votre Arbre des Talents' }]);
+  });
+
+  it('unique à variantes : seulement la variante, la version et le groupe choisis', () => {
+    const head = 'Rarity: UNIQUE\nTest\nDiamond\n';
+    expect(mods(`${head}Variant: A\nVariant: B\nSelected Variant: 2\nImplicits: 0\n{variant:1}Mod A\n{variant:2}{tags:life}Mod B\n{variant:1,2}Mod AB\nMod C`)).toEqual(['Mod B', 'Mod AB', 'Mod C']);
+    expect(mods(`${head}Variant: A\nVariant: B\nVariant: C\nSelected Variant: 1\nHas Alt Variant: true\nSelected Alt Variant: 3\nImplicits: 0\n{variant:1}A\n{variant:2}B\n{variant:3}C`)).toEqual(['A', 'C']);
+    expect(mods(`${head}Version: Old\nVersion: Current\nSelected Version: 2\nVariant: A\nVariant: B\nSelected Variant Group: 1=2\nImplicits: 0\n{version:1}vieux\n{version:2}{variant:1}{group:1}A\n{version:2}{variant:2}{group:1}B`)).toEqual(['B']);
+    // Mageblood : la même variante choisie deux fois
+    expect(mods(`${head}Variant: A\nVariant: B\nSelected Variant: 2\nHas Alt Variant: true\nSelected Alt Variant: 2\nAllow Duplicate Variants: true\nImplicits: 0\n{variant:1}A\n{variant:2}B`)).toEqual(['B', 'B']);
+  });
+
+  it('états de l\'objet et lignes désactivées : pas des mods', () => {
+    expect(mods('Rarity: RARE\nA\nRuby\nImplicits: 0\n+10 to Strength\n{disabled}+5 to Dexterity\nSanctified\nTwice Corrupted')).toEqual(['+10 to Strength']);
+  });
+
+  it('étapes reliées par {id} : leurs propres objets, pas ceux du jeu actif', () => {
+    const item = (id: number, name: string) => `<Item id="${id}">Rarity: RARE\n${name}\nRuby\nImplicits: 0</Item>`;
+    const b = parseBuild(xml(`<Tree><Spec title="Campagne {1}" nodes=""/><Spec title="Cartes {2,3}" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills>
+      <Items activeItemSet="3">${item(1, 'Un')}${item(2, 'Deux')}${item(3, 'Trois')}
+      <ItemSet id="1" title="Début {1}"><Slot name="Belt" itemId="1"/></ItemSet><ItemSet id="2" title="{2}"><Slot name="Belt" itemId="2"/></ItemSet><ItemSet id="3" title="Fin {3}"><Slot name="Belt" itemId="3"/></ItemSet></Items>`), bd10, lang);
+    expect(b.stages.map((s) => [s.title, s.items[0]!.name])).toEqual([['Campagne', 'Un'], ['Cartes {2}', 'Deux'], ['Cartes {3}', 'Trois']]);
+  });
+
+  it('étapes au même titre : numérotées, pareil dans le panneau et dans les fichiers', () => {
+    expect(parseBuild(xml('<Tree><Spec title="Act 1" nodes=""/><Spec title="act 1" nodes=""/></Tree>'), bd10, lang).stages.map((s) => s.title)).toEqual(['Act 1', 'act 1 (2)']);
+  });
+
+  it('codes couleur de PoB (« ^7 », « ^xFF0000 ») : retirés des titres et des notes', () => {
+    const b = parseBuild(xml('<Tree><Spec title="^x00FF00Fin" nodes=""/><Spec title="B" nodes=""/></Tree><Notes>^7Prends ^xE05030la vie</Notes>'), bd10, lang);
+    expect([b.stages[0]!.title, b.notes]).toEqual(['Fin', 'Prends la vie']);
+  });
+
+  it('gemme retirée par l\'auteur (removed) : pas montrée', () => {
+    const b = parseBuild(xml('<Tree><Spec nodes=""/></Tree><Skills><SkillSet id="1"><Skill enabled="true" removed="true"><Gem nameSpec="X" enabled="true"/></Skill></SkillSet></Skills>'), bd10, lang);
+    expect(b.stages[0]!.skills).toEqual([]);
+  });
+
+  it('lignes : majuscules différentes, « Bonded », valeur négative ; jamais de « # » à la place d\'une valeur connue', () => {
+    expect(frLine('20% Chance to gain a Charge when you kill an enemy', lang)).toMatch(/^20\s?% de chances/);
+    expect(frLine('Bonded: +20 to maximum Life', lang)).toBe('Bonded : 20 de Vie maximale');
+    expect(frLine('-(20-5)% to all Elemental Resistances', lang)).toMatch(/^-20–5\s?%|^-5–20\s?%/);
+    expect(frLine('Loads an additional bolt', lang) ?? '').not.toContain('#');
+    expect(frLine('# to maximum Life', lang)).toBe('# de Vie maximale'); // fichier de site : l'auteur n'a pas donné la valeur
+  });
+
+  it('fichier .build exporté par PoB2 : nom, base et mods (sans numéros) ; rien n\'est proposé dans « Je veux »', () => {
+    const slot = (text: string) => parseBuildFile(JSON.stringify({ name: 'x', inventory_slots: [{ inventory_id: 'Belt1', slot_x: 0, additional_text: text }] }), bd10, lang).stages[0]!.items[0]!;
+    const rare = slot('<rgb(255,255,119)>{<b>{Doom Lash\nHeavy Belt}}\n\n<rgb(136,136,255)>{+20 to Strength}\n<rgb(136,136,255)>{+50 to maximum Life}');
+    expect(rare).toMatchObject({ rarity: 'rare', name: 'Doom Lash', base: 'Heavy Belt', mods: ['+20 to Strength', '+50 to maximum Life'] });
+    expect(buildModIds(rare, loadPatch('1.0.0'))).toEqual([]); // implicites et runes y sont mêlés aux mods
+    expect(slot('<rgb(175,96,37)>{<b>{Headhunter\nHeavy Belt}}\n\n<rgb(136,136,255)>{+20 to Strength}')).toMatchObject({ rarity: 'unique', name: 'Headhunter', base: 'Heavy Belt' });
+  });
+
+  it('emplacements récents de PoB2 : charmes 4 à 6 et 3e jeu d\'armes', () => {
+    expect(INVENTORY_SLOTS['Charm 6']).toEqual({ id: 'Flask1', slot_x: 7 });
+    expect(INVENTORY_SLOTS['Weapon 1 Set 3']).toEqual({ id: 'Weapon3', slot_x: 0 });
   });
 });

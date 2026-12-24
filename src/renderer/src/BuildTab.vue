@@ -25,8 +25,10 @@ const SLOT: Record<string, string> = {
   'Weapon 1': 'Arme 1', 'Weapon 2': 'Arme 2', 'Weapon 1 Swap': 'Arme 1 (2e jeu)', 'Weapon 2 Swap': 'Arme 2 (2e jeu)',
   Helmet: 'Casque', 'Body Armour': 'Armure', Gloves: 'Gants', Boots: 'Bottes', Amulet: 'Amulette',
   'Ring 1': 'Anneau 1', 'Ring 2': 'Anneau 2', 'Ring 3': 'Anneau 3', Belt: 'Ceinture',
-  'Flask 1': 'Flacon 1', 'Flask 2': 'Flacon 2', 'Charm 1': 'Charme 1', 'Charm 2': 'Charme 2', 'Charm 3': 'Charme 3',
+  'Flask 1': 'Flacon 1', 'Flask 2': 'Flacon 2', 'Charm 1': 'Charme 1', 'Charm 2': 'Charme 2', 'Charm 3': 'Charme 3', 'Charm 4': 'Charme 4', 'Charm 5': 'Charme 5', 'Charm 6': 'Charme 6',
+  'Weapon 1 Set 3': 'Arme 1 (3e jeu)', 'Weapon 2 Set 3': 'Arme 2 (3e jeu)',
 };
+const slotLabel = (s: string) => SLOT[s] ?? s.replace(/^Jewel /, 'Joyau ');
 const RARITY = { normal: 'normal', magic: 'magique', rare: 'rare', unique: 'unique' };
 const PREFIX = { implicit: 'implicite : ', mod: '', optional: 'optionnel : ', rune: 'rune : ' };
 
@@ -40,7 +42,7 @@ const LAYOUT: Record<string, [number, number, number, number]> = {
 };
 const area = ([c, r, w, h]: [number, number, number, number]) => ({ gridColumn: `${c} / span ${w}`, gridRow: `${r} / span ${h}` });
 const itemAt = (slot: string) => stage.value?.items.find((i) => i.slot === slot);
-const others = computed(() => stage.value?.items.filter((i) => !(i.slot in LAYOUT)) ?? []); // 2e jeu d'armes, emplacements rares
+const others = computed(() => stage.value?.items.filter((i) => !(i.slot in LAYOUT)) ?? []); // joyaux, 2e jeu d'armes, emplacements rares
 // Couleur de rareté du jeu ; un objet d'un fichier de site n'a pas de rareté écrite, sauf un unique.
 const rarityClass = (i?: BuildItemView) => (i ? `r-${entry.value?.file && i.rarity !== 'unique' ? 'unknown' : i.rarity}` : '');
 // Objet montré dans la bulle : l'emplacement cliqué (gardé d'une étape à l'autre pour comparer), sinon le premier objet.
@@ -103,7 +105,7 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
       <div class="doll">
         <button
           v-for="(pos, slot) in LAYOUT" :key="slot" class="slot" :class="rarityClass(itemAt(slot))" :style="area(pos)"
-          :aria-pressed="shown?.slot === slot" :aria-label="`${SLOT[slot] ?? slot} : ${itemAt(slot)?.name ?? 'vide'}`" :title="itemAt(slot)?.name ?? SLOT[slot]"
+          :aria-pressed="shown?.slot === slot" :aria-label="`${slotLabel(slot)} : ${itemAt(slot)?.name ?? 'vide'}`" :title="itemAt(slot)?.name ?? SLOT[slot]"
           @click="picked = slot"
         >
           <img v-if="itemAt(slot)?.icon" :src="itemAt(slot)!.icon" alt="" />
@@ -111,9 +113,9 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
         </button>
       </div>
       <div v-if="others.length" class="others">
-        <button v-for="i in others" :key="i.slot" class="slot small-slot" :class="rarityClass(i)" :aria-pressed="shown?.slot === i.slot" :title="`${SLOT[i.slot] ?? i.slot} : ${i.name}`" @click="picked = i.slot">
+        <button v-for="i in others" :key="i.slot" class="slot small-slot" :class="rarityClass(i)" :aria-pressed="shown?.slot === i.slot" :title="`${slotLabel(i.slot)} : ${i.name}`" @click="picked = i.slot">
           <img v-if="i.icon" :src="i.icon" alt="" />
-          <span v-else class="empty">{{ SLOT[i.slot] ?? i.slot }}</span>
+          <span v-else class="empty">{{ slotLabel(i.slot) }}</span>
         </button>
       </div>
 
@@ -122,7 +124,7 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
         <div class="tip-head">
           <div class="tip-name">{{ shown.name }}</div>
           <div v-if="shown.base && shown.base !== shown.name" class="tip-name">{{ shown.base }}</div>
-          <div class="meta small">{{ SLOT[shown.slot] ?? shown.slot }}<template v-if="!entry.file || shown.rarity === 'unique'"> · {{ RARITY[shown.rarity] }}</template></div>
+          <div class="meta small">{{ slotLabel(shown.slot) }}<template v-if="!entry.file || shown.rarity === 'unique'"> · {{ RARITY[shown.rarity] }}</template></div>
         </div>
         <template v-for="kind in KINDS" :key="kind">
           <div v-if="linesOf(shown, kind).length" class="tip-part" :class="`k-${kind}`">

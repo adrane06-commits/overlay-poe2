@@ -10,11 +10,11 @@ export interface BuildGem { id?: string; name: string; translated: boolean; supp
 export interface BuildSkill { gem: BuildGem; supports: BuildGem[] }
 /**
  * Lignes anglaises, sans les marques « {…} » de PoB ; runes : lignes de rune ou d'enchantement ; optional : lignes
- * « Optional » d'un fichier .build de site (mods souhaités mais pas visés).
+ * « Optional » d'un fichier .build de site (mods souhaités mais pas visés) ; mixed : implicites et runes sont mêlés aux mods.
  */
-export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[] }
+export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; mixed?: true }
 /** Une étape du build (un « loadout » de PoB) ; unknownPassives : passifs absents de nos données (arbre plus récent). */
-export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 }[]; unknownPassives: number; skills: BuildSkill[]; items: BuildItem[] }
+export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3 }[]; unknownPassives: number; skills: BuildSkill[]; items: BuildItem[] }
 /** source : code PoB, ou fichier .build d'un site (author, link ; level 0 : pas de niveau de personnage). */
 export interface Build {
   source: 'pob' | 'file'; className: string; ascendancy: string; ascendancyId?: string; level: number; mainSkill: string; notes: string;
@@ -72,25 +72,54 @@ export function decodePob(code: string): string {
   return xml;
 }
 
+/** Texte sans les codes couleur de PoB (« ^7 », « ^xFF0000 »). */
+const plain = (s: string) => s.replace(/\^(?:x[0-9a-f]{6}|\d)/gi, '');
+
+/**
+ * Combien de fois une ligne d'objet compte : 0 si elle appartient à une variante, une version, un groupe ou une base que
+ * l'auteur n'a pas choisis (règle de PoB2, Item.lua CheckModLineVariant et GetModLineVariantCount, commit cce19dde).
+ * `head` : lignes avant les mods, où PoB écrit les choix.
+ */
+function lineCounter(head: string[]): (marks: string) => number {
+  const val = (key: string) => head.find((l) => l.startsWith(`${key}: `))?.slice(key.length + 2);
+  const count = (key: string) => head.filter((l) => l.startsWith(`${key}: `)).length;
+  const version = val('Selected Version'), base = val('Selected Base Variant');
+  const groups = new Map(head.flatMap((l) => { const m = l.match(/^Selected Variant Group: (\d+)=(\d+)$/); return m ? [[m[1]!, m[2]!] as const] : []; }));
+  // sans choix écrit, PoB prend la dernière variante
+  const chosen = [val('Selected Variant') ?? String(count('Variant')),
+    ...['', ' Two', ' Three', ' Four', ' Five'].flatMap((n) => (val(`Has Alt Variant${n}`) ? [val(`Selected Alt Variant${n}`) ?? ''] : []))];
+  const twice = val('Allow Duplicate Variants') === 'true';
+  return (marks) => {
+    const ids = (key: string) => marks.match(new RegExp(`\\{${key}:([^}]*)\\}`))?.[1]!.split(',');
+    const v = ids('variant'), ver = ids('version'), g = ids('group'), b = ids('base');
+    if (/\{disabled\}/.test(marks) || (ver && !ver.includes(version ?? '')) || (b && !b.includes(base ?? ''))) return 0;
+    if (g) return v && g.some((x) => v.includes(groups.get(x) ?? '')) ? 1 : 0;
+    if (!v) return 1;
+    const n = chosen.filter((c) => v.includes(c)).length;
+    return twice ? n : Math.min(n, 1);
+  };
+}
+
 /** Objet tel que PoB l'écrit (texte anglais, comme une copie en jeu, avec ses marques « {rune} », « {crafted} »…). */
 export function parsePobItem(text: string, slot: string): BuildItem {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
   const r = lines[0]?.match(/^Rarity:\s*(\w+)/i)?.[1]?.toLowerCase();
   const rarity = r === 'magic' || r === 'rare' || r === 'unique' ? r : r === 'relic' ? 'unique' : 'normal';
-  const name = lines[1] ?? '';
+  const name = plain(lines[1] ?? '');
   const named = rarity === 'rare' || rarity === 'unique'; // nom, puis base ; magique ou normal : une seule ligne
   const base = named ? lines[2] : rarity === 'normal' ? name : undefined; // magique : base mêlée aux affixes du nom
   const item: BuildItem = { slot, rarity, name, base, implicits: [], mods: [], optional: [], runes: [] };
   const start = lines.findIndex((l) => /^Implicits:\s*\d+$/.test(l));
   if (start < 0) return item;
   const implicitCount = Number(lines[start]!.match(/\d+/)![0]);
+  const times = lineCounter(lines.slice(0, start));
   lines.slice(start + 1).forEach((line, k) => {
-    if (/^(Corrupted|Mirrored)$/.test(line)) return;
+    if (/^((Twice )?Corrupted|Mirrored|Sanctified|Historic)$/.test(line)) return;
     const marks = line.match(/^(?:\{[^}]*\})+/)?.[0] ?? '';
     const clean = line.slice(marks.length);
     // les runes et enchantements comptent parmi les « Implicits » de PoB : à part, ce ne sont pas des mods de craft
-    if (/\{(rune|enchant)\}/.test(marks)) item.runes.push(clean);
-    else (k < implicitCount ? item.implicits : item.mods).push(clean);
+    const list = /\{(rune|enchant)\}/.test(marks) ? item.runes : k < implicitCount ? item.implicits : item.mods;
+    for (let n = times(marks); n > 0; n--) list.push(clean);
   });
   return item;
 }
@@ -102,13 +131,31 @@ const lineKey = (line: string) => enNorm(line.replace(VALUE, '#'));
 
 /** Ligne de mod anglaise en français, avec ses valeurs (« 13 de Vie maximale », « 39–61 d'Esprit ») ; null si le texte est inconnu. */
 export function frLine(line: string, lang: Lang): string | null {
-  const fr = lang.en?.[lineKey(line)];
-  if (!fr) return null;
-  return fillRanges(fr, [...line.matchAll(VALUE)].map((m) => (m[1] ? [Number(m[1]), Number(m[2])] : [Number(m[0]), Number(m[0])])));
+  // « Bonded: » : mod d'une rune réservé au Chaman ; le mot français affiché en jeu n'est pas connu, il reste en anglais
+  const bonded = line.match(/^Bonded: (.+)$/s);
+  if (bonded) { const rest = frLine(bonded[1]!, lang); return rest && `Bonded : ${rest}`; }
+  const fr = lang.en?.[lineKey(line)] ?? lowerTexts(lang).get(lineKey(line).toLowerCase());
+  if (!fr) {
+    const rest = line.startsWith('-') ? frLine(line.slice(1), lang) : null; // « -(20-5)% to all Elemental Resistances »
+    return rest && /^\d/.test(rest) ? `-${rest}` : null;
+  }
+  const text = fillRanges(fr, [...line.matchAll(VALUE)].map((m) => (m[1] ? [Number(m[1]), Number(m[2])] : [Number(m[0]), Number(m[0])])));
+  return text.includes('#') && !line.includes('#') ? null : text; // valeurs pas toutes placées : l'anglais, plutôt qu'un « # »
+}
+
+/** Textes anglais en minuscules : PoB écrit « a Charge » là où nos données ont « a charge ». */
+const lowered = new WeakMap<Lang, Map<string, string>>();
+function lowerTexts(lang: Lang): Map<string, string> {
+  let m = lowered.get(lang);
+  if (!m) lowered.set(lang, (m = new Map(Object.entries(lang.en ?? {}).map(([k, v]) => [k.toLowerCase(), v]))));
+  return m;
 }
 
 const split = (list?: string) => (list ?? '').split(',').filter(Boolean);
-const title = (e: El) => e.attrs.title || 'Default';
+const title = (e: El) => plain(e.attrs.title ?? '').trim() || 'Default';
+/** Liens « {1,2} » d'un titre (« Campagne {1} ») : PoB2 relie ainsi un arbre, des gemmes et des objets. */
+const linksOf = (e: El) => title(e).match(/\{([a-z0-9,]+)\}/i)?.[1]!.split(',').filter(Boolean) ?? [];
+const nameOf = (e: El) => title(e).replace(/\{[a-z0-9,]+\}/i, '').trim() || 'Default';
 
 /** Le build complet : étapes, passifs (ids du jeu), gemmes et objets. */
 export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
@@ -139,32 +186,42 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     return actives.map((g) => ({ gem: g, supports: g === main ? gems.filter((x) => x.support) : [] }));
   };
   // Sans les compétences qu'un objet ou PoB ajoute lui-même (attribut source : « Item:6:… », « Explode ») : pas de gemme à prendre.
-  const skillsOf = (set?: El) => kids(set, 'Skill').filter((s) => s.attrs.enabled !== 'false' && !s.attrs.source).flatMap(skill);
+  const skillsOf = (set?: El) => kids(set, 'Skill').filter((s) => s.attrs.enabled !== 'false' && !s.attrs.source && s.attrs.removed !== 'true').flatMap(skill);
   const itemsOf = (set?: El) => kids(set, 'Slot').flatMap((s) => {
     const text = s.attrs.itemId && s.attrs.itemId !== '0' ? itemText.get(s.attrs.itemId) : undefined;
     return text ? [parsePobItem(text, s.attrs.name ?? '')] : [];
   });
+  // Joyaux : posés dans l'arbre (« Sockets »), pas dans le jeu d'objets ; ceux d'un emplacement pas pris ne servent pas.
+  const jewelsOf = (spec: El, hashes: string[]) => kids(kid(spec, 'Sockets'), 'Socket').filter((s) => hashes.includes(s.attrs.nodeId ?? ''))
+    .flatMap((s) => itemText.get(s.attrs.itemId) ?? []).map((text, k) => parsePobItem(text, `Jewel ${k + 1}`));
 
   // Étapes : chaque arbre, avec le jeu de gemmes et le jeu d'objets de même titre (règle des « loadouts » de PoB2, Build.lua
   // SyncLoadouts) ; un jeu unique va avec tous les arbres ; sans jeu du même titre, le jeu actif de PoB. Aucun arbre n'est perdu.
-  // shortcut: liens {id} des titres PoB non gérés (le jeu actif les remplace), à faire si un build réel en utilise.
-  const pick = (sets: El[], t: string) => (sets.length === 1 ? sets[0] : sets.find((s) => title(s) === t));
-  const pairs = specs.map((spec) => ({
-    spec,
-    skills: pick(skillSets, title(spec)) ?? byId(skillSets, skillsEl?.attrs.activeSkillSet),
-    items: pick(itemSets, title(spec)) ?? byId(itemSets, itemsEl?.attrs.activeItemSet),
-  }));
-  const stages = pairs.map(({ spec, skills, items }): Stage => {
-    const weaponSet = new Map<string, 1 | 2>();
+  // Arbre à liens (« Cartes {2,3} ») : une étape par lien, avec les jeux qui portent le même lien.
+  const pick = (sets: El[], spec: El, link?: string) => (sets.length === 1 ? sets[0]
+    : sets.find((s) => (link ? linksOf(s).includes(link) : title(s) === title(spec))));
+  const pairs = specs.flatMap((spec) => (linksOf(spec).length ? linksOf(spec) : [undefined]).map((link) => ({
+    spec, link,
+    skills: pick(skillSets, spec, link) ?? byId(skillSets, skillsEl?.attrs.activeSkillSet),
+    items: pick(itemSets, spec, link) ?? byId(itemSets, itemsEl?.attrs.activeItemSet),
+  })));
+  const taken = new Set<string>();
+  const stages = pairs.map(({ spec, link, skills, items }): Stage => {
+    const weaponSet = new Map<string, 1 | 2 | 3>();
     for (const w of spec.children) {
-      const n = w.name.match(/^WeaponSet([12])$/)?.[1];
-      if (n) for (const h of split(w.attrs.nodes)) weaponSet.set(h, Number(n) as 1 | 2);
+      const n = w.name.match(/^WeaponSet([123])$/)?.[1];
+      if (n) for (const h of split(w.attrs.nodes)) weaponSet.set(h, Number(n) as 1 | 2 | 3);
     }
     const hashes = split(spec.attrs.nodes);
     const passives = hashes.filter((h) => bd.passives[h]).map((h): Stage['passives'][number] => ({ id: bd.passives[h]!, weaponSet: weaponSet.get(h) ?? 0 }));
     // Un seul arbre sans titre : le build tel quel, nommé pareil dans le panneau et dans le planificateur du jeu.
-    const t = pairs.length === 1 && title(spec) === 'Default' ? 'Build complet' : title(spec);
-    return { title: t, passives, unknownPassives: hashes.length - passives.length, skills: skillsOf(skills), items: itemsOf(items) };
+    const own = nameOf(spec);
+    const t = pairs.length === 1 && own === 'Default' ? 'Build complet' : link && pairs.filter((p) => nameOf(p.spec) === own).length > 1 ? `${own} {${link}}` : own;
+    // Deux étapes au même titre : « (2) », pareil dans le panneau et dans le nom du fichier.
+    let unique = t;
+    for (let i = 2; taken.has(unique.toLowerCase()); i++) unique = `${t} (${i})`;
+    taken.add(unique.toLowerCase());
+    return { title: unique, passives, unknownPassives: hashes.length - passives.length, skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)] };
   });
 
   // Compétence principale : le groupe n° mainSocketGroup (à partir de 1) du jeu de gemmes actif de PoB.
@@ -178,7 +235,7 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     ascendancyId: internal && internal !== 'nil' ? internal : bd.ascendancies[ascendancy],
     level: Number(b?.attrs.level) || 1,
     mainSkill: (mainGroup && skill(mainGroup)[0]?.gem.name) ?? '',
-    notes: kid(root, 'Notes')?.text.trim() ?? '',
+    notes: plain(kid(root, 'Notes')?.text ?? '').trim(),
     stages,
   };
 }
@@ -203,7 +260,7 @@ export function classOfItem(item: BuildItem, data: PatchData): BaseClass | undef
  */
 export function buildModIds(item: BuildItem, data: PatchData): string[] {
   const cls = classOfItem(item, data);
-  if (!cls) return [];
+  if (!cls || item.mixed) return [];
   const lines = new Set(item.mods.map(lineKey));
   const { normal, desecrated } = cls.pools;
   const ids = [...normal.prefixes, ...normal.suffixes, ...(desecrated?.prefixes ?? []), ...(desecrated?.suffixes ?? [])];
@@ -220,12 +277,17 @@ export function itemLines(item: BuildItem, lang: Lang): ItemLine[] {
     const fr = frLine(text, lang);
     return { text: fr ?? text, kind, translated: fr !== null };
   };
-  return [...item.implicits.map(line('implicit')), ...item.mods.map(line('mod')), ...item.optional.map(line('optional')), ...item.runes.map(line('rune'))];
+  // une phrase du jeu peut tenir sur deux lignes (« Passives in Radius of X can be Allocated / without being connected… »)
+  const phrases = (lines: string[]) => lines.flatMap((l, i) => {
+    const two = (k: number) => k >= 0 && k + 1 < lines.length && !frLine(lines[k]!, lang) && !!frLine(`${lines[k]}\n${lines[k + 1]}`, lang);
+    return two(i) ? [`${l}\n${lines[i + 1]}`] : two(i - 1) ? [] : [l];
+  });
+  return [...phrases(item.implicits).map(line('implicit')), ...phrases(item.mods).map(line('mod')), ...phrases(item.optional).map(line('optional')), ...phrases(item.runes).map(line('rune'))];
 }
 
 /**
  * Emplacement de PoB → emplacement du planificateur du jeu. Copie de PoB2 src/Data/InventorySlots.lua
- * (commit 601768bd105869618c3d6581b883e5d7aeec91b2, licence MIT ; fichier généré depuis les données du jeu, © GGG).
+ * (commit cce19dded62c037ef570ebbcb7080dc18adb83cb, licence MIT ; fichier généré depuis les données du jeu, © GGG).
  */
 export const INVENTORY_SLOTS: Record<string, { id: string; slot_x: number }> = {
   'Weapon 1': { id: 'Weapon1', slot_x: 0 },
@@ -242,12 +304,15 @@ export const INVENTORY_SLOTS: Record<string, { id: string; slot_x: number }> = {
   'Charm 1': { id: 'Flask1', slot_x: 2 },
   'Charm 2': { id: 'Flask1', slot_x: 3 },
   'Charm 3': { id: 'Flask1', slot_x: 4 },
+  'Charm 4': { id: 'Flask1', slot_x: 5 },
+  'Charm 5': { id: 'Flask1', slot_x: 6 },
+  'Charm 6': { id: 'Flask1', slot_x: 7 },
   'Weapon 1 Swap': { id: 'Weapon2', slot_x: 0 },
   'Weapon 2 Swap': { id: 'Offhand2', slot_x: 0 },
   'Trinket': { id: 'Trinket1', slot_x: 0 },
   'Ring 3': { id: 'Ring3', slot_x: 0 },
-  'Weapon3': { id: 'Weapon3', slot_x: 0 },
-  'Offhand3': { id: 'Offhand3', slot_x: 0 },
+  'Weapon 1 Set 3': { id: 'Weapon3', slot_x: 0 },
+  'Weapon 2 Set 3': { id: 'Offhand3', slot_x: 0 },
   'Body Armour': { id: 'BodyArmour1', slot_x: 0 },
 };
 
@@ -316,11 +381,20 @@ function interval(v: unknown): [number, number] | null {
 }
 
 /** Objet décrit en texte par l'auteur : base, puis « Stat Priority » avec des lignes « Required » / « Optional » numérotées. */
-function fileItem(x: Raw): BuildItem {
+function fileItem(x: Raw, lang: Lang): BuildItem {
   const lines = stripMarkup(str(x.additional_text) ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   const base = (lines[0] ?? '').replace(/\s*\([^()]*\bBase\)$/, '') || undefined; // « Kamasan Tiara (Int Base) »
   const unique = str(x.unique_name);
   const item: BuildItem = { slot: slotName(str(x.inventory_id) ?? '', Number(x.slot_x) || 0), rarity: 'normal', name: unique || base || '', base, implicits: [], mods: [], optional: [], runes: [] };
+  // Fichier exporté par PoB2 (BuildExportPoE2.lua ItemAdditionalText) : nom, base, puis toutes les lignes sans numéro.
+  if (lines.length > 1 && !lines.some((l) => /^\d+\.\s|^(Required|Optional|Stat Priority):?$/i.test(l))) {
+    const named = Object.values(lang.bases).includes(lines[1]!);
+    if (named) item.name = lines[0]!, item.base = lines[1]!;
+    item.mods = lines.slice(named ? 2 : 1);
+    item.mixed = true;
+    item.rarity = unique || (named && lang.uniques?.[item.name]) ? 'unique' : 'rare';
+    return item;
+  }
   let list = item.mods; // sans « Required » / « Optional » (flacons) : toutes les lignes sont visées
   for (const l of lines.slice(1)) {
     if (/^Optional:?$/i.test(l)) list = item.optional;
@@ -368,7 +442,7 @@ export function parseBuildFile(text: string, bd: BuildData, lang: Lang): Build &
         gem: gem(idOf(s)),
         supports: arr((s as Raw | null)?.support_skills).filter((u) => at(u, from)).map((u) => gem(idOf(u))),
       })),
-      items: slots.filter((x) => at(x, from) && typeof x === 'object' && x).map((x) => fileItem(x as Raw)),
+      items: slots.filter((x) => at(x, from) && typeof x === 'object' && x).map((x) => fileItem(x as Raw, lang)),
     };
   });
   const ascendancyId = str(j.ascendancy);

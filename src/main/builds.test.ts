@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { decodePob } from '../engine/build.ts';
 import { loadBuildData, loadLang } from '../engine/loadPatch.ts';
-import { buildFileName, importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles } from './builds.ts';
+import { buildFileName, importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, writtenFor } from './builds.ts';
 
 const bd = loadBuildData('0.5.0');
 const lang = loadLang('fr');
@@ -24,6 +24,11 @@ describe('presse-papiers : code ou lien de build', () => {
     expect(readClipboardBuild('https://poe2db.tw/pob/abc')).toEqual({ url: 'https://poe2db.tw/pob/abc/raw', site: 'poe2db' });
     expect(readClipboardBuild('https://pastebin.com/AbC12')).toEqual({ url: 'https://pastebin.com/raw/AbC12', site: 'pastebin', quiet: true });
     expect(readClipboardBuild('https://rentry.co/abc')).toEqual({ url: 'https://rentry.co/paste/abc/raw', site: 'rentry', quiet: true });
+  });
+  it('liens pob.codes, liens de profil pobb.in, et liens finissant par « ?… » ou « #… »', () => {
+    expect(readClipboardBuild('https://pob.codes/b/Ab_1-2?ref=x')).toEqual({ url: 'https://api.pob.codes/Ab_1-2/raw', site: 'pob.codes' });
+    expect(readClipboardBuild('https://pobb.in/u/auteur/mon-build')).toEqual({ url: 'https://pobb.in/pob/u/auteur/mon-build', site: 'pobb.in' });
+    expect(readClipboardBuild('https://pobb.in/Ab12#x')).toEqual({ url: 'https://pobb.in/pob/Ab12', site: 'pobb.in' });
   });
   it('code PoB collé', () => {
     const code = fixture('pob-titan-midnight.txt');
@@ -91,11 +96,16 @@ describe('fichiers du planificateur du jeu', () => {
     expect(r.refused).toEqual(['a.build']);
     expect(existsSync(join(d, 'a.build'))).toBe(true);
     expect(existsSync(join(d, 'c.build'))).toBe(false);
-    expect(Object.keys(r.written)).toEqual(['a.build']);
+    expect(r.written).toEqual({}); // plus à l'overlay : montré ensuite comme un fichier du joueur, au lieu de rester caché
+    expect(readPlannerFiles(d, r.written)).toEqual([{ file: 'a.build', text: 'modifié' }]);
   });
   it('dossier absent (jeu jamais lancé) : tout est refusé, sans erreur', () => {
     const r = writeBuildFiles(join(tmpdir(), 'overlay-builds-absent-xyz'), { 'a.build': '{}' }, {}, ['z.build']);
     expect(r).toEqual({ written: {}, refused: ['a.build', 'z.build'] });
+  });
+  it('fichiers écrits pour un build, même sous un ancien titre d\'étape ; pas ceux de son homonyme numéroté', () => {
+    const written = { 'Overlay - X (pobb.in) - Act 1.build': 'a', 'Overlay - X (pobb.in) - ^7Act 2.build': 'b', 'Overlay - X (pobb.in) (2) - Act 1.build': 'c' };
+    expect(writtenFor('X (pobb.in)', written)).toEqual(['Overlay - X (pobb.in) - Act 1.build', 'Overlay - X (pobb.in) - ^7Act 2.build']);
   });
   it('nom de fichier sans caractère interdit par Windows', () => {
     expect(buildFileName('Titan: Séisme', 'Act 2')).toBe('Overlay - Titan_ Séisme - Act 2.build');
