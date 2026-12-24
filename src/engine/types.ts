@@ -102,5 +102,7 @@ export interface GameEntry {
   stats?: Record<string, [number, number]>; varies?: true;
   /** Base d'armure, ou unique posé dessus : défenses de la base (itemstats.ts, Defence). Objet du build : sa qualité ; noDef : pièce d'armure dont la base est inconnue ou a plusieurs valeurs. */
   def?: [number, number, number, number]; quality?: number; noDef?: true;
+  /** Arme d'attaque : ce qu'elle frappe sans mods (itemstats.ts, WeaponBase). noDef vaut aussi pour elle. */
+  arm?: { ms: number; crit: number; dmg: Partial<Record<'Physical' | 'Fire' | 'Cold' | 'Lightning' | 'Chaos', [number, number]>> };
 }
 export interface GameData { source: string; terms: Record<string, [string, string]>; entries: GameEntry[] }

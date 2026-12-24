@@ -35,6 +35,38 @@ describe('chiffres comparables d’un objet', () => {
     }
     expect(checked).toBe(24);
   });
+  it('armes : les mêmes chiffres que ceux affichés par le jeu', () => {
+    const bases = loadGame('1.0.0').entries.filter((e) => e.kind === 'base');
+    // [base, qualité, mods, physiques min-max, élémentaires (moyenne), critique, attaques par seconde] : objet copié en jeu,
+    // pris dans les tests de Path of Building 2 (spec/System/TestItemParse_spec.lua, MIT)
+    const real: [string, number, string[], [number, number], number, number, number][] = [
+      ['Jagged Spear', 0, ['Adds 39 to 62 Fire Damage', 'Adds 9 to 14 Cold Damage', '+2.7% to Critical Hit Chance', '16% increased Attack Speed'], [33, 61], 62, 8.7, 1.74],
+    ];
+    for (const [name, q, lines, phys, ele, crit, aps] of real) {
+      const s = withQuality(itemStats(lines, { weapon: true, arm: bases.find((b) => b.en === name)!.arm }), q);
+      expect([s.aps![0], s.crit![0]], name).toEqual([aps, crit]);
+      expect(s.pdps![0], name).toBeCloseTo((phys[0] + phys[1]) / 2 * aps, 6);
+      expect(s.edps?.[0] ?? 0, name).toBeCloseTo(ele * aps, 6);
+      expect(s.dps![0], name).toBeCloseTo(s.pdps![0] + (s.edps?.[0] ?? 0), 6);
+    }
+    // une part de la base est de feu : le % de dégâts physiques ne la touche pas ; durée coupée à la milliseconde
+    const hammer = withQuality(itemStats(['100% increased Physical Damage'], { weapon: true, arm: { ms: 714, crit: 5, dmg: { Physical: [37, 61], Fire: [37, 61] } } }), 0);
+    expect([hammer.pdps![0] / hammer.aps![0], hammer.edps![0] / hammer.aps![0]].map(Math.round)).toEqual([98, 49]);
+    // qualité : (10 + 5) × 1,5 × 1,2 = 27 et (20 + 7) × 1,5 × 1,2 = 48,6 → 49 ; elle ne touche pas le froid
+    const club = withQuality(itemStats(['50% increased Physical Damage', 'Adds 5 to 7 Physical Damage', 'Adds 10 to 20 Cold Damage'], { weapon: true, arm: { ms: 1000, crit: 5, dmg: { Physical: [10, 20] } } }), 20);
+    expect([club.pdps, club.edps, club.dps]).toEqual([[38, 38], [15, 15], [53, 53]]);
+    expect(itemStats(['6% increased Attack Speed'], { weapon: true, arm: { ms: 800, crit: 5, dmg: {} } }).aps).toEqual([1.33, 1.33]);
+    // l'arc du joueur, copié en jeu (fixtures/arc-magique.txt) : 75-112, 1,20, 5 %
+    const bow = withQuality(itemStats(['63% increased Physical Damage'], { weapon: true, arm: bases.find((b) => b.name === 'Arc de milicien')!.arm }), 0);
+    expect([bow.pdps![0], bow.aps![0], bow.crit![0]].map((v) => Math.round(v * 100) / 100)).toEqual([112.2, 1.2, 5]);
+  });
+  it('armes : physique supprimé, critique fixé, base peu sûre', () => {
+    const all = loadGame('1.0.0').entries, u = (en: string) => all.find((e) => e.kind === 'unique' && e.en === en)!;
+    expect(u("Winter's Bite").stats!.pMin).toBeUndefined();
+    expect(u('Quecholli').stats!.crit).toEqual([100, 100]);
+    expect(all.find((e) => e.en === 'Flared Mace')!.arm).toBeUndefined();
+    expect(showDiff('dps', [-12.4, 30.6]) + showDiff('aps', [0.05, 0.05])).toBe('−12 à +31 Dégâts par seconde+0,05 Attaques par seconde');
+  });
   it('défenses : ligne propre à la pièce ou ligne globale', () => {
     const lines = ['50% increased Armour', '+10 to Armour', '20% increased maximum Energy Shield'];
     expect(withQuality(itemStats(lines, { base: [90, 0, 0, 0] }), 20)).toEqual({ armour: [180, 180], esPct: [20, 20] });

@@ -1,7 +1,7 @@
 // Vues des onglets Chercher et Théorie : ce que le panneau reçoit, à partir de game.json (src/engine/synergy.ts).
 import { THEMES, buildIndex, idea, makeSearch, partners, plain, type Link } from '../engine/synergy.ts';
 import { advice, flows, lost, ownedOf, pickAdvice, type Advice } from '../engine/mybuild.ts';
-import { compareStats, DEFENCES, isArmour, showDiff, withQuality } from '../engine/itemstats.ts';
+import { compareStats, DEFENCES, isArmour, isAttackWeapon, showDiff, withQuality } from '../engine/itemstats.ts';
 import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import type { BuildData, GameData, GameEntry } from '../engine/types.ts';
@@ -12,6 +12,8 @@ export interface Card { i: number; name: string; en: string; sub: string; kind: 
 /** Pourquoi : « from » donne le thème, « to » en profite, avec la ligne du jeu de chaque côté (vide : c'est le type même de la compétence). */
 export interface Why { theme: string; from: string; fromText: string; to: string; toText: string }
 export interface IdeaView { themes: string[]; pieces: (Hit & { text: string[]; reasons: Why[]; instead?: Loss[] })[] }
+/** Lignes d'arme qui changent les dégâts sans être dans les dégâts affichés sur l'arme. */
+export const EXTRA = /Rajoute|avec les Attaques|avec cette Arme (?:ont|Rajoutent)|Attaques? Améliorées? inflige|(?:Augmentation|Perte|Davantage) de(?:s| la)? ?Dégâts(?! Physiques$)|au Niveau de toutes les Aptitudes|N'inflige pas/i;
 /** Objet à enlever pour faire la place : ses lignes, l'écart des chiffres comparables (sign : perte, incertain, gain ; note : pourquoi il est incomplet), les compétences du build qu'il donne, et les thèmes dont il était la seule source dans le build. */
 export interface Loss { name: string; lines: string[]; only: { theme: string; want: string[] }[]; grants: string[]; diff: { text: string; sign: -1 | 0 | 1 }[]; note?: string }
 /** Idées pour le build suivi. skill : rang dans skills ; around : les mieux reliées de chaque sorte ; flows : ce que le build donne et utilise ; unknown : gemmes non reconnues. */
@@ -28,9 +30,15 @@ export function makeGame(data: GameData) {
   const swap = (from: GameEntry, to: GameEntry): Pick<Loss, 'diff' | 'note'> => {
     if ([from.en, to.en].includes("Kalandra's Touch")) return { diff: [], note: 'copie l’autre bague : pas de comparaison' };
     // même qualité des deux côtés : celle de l'objet porté (elle se remet sur le nouvel objet)
-    const blind = from.noDef || to.noDef, at = (e: GameEntry) => (isArmour(e.cls) ? withQuality(e.stats ?? {}, from.quality ?? 0) : e.stats ?? {});
-    const diff = compareStats(at(from), at(to)).filter((d) => !blind || !DEFENCES.some((k) => k === d.key)).map((d) => ({ text: showDiff(d.key, d.diff), sign: d.diff[0] >= 0 ? 1 as const : d.diff[1] <= 0 ? -1 as const : 0 as const }));
-    const notes = [...(blind ? ['base non reconnue : Armure, Évasion et Bouclier d’énergie non comparés'] : []), ...(to.varies ? ['cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées'] : [])];
+    const blind = from.noDef || to.noDef, at = (e: GameEntry) => (isArmour(e.cls) || isAttackWeapon(e.cls) ? withQuality(e.stats ?? {}, from.quality ?? 0) : e.stats ?? {});
+    const base: string[] = [...DEFENCES, 'dps', 'pdps', 'edps', 'cdps', 'aps', 'crit'], a = at(from), b = at(to);
+    // une seule sorte de dégâts des deux côtés : le total suffit
+    const kinds = ['pdps', 'edps', 'cdps'].filter((k) => a[k] || b[k]);
+    const diff = compareStats(a, b).filter((d) => !(blind && base.includes(d.key)) && !(kinds.length === 1 && d.key === kinds[0])).map((d) => ({ text: showDiff(d.key, d.diff), sign: d.diff[0] >= 0 ? 1 as const : d.diff[1] <= 0 ? -1 as const : 0 as const }));
+    const arms = isAttackWeapon(to.cls);
+    // ce que le jeu n'inclut pas dans les dégâts affichés sur l'arme : le dire, sinon l'écart trompe
+    const extra = arms ? [from, to].flatMap((e) => { const l = e.lines.map(plain).filter((t) => EXTRA.test(t)).slice(0, 5); return l.length ? [`Non compté sur ${plain(e.name)} : ${l.map((t) => `« ${t} »`).join(', ')}`] : []; }) : [];
+    const notes = [...(arms && from.cls !== to.cls ? ['ce n’est pas la même sorte d’arme'] : []), ...extra, ...(blind ? [isAttackWeapon(to.cls) ? 'valeurs de la base pas sûres : dégâts non comparés' : 'base non reconnue : Armure, Évasion et Bouclier d’énergie non comparés'] : []), ...(to.varies ? ['cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées'] : [])];
     return { diff, ...(notes.length ? { note: notes.join(' ; ') } : {}) };
   };
   return {

@@ -64,7 +64,7 @@ async function fromUnique() {
           <p v-else-if="!x.note" class="meta">Aucun chiffre comparable.</p>
           <p v-if="x.note" class="meta">{{ x.note }}</p>
         </div>
-        <p v-if="p.instead.some((x) => x.diff.length)" class="small meta">À qualité égale. Pas comptés : dégâts, runes et effets spéciaux.</p>
+        <p v-if="p.instead.some((x) => x.diff.length)" class="small meta">À qualité égale. Pas comptés : runes, dégâts des sorts et effets spéciaux.</p>
         <template v-for="x in p.instead" :key="`g${x.name}`"><p v-if="x.grants.length" class="small bad">Tu perdrais aussi {{ x.grants.length > 1 ? 'les compétences données' : 'la compétence donnée' }} par {{ x.name }} : {{ x.grants.join(', ') }}</p></template>
         <template v-for="x in p.instead" :key="x.name"><p v-for="l in x.only" :key="l.theme" class="small bad">{{ x.name }} est ta seule source trouvée de {{ l.theme }}, dont profite {{ few(l.want) }}</p></template>
         <details class="small"><summary>Ce que tu perdrais</summary>

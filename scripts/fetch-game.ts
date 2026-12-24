@@ -4,7 +4,7 @@
 // et la liste des gemmes et passifs réellement en jeu (RePoE exporte aussi ce qui n'est pas sorti).
 import { readFile, writeFile } from 'node:fs/promises';
 import { plain, readRoles, skillThemes, weaponsIn, slotOf } from '../src/engine/synergy.ts';
-import { isArmour, itemStats, type Defence } from '../src/engine/itemstats.ts';
+import { isArmour, isAttackWeapon, itemStats, type Defence, type WeaponBase } from '../src/engine/itemstats.ts';
 import type { GameEntry } from '../src/engine/types.ts';
 
 const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // repoe-fork/poe2, 24/12/2026 (« Export 1.0.1.2.2 »)
@@ -201,6 +201,23 @@ for (const b of Object.values<any>(bases)) if (isArmour(b.item_class) && b.relea
   defs.set(b.name, (defs.get(b.name) ?? new Map<string, Defence>()).set(d.join(), d));
 }
 const defOf = (name: string): Defence | undefined => { const d = defs.get(name); return d?.size === 1 ? [...d.values()][0] : undefined; };
+/** Armes : dégâts par sorte d'après Path of Building (RePoE met tout en physique, même la part de feu d'un « Molten Hammer »), durée d'attaque
+ * de RePoE (Path of Building l'arrondit). Rien si deux bases en jeu du même nom diffèrent. */
+const ARMS = ['axe', 'bow', 'claw', 'crossbow', 'dagger', 'flail', 'mace', 'quarterstaff', 'spear', 'sword', 'talisman'];
+/** Sources contredites par le jeu : 48-72 affiché en jeu le 23/12/2026, 36-54 dans RePoE et Path of Building. */
+const DOUBTFUL = new Set(['Flared Mace']);
+const armById = new Map<string, WeaponBase>(), armByName = new Map<string, Map<string, WeaponBase>>();
+for (const lua of await Promise.all(ARMS.map((f) => pob(`src/Data/Bases/${f}.lua`)))) for (const [, id, block] of lua.matchAll(/itemBases\["([^"]+)"\] = \{([\s\S]*?)\n\}/g)) {
+  const w = block!.match(/\n\tweapon = \{([^}]*)\}/)?.[1], b = bases[id!];
+  if (!w || !b?.properties.attack_time || b.release_state !== 'released' || DOUBTFUL.has(b.name)) continue;
+  const g = (k: string) => Number(w.match(new RegExp(`\\b${k} = ([\\d.]+)`))?.[1] ?? 0);
+  const dmg = Object.fromEntries((['Physical', 'Fire', 'Cold', 'Lightning', 'Chaos'] as const).filter((k) => g(`${k}Max`)).map((k) => [k, [g(`${k}Min`), g(`${k}Max`)]])) as WeaponBase['dmg'];
+  const a: WeaponBase = { ms: b.properties.attack_time, crit: g('CritChanceBase'), dmg };
+  armById.set(id!, a);
+  armByName.set(b.name, (armByName.get(b.name) ?? new Map<string, WeaponBase>()).set(JSON.stringify(a), a));
+}
+const armOf = (name: string): WeaponBase | undefined => { const d = armByName.get(name); return d?.size === 1 ? [...d.values()][0] : undefined; };
+console.log(`armes : ${armById.size} bases ; sans valeur sûre : ${[...armByName].filter(([, d]) => d.size > 1).map(([n]) => n).join(', ')}, ${[...DOUBTFUL].join(', ')}`);
 const uniqueInfo = new Map(Object.keys(uniques).map((k) => [uniques[k].name, { cls: uniques[k].item_class, fr: uniquesFr[k].name }]));
 const baseNames = new Set(Object.values<any>(bases).map((b) => b.name));
 const FIXED: Record<string, string> = { Corrupted: 'Corrompu', Mirrored: 'Reflété' };
@@ -247,11 +264,12 @@ for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.
   // la classe vient de la base : RePoE range les uniques sous « Mace » ou « Shield », sans dire à une ou deux mains
   const typeId = rest.map((l) => l.match(/^Base Type Id: (\S+)/)?.[1]).find((k) => k && bases[k]?.name === base); // tranche entre deux bases du même nom
   const keys = Object.keys(bases).filter((k) => bases[k].name === base), baseKey = typeId ?? keys.find((k) => bases[k].release_state === 'released') ?? keys[0], cls: string = baseKey ? bases[baseKey].item_class : info.cls;
-  const def = isArmour(cls) ? (typeId ? defence(bases[typeId]) : defOf(base)) : undefined, stats = itemStats(fixed, { weapon: slotOf(cls) === 'Arme', base: def });
+  const def = isArmour(cls) ? (typeId ? defence(bases[typeId]) : defOf(base)) : undefined, arm = isAttackWeapon(cls) ? (typeId ? armById.get(typeId) : armOf(base)) : undefined;
+  const stats = itemStats(fixed, { weapon: slotOf(cls) === 'Arme', base: def, arm });
   if (!baseKey) console.log(`base inconnue : ${en} (${base})`);
   add({
     kind: 'unique', name: info.fr || en!, en: en!, sub: `Unique · ${baseKey ? basesFr[baseKey].name : base} · ${className(cls)}`, pairs, slot: slotOf(cls), cls,
-    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}), ...(isArmour(cls) ? (def ? { def } : { noDef: true as const }) : {}),
+    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}), ...(isArmour(cls) ? (def ? { def } : { noDef: true as const }) : isAttackWeapon(cls) ? (arm ? { arm } : { noDef: true as const }) : {}),
   }, true);
 }
 console.log(`uniques : ${uniqueSeen.size}, ${found} lignes retrouvées dans les textes du jeu, ${lost} gardées en anglais ; sans texte : ${[...uniqueInfo.keys()].filter((n) => !uniqueSeen.has(n)).length}`);
@@ -305,7 +323,7 @@ for (const [k, b] of Object.entries<any>(bases)) {
   const p = b.properties, val: [string, any][] = [['Armure', p.armour?.max], ["Bouclier d'énergie", p.energy_shield?.max], ['Évasion', p.evasion?.max], ['Sauvegarde runique', p.ward?.max], ['Blocage', p.block && `${p.block} %`],
     ['Dégâts physiques', p.physical_damage_max && `${p.physical_damage_min}-${p.physical_damage_max}`], ['Coup critique', p.critical_strike_chance && `${p.critical_strike_chance / 100} %`], ['Attaques par seconde', p.attack_time && (1000 / p.attack_time).toFixed(2)]];
   const shown = val.filter(([, v]) => v).map(([n, v]) => `${n} : ${v}`).join(' · ');
-  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class, ...(isArmour(b.item_class) && defOf(b.name) ? { def: defOf(b.name) } : {}),
+  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class, ...(isArmour(b.item_class) && defOf(b.name) ? { def: defOf(b.name) } : {}), ...(isAttackWeapon(b.item_class) && armOf(b.name) ? { arm: armOf(b.name) } : {}),
     pairs: [...(shown ? [[`= ${shown}`, shown] as Pair] : []), ...b.implicits.filter((m: string) => mods[m]?.text).map((m: string): Pair => [mods[m].text, modsFr[m]?.text])] }, false);
 }
 const range = (t: string) => t.replace(/[+-]?\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#');
