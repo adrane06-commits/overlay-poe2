@@ -10,9 +10,6 @@ import type { Market } from '../../main/market.ts';
 import BuildTab from './BuildTab.vue';
 import SearchTab from './SearchTab.vue';
 import TheoryTab from './TheoryTab.vue';
-import VersusCard from './VersusCard.vue';
-import type { Copied } from '../../engine/copied.ts';
-import type { Versus } from '../../main/game.ts';
 
 // label : texte avec « # » (clé des mods voulus) ; shown : avec les plages de tous les paliers ; all : ces plages ; unknown : poids inconnu (D5)
 type ModInfo = { label: string; shown: string; all: number[][]; side: 'prefix' | 'suffix'; tiers?: Tier[]; unknown?: boolean; estimated?: boolean };
@@ -21,9 +18,9 @@ type Outcomes = { kind: VaalOutcome; p: number }[];
 type Vaal = { outcomes: Outcomes; enchants: { label: string }[] } | null;
 type View =
   | { error: string }
-  | { unique: UniqueItem; vaal: Vaal; trade: object; copied?: Copied }
+  | { unique: UniqueItem; vaal: Vaal; trade: object }
   | {
-    item: ParsedItem; copied?: Copied; itemClass: string; uses: OrbUse[]; essences: (EssenceUse & { en: string })[]; fluxes: { flux: Flux; results: Result[] }[]; mods: Record<string, ModInfo>;
+    item: ParsedItem; itemClass: string; uses: OrbUse[]; essences: (EssenceUse & { en: string })[]; fluxes: { flux: Flux; results: Result[] }[]; mods: Record<string, ModInfo>;
     // omens : mods profanés encore possibles avec chaque omen de désécration (null : pas sur cette classe)
     desecrations: (Desecration & { omens: Record<DesecrationOmen, string[] | null> })[];
     desecrationOmens: { id: DesecrationOmen; en: string; name: string }[];
@@ -334,17 +331,6 @@ const buildWant = ref<BuildWanted | null>(null);
 watch([() => ok.value?.itemClass, () => builds.value], async ([cls]) => {
   buildWant.value = cls ? await window.overlay.buildWanted(cls) : null;
 });
-// L'objet copié face à celui du build suivi (null : pas de build, ou rien à cet emplacement).
-const versus = ref<Versus | null>(null);
-watch([view, builds], async ([v]) => {
-  const c = v && 'copied' in v ? v.copied : undefined;
-  const found = c ? await window.overlay.gameVersus(JSON.parse(JSON.stringify(c))).catch(() => null) : null;
-  if (view.value === v) versus.value = found;
-});
-const versusText = computed(() => versus.value?.against.map((x) => {
-  const n = (s: number) => x.diff.filter((d) => d.sign === s).length;
-  return `face à ${x.name}, plus sur ${n(1)} chiffre${n(1) > 1 ? 's' : ''}, moins sur ${n(-1)}`;
-}).join(' ; '));
 function addBuildWanted() {
   const v = ok.value!;
   const known = new Set([...v.item.modIds.map((id) => v.mods[id]!.label), ...reachable.value.map((m) => m.label)]);
@@ -593,7 +579,6 @@ const choiceText = (c: Choice) => {
         Divine : chance que chaque valeur relancée soit plus haute qu'aujourd'hui, toutes les valeurs de la plage supposées aussi probables ; implicites relancés aussi d'après le texte de l'orbe <span class="nv">non vérifié</span>. Avec le Présage du Béni, la Divine ne relance que les implicites.
         Vaal : nouvelle valeur possible si l'orbe relance les valeurs, même hors de la plage.
       </p>
-      <VersusCard v-if="versus" :v="versus" />
     </template>
     <template v-else-if="ok">
       <p class="name">{{ ok.item.baseName }}</p>
@@ -607,7 +592,6 @@ const choiceText = (c: Choice) => {
       </ul>
       <p v-if="maxPerSide" class="meta">Préfixes {{ sideCount('prefix') }}/{{ maxPerSide }} · Suffixes {{ sideCount('suffix') }}/{{ maxPerSide }}</p>
       <p v-for="w in ok.item.warnings" :key="w" class="warn">Données différentes du jeu : {{ w }}</p>
-      <VersusCard v-if="versus" :v="versus" />
       <p class="meta"><a :href="ok.coe" target="_blank" title="Ouvre cet objet dans Craft of Exile (navigateur, site en anglais)">Ouvrir dans Craft of Exile</a></p>
     </template>
     </template>
@@ -631,7 +615,6 @@ const choiceText = (c: Choice) => {
         </div>
         <p v-if="compact && best && !reached" class="big">{{ best.c.approx ? '≈ ' : '' }}{{ pct(best.p) }}</p>
       </div>
-      <p v-if="versus" class="meta small">Ton build : <button class="link" title="Voir les chiffres dans l'onglet Objet" @click="tab = 'objet'">{{ versusText }}</button></p>
       <p v-if="reached" class="goal">
         Objectif atteint : cet objet a déjà {{ wanted.map((w) => ok!.item.shown[ok!.item.modIds.find((id) => ok!.mods[id]!.label === w)!] ?? shownOf(w)).join(' · ') }}<template v-if="maxPalier"> (palier {{ maxPalier }} ou meilleur)</template>. Plus besoin d'orbe pour ça.
       </p>

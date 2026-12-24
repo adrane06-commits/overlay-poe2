@@ -102,11 +102,6 @@ export function itemStats(lines: string[], { weapon = false, base, arm }: { weap
   }
   return out;
 }
-/** Pour chaque ligne : n'entre-t-elle dans aucun chiffre ? (La retirer ne change rien : effet spécial, bonus sous condition, dégâts des sorts…) */
-export function uncounted(lines: string[], opt: Parameters<typeof itemStats>[1]): boolean[] {
-  const all = JSON.stringify(itemStats(lines, opt));
-  return lines.map((_, i) => JSON.stringify(itemStats(lines.filter((_l, k) => k !== i), opt)) === all);
-}
 /** Les défenses d'une pièce d'armure, ou les dégâts d'une arme, à cette qualité, arrondis comme le jeu. */
 export function withQuality(stats: Stats, quality: number): Stats {
   const { pMin, pMax, ...out } = stats, at = (r: Range) => r.map((v) => Math.round(Math.round(v * (100 + quality) * 100) / 10000)) as Range;

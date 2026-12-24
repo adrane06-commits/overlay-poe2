@@ -11,7 +11,6 @@ import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines
 import { makeGame, type BuildAsk } from './game.ts';
 import { loadBuildData, loadGame, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, pairSearch, playSuite, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
-import { readCopied, type Copied } from '../engine/copied.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
 import { gemLevel, iconTags, menuOpen, onlyBest, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
 import { priceLabel } from '../engine/prices.ts';
@@ -84,7 +83,7 @@ function view(text: string) {
     const stack = parseStack(text, lang);
     if (stack) return { stack };
     const unique = parseUnique(text, lang);
-    if (unique) return { trade: tradeQuery(unique, data, lang), unique: { ...unique, baseName: fr(unique.baseName) }, copied: readCopied(text, unique.baseName, unique.name, true, lang), vaal: unique.corrupted || unique.locked ? null : vaalView(unique.baseName, true) };
+    if (unique) return { trade: tradeQuery(unique, data, lang), unique: { ...unique, baseName: fr(unique.baseName) }, vaal: unique.corrupted || unique.locked ? null : vaalView(unique.baseName, true) };
     const item = parseItem(text, data, lang);
     const uses = allOrbs(data, item);
     const essences = allEssences(data, item).map((e) => ({ ...e, name: fr(e.name), en: e.name }));
@@ -111,7 +110,7 @@ function view(text: string) {
     // Vaal : pas de résultats publiés pour un objet normal
     const vaal = item.corrupted || item.locked || item.rarity === 'normal' ? null : vaalView(item.baseName, false);
     const itemClass = data.classes.find((c) => c.id === item.classId)!.class; // « Boots » : clé des mods voulus retenus par le panneau
-    return { item: { ...item, baseName: fr(item.baseName) }, copied: readCopied(text, item.baseName, fr(item.baseName), false, lang), itemClass, uses, essences, fluxes, desecrations, desecrationOmens, mods, steps, unknown, estimated, vaal, trade: tradeQuery(item, data, lang), coe: COE + encodeURIComponent(item.english) };
+    return { item: { ...item, baseName: fr(item.baseName) }, itemClass, uses, essences, fluxes, desecrations, desecrationOmens, mods, steps, unknown, estimated, vaal, trade: tradeQuery(item, data, lang), coe: COE + encodeURIComponent(item.english) };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -696,11 +695,6 @@ else app.whenReady().then(async () => {
   ipcMain.handle('game-build', (_e, opt: BuildAsk) => {
     const b = allBuilds().list.find((x) => x.key === stored.current), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
     return stage ? theGame().buildIdea(b.name, b.build, stage, bd, lang, opt) : null;
-  });
-  // L'objet copié face à celui du build suivi, au même emplacement.
-  ipcMain.handle('game-versus', (_e, c: Copied) => {
-    const b = allBuilds().list.find((x) => x.key === stored.current), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
-    return stage ? theGame().versus(b.name, b.build, stage, bd, lang, c) : null;
   });
   ipcMain.on('build-delete', (_e, key: unknown) => {
     const s = stored.builds.find((b) => b.key === key);

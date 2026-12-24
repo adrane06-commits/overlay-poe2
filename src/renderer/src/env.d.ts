@@ -52,7 +52,6 @@ interface Window {
     gameEntry(i: number): Promise<import('../../main/game.ts').Card | null>;
     gameIdea(opt: { start?: number; theme?: string; seed: number }): Promise<import('../../main/game.ts').IdeaView | null>;
     gameBuild(opt: import('../../main/game.ts').BuildAsk): Promise<import('../../main/game.ts').BuildIdea | null>;
-    gameVersus(copied: import('../../engine/copied.ts').Copied): Promise<import('../../main/game.ts').Versus | null>;
     gamePartners(i: number): Promise<import('../../main/game.ts').Hit[]>;
     gameFind(name: string): Promise<number | null>;
     hide(): void;
