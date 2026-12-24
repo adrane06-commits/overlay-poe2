@@ -1,7 +1,7 @@
 // Vues des onglets Chercher et Théorie : ce que le panneau reçoit, à partir de game.json (src/engine/synergy.ts).
 import { THEMES, buildIndex, idea, makeSearch, partners, plain, type Link } from '../engine/synergy.ts';
 import { advice, flows, lost, ownedOf, pickAdvice, type Advice } from '../engine/mybuild.ts';
-import { compareStats, showDiff } from '../engine/itemstats.ts';
+import { compareStats, DEFENCES, isArmour, showDiff, withQuality } from '../engine/itemstats.ts';
 import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import type { BuildData, GameData, GameEntry } from '../engine/types.ts';
@@ -27,8 +27,11 @@ export function makeGame(data: GameData) {
   /** Passer d'un objet du build à un unique : l'écart, chiffre par chiffre. */
   const swap = (from: GameEntry, to: GameEntry): Pick<Loss, 'diff' | 'note'> => {
     if ([from.en, to.en].includes("Kalandra's Touch")) return { diff: [], note: 'copie l’autre bague : pas de comparaison' };
-    const diff = compareStats(from.stats ?? {}, to.stats ?? {}).map((d) => ({ text: showDiff(d.key, d.diff), sign: d.diff[0] >= 0 ? 1 as const : d.diff[1] <= 0 ? -1 as const : 0 as const }));
-    return { diff, ...(to.varies ? { note: 'cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées' } : {}) };
+    // même qualité des deux côtés : celle de l'objet porté (elle se remet sur le nouvel objet)
+    const blind = from.noDef || to.noDef, at = (e: GameEntry) => (isArmour(e.cls) ? withQuality(e.stats ?? {}, from.quality ?? 0) : e.stats ?? {});
+    const diff = compareStats(at(from), at(to)).filter((d) => !blind || !DEFENCES.some((k) => k === d.key)).map((d) => ({ text: showDiff(d.key, d.diff), sign: d.diff[0] >= 0 ? 1 as const : d.diff[1] <= 0 ? -1 as const : 0 as const }));
+    const notes = [...(blind ? ['base non reconnue : Armure, Évasion et Bouclier d’énergie non comparés'] : []), ...(to.varies ? ['cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées'] : [])];
+    return { diff, ...(notes.length ? { note: notes.join(' ; ') } : {}) };
   };
   return {
     search(query: string, kind: string): Hits {

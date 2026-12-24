@@ -16,7 +16,7 @@ export interface BuildSkill { gem: BuildGem; supports: BuildGem[] }
  * « Optional » d'un fichier .build de site (mods souhaités mais pas visés) ; mixed : implicites et runes sont mêlés aux mods ;
  * note : mot de l'auteur sur cet emplacement.
  */
-export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; mixed?: true; note?: string }
+export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; quality?: number; mixed?: true; note?: string }
 export type Attribute = 'Force' | 'Dextérité' | 'Intelligence';
 /** Une étape du build (un « loadout » de PoB) ; attribute : choix de l'auteur sur un passif d'attribut ; unknownPassives : passifs absents de nos données (arbre d'une autre version) ; tree : version de l'arbre dans PoB (« 0.5 »). */
 export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3; attribute?: Attribute; note?: string }[]; unknownPassives: number; tree?: string; skills: BuildSkill[]; items: BuildItem[] }
@@ -116,6 +116,8 @@ export function parsePobItem(text: string, slot: string): BuildItem {
   const item: BuildItem = { slot, rarity, name, base, implicits: [], mods: [], optional: [], runes: [] };
   const start = lines.findIndex((l) => /^Implicits:\s*\d+$/.test(l));
   if (start < 0) return item;
+  const quality = lines.slice(0, start).map((l) => l.match(/^Quality:\s*\+?(\d+)/)?.[1]).find(Boolean);
+  if (Number(quality)) item.quality = Number(quality);
   const implicitCount = Number(lines[start]!.match(/\d+/)![0]);
   const times = lineCounter(lines.slice(0, start));
   lines.slice(start + 1).forEach((line, k) => {

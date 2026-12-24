@@ -4,7 +4,7 @@
 // et la liste des gemmes et passifs réellement en jeu (RePoE exporte aussi ce qui n'est pas sorti).
 import { readFile, writeFile } from 'node:fs/promises';
 import { plain, readRoles, skillThemes, weaponsIn, slotOf } from '../src/engine/synergy.ts';
-import { itemStats } from '../src/engine/itemstats.ts';
+import { isArmour, itemStats, type Defence } from '../src/engine/itemstats.ts';
 import type { GameEntry } from '../src/engine/types.ts';
 
 const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // repoe-fork/poe2, 24/12/2026 (« Export 1.0.1.2.2 »)
@@ -193,6 +193,14 @@ console.log(`petits passifs : ${small.size} fiches pour ${smallChecked} points, 
 console.log(`passifs : ${checked - wrong.length + smallWrong} textes identiques à Path of Building sur ${checked}`);
 if (process.env.VOIR) console.log(wrong.join('\n'));
 
+/** Défenses d'une base d'armure ; rien si plusieurs bases en jeu portent ce nom avec des valeurs différentes. */
+const defence = (b: any) => ['armour', 'evasion', 'energy_shield', 'ward'].map((k) => b.properties[k]?.max ?? 0) as Defence;
+const defs = new Map<string, Map<string, Defence>>();
+for (const b of Object.values<any>(bases)) if (isArmour(b.item_class) && b.release_state === 'released') {
+  const d = defence(b);
+  defs.set(b.name, (defs.get(b.name) ?? new Map<string, Defence>()).set(d.join(), d));
+}
+const defOf = (name: string): Defence | undefined => { const d = defs.get(name); return d?.size === 1 ? [...d.values()][0] : undefined; };
 const uniqueInfo = new Map(Object.keys(uniques).map((k) => [uniques[k].name, { cls: uniques[k].item_class, fr: uniquesFr[k].name }]));
 const baseNames = new Set(Object.values<any>(bases).map((b) => b.name));
 const FIXED: Record<string, string> = { Corrupted: 'Corrompu', Mirrored: 'Reflété' };
@@ -237,12 +245,13 @@ for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.
   }
   if (pairs.length > 30) pairs.splice(12, Infinity, [`… and ${pairs.length - 12} other possible lines`, `… et ${pairs.length - 12} autres lignes possibles`]);
   // la classe vient de la base : RePoE range les uniques sous « Mace » ou « Shield », sans dire à une ou deux mains
-  const keys = Object.keys(bases).filter((k) => bases[k].name === base), baseKey = keys.find((k) => bases[k].release_state === 'released') ?? keys[0], cls: string = baseKey ? bases[baseKey].item_class : info.cls;
-  const stats = itemStats(fixed, slotOf(cls) === 'Arme');
+  const typeId = rest.map((l) => l.match(/^Base Type Id: (\S+)/)?.[1]).find((k) => k && bases[k]?.name === base); // tranche entre deux bases du même nom
+  const keys = Object.keys(bases).filter((k) => bases[k].name === base), baseKey = typeId ?? keys.find((k) => bases[k].release_state === 'released') ?? keys[0], cls: string = baseKey ? bases[baseKey].item_class : info.cls;
+  const def = isArmour(cls) ? (typeId ? defence(bases[typeId]) : defOf(base)) : undefined, stats = itemStats(fixed, { weapon: slotOf(cls) === 'Arme', base: def });
   if (!baseKey) console.log(`base inconnue : ${en} (${base})`);
   add({
     kind: 'unique', name: info.fr || en!, en: en!, sub: `Unique · ${baseKey ? basesFr[baseKey].name : base} · ${className(cls)}`, pairs, slot: slotOf(cls), cls,
-    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}),
+    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}), ...(isArmour(cls) ? (def ? { def } : { noDef: true as const }) : {}),
   }, true);
 }
 console.log(`uniques : ${uniqueSeen.size}, ${found} lignes retrouvées dans les textes du jeu, ${lost} gardées en anglais ; sans texte : ${[...uniqueInfo.keys()].filter((n) => !uniqueSeen.has(n)).length}`);
@@ -296,7 +305,7 @@ for (const [k, b] of Object.entries<any>(bases)) {
   const p = b.properties, val: [string, any][] = [['Armure', p.armour?.max], ["Bouclier d'énergie", p.energy_shield?.max], ['Évasion', p.evasion?.max], ['Sauvegarde runique', p.ward?.max], ['Blocage', p.block && `${p.block} %`],
     ['Dégâts physiques', p.physical_damage_max && `${p.physical_damage_min}-${p.physical_damage_max}`], ['Coup critique', p.critical_strike_chance && `${p.critical_strike_chance / 100} %`], ['Attaques par seconde', p.attack_time && (1000 / p.attack_time).toFixed(2)]];
   const shown = val.filter(([, v]) => v).map(([n, v]) => `${n} : ${v}`).join(' · ');
-  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class,
+  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class, ...(isArmour(b.item_class) && defOf(b.name) ? { def: defOf(b.name) } : {}),
     pairs: [...(shown ? [[`= ${shown}`, shown] as Pair] : []), ...b.implicits.filter((m: string) => mods[m]?.text).map((m: string): Pair => [mods[m].text, modsFr[m]?.text])] }, false);
 }
 const range = (t: string) => t.replace(/[+-]?\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#');
