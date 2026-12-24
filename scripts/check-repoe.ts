@@ -5,7 +5,7 @@ import { loadPatch } from '../src/engine/loadPatch.ts';
 
 type RepoeMod = { domain: string; generation_type: string; name: string; required_level: number; stats: { id: string; min: number; max: number }[] };
 
-const res = await fetch('https://repoe-fork.github.io/poe2/mods.min.json');
+const res = await fetch('https://raw.githubusercontent.com/repoe-fork/poe2/master/data/mods.json');
 if (!res.ok) throw new Error(`RePoE : HTTP ${res.status}`);
 const repoe = Object.values((await res.json()) as Record<string, RepoeMod>).filter((m) => m.domain === 'item');
 const key = (name: string, side: string, stats: string[]) => `${name}|${side}|${[...stats].sort().join(',')}`;

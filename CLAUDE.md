@@ -44,7 +44,7 @@ Inspiration : Craft of Exile (beta.craftofexile.com/?game=poe2), avec son calcul
 2. poe2db.tw pour recouper et lire. Pas de scraping massif.
 3. Secours : poe-dat-export (npm) pour extraire les tables du jeu.
 Les effets des orbes (ce que fait chaque monnaie, omens, désécration, forces Basic/Greater/Perfect, etc.) ne sont probablement pas tous dans ces JSON. Les décrire dans des fichiers de règles versionnés par patch (data/patches/<patch>/), avec la source de chaque règle.
-Patch courant au 22/12/2026 : 1.0.0, fichiers du jeu 1.0.0.5.3 (sortie complète le 11/12/2026, ligue Conquerors of Wraeclast). Données dans data/patches/1.0.0 ; data/patches/0.5.0 reste figé pour les tests (INCERTITUDES D6). Les données changent à chaque patch : prévoir un script de mise à jour des données et une CI.
+Patch courant au 24/12/2026 : 1.0.1, fichiers du jeu 1.0.1.2.2 (sortie complète le 11/12/2026, ligue Conquerors of Wraeclast). Données dans data/patches/1.0.0 ; data/patches/0.5.0 reste figé pour les tests (INCERTITUDES D6). Les données changent à chaque patch : prévoir un script de mise à jour des données et une CI.
 
 ## Règles de calcul à modéliser (à vérifier, d'après POE2_HTC)
 Probabilité d'un mod = poids du mod / somme des poids des mods éligibles. Éligibilité : base et tags de l'objet, niveau d'objet, emplacement préfixe/suffixe libre, famille de mod déjà présente, mods fracturés, limites de slots, transitions de rareté, force de l'orbe, omens, essences, désécration. Chaque règle est documentée avec sa source.

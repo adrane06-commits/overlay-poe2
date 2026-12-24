@@ -8,7 +8,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { loadLang, loadPatch } from '../src/engine/loadPatch.ts';
 
-const REPOE_COMMIT = '789d4e61846b0926a1ceb3c53b8d91ad9c3f730a'; // même commit que scripts/fetch-data.ts (jeu 1.0.0.5.3)
+const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // même commit que scripts/fetch-data.ts (jeu 1.0.1.2.2)
 const get = async (url: string) => {
   const res = await fetch(url, { headers: { 'User-Agent': 'overlay-poe2-data/1.0' } });
   if (!res.ok) throw new Error(`${url} : HTTP ${res.status}`);

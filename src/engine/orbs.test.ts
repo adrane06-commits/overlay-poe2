@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLang, loadPatch } from './loadPatch.ts';
-import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierChance, tierShares, type Result, checkedStep, drain, playSuite, type Step, type Orb } from './orbs.ts';
+import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, unknownWeight, fractureChances, modChances, modWeight, orbSteps, tierChance, tierShares, type Result, checkedStep, drain, playSuite, type Step, type Orb } from './orbs.ts';
 import { parseItem } from './parseItem.ts';
 import type { Item } from './types.ts';
 
@@ -481,14 +481,23 @@ describe('données 1.0.0', () => {
   });
   it('poids estimés par POE2_HTC repérés, poids publiés non', () => {
     const mods = [...d10.mods.values()].filter((m) => m.source === 'normal');
-    expect(mods.some((m) => m.id.startsWith('Daggers/') && estimatedWeight(m))).toBe(true);
-    expect(mods.filter((m) => m.id.startsWith('Rings/')).some(estimatedWeight)).toBe(false);
+    const estimated = (cls: string) => mods.filter((m) => m.id.startsWith(`${cls}/`) && estimatedWeight(m)).map((m) => m.id.split('/')[1]!).sort();
+    expect(estimated('OneHand_Swords').length).toBeGreaterThan(20);
+    expect(estimated('Daggers')).toEqual([]); // publiés par poe2db depuis
+    // 1.0.1 : poids de poe2db (500, 1000) corrigés d'après les notes de patch (« roughly 50% more often », « 20% less often »)
+    expect(estimated('Rings')).toEqual(['ColdDamagePercentage', 'FireDamagePercentage', 'IncreasedChaosDamage', 'LifeRegeneration', 'LightningDamagePercentage']);
+    expect(['FireDamagePercentage', 'LifeRegeneration'].map((m) => d10.mods.get(`Rings/${m}`)!.tiers[0]!.weight)).toEqual([750, 800]);
+  });
+  it('chiffres de Craft of Exile (repris par POE2_HTC) : jamais dans nos données, le poids reste inconnu', () => {
+    const all = [...d10.mods.values()];
+    expect(all.flatMap((m) => m.tiers).filter((t) => t.weightSource === 'craft-of-exile')).toEqual([]);
+    for (const id of ['Rings/IncreasedCastSpeed', 'Amulets/IncreasedCastSpeed', 'Gloves_int/CriticalStrikeChance']) expect(unknownWeight(d10.mods.get(id)!), id).toBe(true);
   });
   it('mods profanés que le jeu interdit sur la classe retirés (parade sur un Pavois), gardés ailleurs', () => {
     const pool = (id: string) => [...cls(id)!.pools.desecrated!.prefixes, ...cls(id)!.pools.desecrated!.suffixes];
     expect(pool('Tower_Shields')).not.toContain('Tower_Shields/Desecrated_ParriedDebuff');
     expect(pool('Crest_Shields')).not.toContain('Crest_Shields/Desecrated_ParriedDebuff');
-    expect(pool('Crest_Shields')).toContain('Crest_Shields/Desecrated_EnergyShieldRechargeRateIfBlockedRecently'); // base Force/Int
+    expect(pool('Crest_Shields')).toContain('Crest_Shields/AbyssModShieldKurgalSuffixEnergyShieldRechargeRateBlockedRecently'); // base Force/Int ; id du jeu depuis la 1.0.1
   });
   it('Flux (1.0) : un seul mod de résistance d’un autre élément, au hasard, devient celui du Flux', () => {
     const ring: Item = { classId: 'Rings', ilvl: 80, rarity: 'rare', corrupted: false, modIds: ['Rings/FireResistance', 'Rings/LightningResistance', 'Rings/IncreasedLife'], levels: { 'Rings/FireResistance': 82 } };

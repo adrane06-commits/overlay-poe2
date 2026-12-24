@@ -6,9 +6,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 // Versions figées : les sources changent sans changer de numéro de patch (0.5.0/mods.json a changé 16 fois).
 // Pour passer à des données plus récentes : remplacer le commit, relancer, relire le diff git, relancer les tests.
 // essences_extra.json (écrit à part, depuis poe2db 0.5, repris pour la 1.0.0) complète les essences de ce commit : à revoir si on le change (INCERTITUDES D3).
-const HTC_COMMIT = 'edfe733f2d7fdcda5b2cceb52b52abe94b0d8c02'; // Dboire9/POE2_HTC, branche beta, 22/12/2026 (mods de rune séparés, poids toujours en partie estimés)
+const HTC_COMMIT = 'c2dd71e7b6ecc3d68965b5f5c84641f0348d3b33'; // Dboire9/POE2_HTC, branche beta, 24/12/2026 (jeu 1.0.1, poids toujours en partie estimés)
 const EE2_COMMIT = '153d8ecf23a97d9e053d5af62962456b66f603e9'; // Kvan7/Exiled-Exchange-2, 17/12/2026 (données 1.0)
-const REPOE_COMMIT = '789d4e61846b0926a1ceb3c53b8d91ad9c3f730a'; // repoe-fork/poe2, 22/12/2026 (« Export 1.0.0.5.3 »)
+const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // repoe-fork/poe2, 24/12/2026 (« Export 1.0.1.2.2 »)
 
 async function get(url: string): Promise<string> {
   const res = await fetch(url);
@@ -24,6 +24,15 @@ await mkdir(dir, { recursive: true });
 for (const file of ['mods.json', 'base_items.json', 'essences.json']) {
   const json = JSON.parse(await get(`${base}/${file}`)); // échoue si ce n'est pas du JSON valide
   if (json.patch !== patch) throw new Error(`${file} : patch ${json.patch}, attendu ${patch}`);
+  if (file === 'mods.json') for (const mod of Object.values(json.mods) as any[]) for (const t of mod.tiers) {
+    // Poids que poe2db ne donne pas et que POE2_HTC prend depuis le 24/12/2026 à Craft of Exile : pas repris (CLAUDE.md, règle 2 ;
+    // INCERTITUDES D5), ils restent inconnus. La Vitesse d'incantation en part aussi (« patch-notes » = chiffre de CoE × 1,25).
+    if (t.weightSource === 'craft-of-exile' || (t.weightSource?.startsWith('patch-notes') && mod.id.endsWith('/IncreasedCastSpeed'))) {
+      t.weight = 1;
+      t.weightSource = 'placeholder:craft-of-exile';
+    }
+    t.name = t.name?.replace(/, tier \d+$/, ''); // ajouté par POE2_HTC aux mods de rune : absent du texte du jeu
+  }
   await writeFile(new URL(file, dir), JSON.stringify(json));
   console.log(`${file} : ${json.count ?? '?'} entrées (généré ${json.generated})`);
 }
@@ -109,10 +118,6 @@ for (const text of texts) {
   const ids = enIds.get(enNorm(text)) ?? text.split('\n').map((l) => enIds.get(enNorm(l))).flatMap((x) => x ?? [undefined]);
   if (ids.every(Boolean)) byText[text] = [...new Set(ids as string[])];
 }
-await writeFile(new URL('stats_by_text.json', dir), JSON.stringify({
-  source: `textes anglais de https://github.com/Kvan7/Exiled-Exchange-2/tree/${EE2_COMMIT}/renderer/public/data/en (MIT)`,
-  stats: byText,
-}));
 // Texte anglais → texte français au même rang dans EE2 : la forme exacte d'une ligne de mod (« reduced » → « Réduction »,
 // « faster » → « plus rapide »), quel que soit le signe gardé par nos données. Si les deux listes diffèrent (« Slowing Potency » :
 // 2 textes anglais, 4 français) ou n'ont pas la même marque « negate » à ce rang, le premier texte français qui a la même marque.
@@ -135,6 +140,23 @@ for (const [id, list] of enMatchers) {
 // Pas pour les mods de craft : leur texte est vérifié sur de vrais objets, et une même phrase anglaise y couvre plusieurs stats.
 const repoe = async (file: string): Promise<Record<string, any>> => JSON.parse(await get(`https://raw.githubusercontent.com/repoe-fork/poe2/${REPOE_COMMIT}/data/${file}`));
 const strip = (t: string) => t.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1'); // « [Resistances|Fire Resistance] » → « Fire Resistance »
+// Mod d'essence trop récent pour EE2 (essence Sanguar, 1.0.1) : ids de stats et texte français des fichiers du jeu, même texte anglais.
+const [modsEn, modsFr] = [await repoe('mods.json'), await repoe('French/mods.json')];
+const plainMod = (t: string) => strip(t).replace(/\u00a0/g, ' ').replace(/[+-]?\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#');
+const byGameText = new Map(Object.entries(modsEn).filter(([, m]) => m.text && m.stats.length).map(([k, m]) => [plainMod(m.text), k]));
+for (const text of texts) {
+  const key = !byText[text] && byGameText.get(text);
+  if (!key) continue;
+  const ids: string[] = modsEn[key].stats.map((x: any) => x.id), fr = plainMod(modsFr[key]?.text ?? '');
+  byText[text] = ids;
+  if (fr && !stats[fr]) stats[fr] = ids;
+  if (fr) en[text] ??= fr;
+  console.log(`relié par les fichiers du jeu : ${fr.replace(/\n/g, ' / ')}`);
+}
+await writeFile(new URL('stats_by_text.json', dir), JSON.stringify({
+  source: `textes anglais de https://github.com/Kvan7/Exiled-Exchange-2/tree/${EE2_COMMIT}/renderer/public/data/en (MIT)`,
+  stats: byText,
+}));
 const gameText = (t: string) => enNorm(strip(t).replace(/\u00a0/g, ' ').replace(/\{\d+[^}]*\}/g, '#'));
 const holes = (t: string) => [...t.matchAll(/\{(\d+)/g)].map((m) => m[1]).join();
 const [descEn, descFr] = (await Promise.all(['', 'French/'].map((d) => repoe(`${d}stat_translations/stat_descriptions.json`)))) as [any[], any[]];
@@ -194,7 +216,7 @@ for (const [id, b] of Object.entries(basesEn)) {
 }
 console.log(`fr.json : ${basesAdded} noms de bases ajoutés d'après les fichiers du jeu`);
 const frFile = new URL('fr.json', langDir);
-await writeFile(frFile, JSON.stringify({ ...JSON.parse(await readFile(frFile, 'utf8')), bases, gems, en }));
+await writeFile(frFile, JSON.stringify({ ...JSON.parse(await readFile(frFile, 'utf8')), bases, gems, stats, en }));
 console.log(`fr.json : ${Object.keys(en).length} textes anglais traduits`);
 console.log(`stats_by_text.json : ${Object.keys(byText).length} textes de mods profanés ou d'essence reliés sur ${texts.size}`);
 
@@ -206,7 +228,7 @@ const repoeBases = Object.values(basesEn);
 for (const b of repoeBases) {
   if (b.domain === 'item' && b.release_state === 'released' && known.has(b.name)) corrBases[b.name] ??= { cls: b.item_class, tags: b.tags };
 }
-const repoeMods = Object.entries(await repoe('mods.json'));
+const repoeMods = Object.entries(modsEn);
 const enchants = repoeMods.filter(([, m]) => m.domain === 'item' && m.generation_type === 'corrupted').map(([id, m]) => ({
   id,
   text: strip(m.text),

@@ -28,6 +28,7 @@ describe("recherche du site d'échange", () => {
   });
   it("presque chaque stat des mods tirés au hasard a son id sur le site (sauf les maximums de « # à # »)", () => {
     const stats = new Set([...data.mods.values()].filter((m) => m.source === 'normal').flatMap((m) => m.tiers.flatMap((t) => t.stats)));
-    expect([...stats].filter((s) => !fr.trade![s] && !s.includes('maximum'))).toEqual([]);
+    // « Rareté des Monstres d'Expédition » (tablette) : le site range le mod sous son autre stat
+    expect([...stats].filter((s) => !fr.trade![s] && !s.includes('maximum'))).toEqual(['expedition_elite_pack_size_+%']);
   });
 });

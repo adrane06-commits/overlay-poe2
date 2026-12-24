@@ -311,8 +311,21 @@ describe('lecture, données 1.0', () => {
   it('toute base de craft qui a un nom français dans le jeu est reconnue', () => {
     const missing = [...new Set(d10.classes.flatMap((c) => c.bases))].filter((b) => !frName(b));
     // sans nom français, ou même nom qu'une autre base de la même classe (« Arc de protecteur »), ou dans deux classes (Energy Blade)
-    expect(missing.sort()).toEqual(['Chain Vestments', 'Energy Blade', 'Fine Bracers', 'Flanged Mace', 'Primordial Blade', 'Protector Bow', 'Runeforged Fine Bracers', 'Taut Crossbow', 'Temporal Blade']);
+    expect(missing.sort()).toEqual(['Chain Vestments', 'Energy Blade', 'Fine Bracers', 'Flanged Mace', 'Protector Bow', 'Runeforged Fine Bracers', 'Runemastered Reefsteel Greaves', 'Taut Crossbow']);
     expect(parseItem(rare('Gantelets antiques', '{ Préfixe : « Test » (Palier : 1) }', `+${d10.mods.get('Gloves_str_dex/IncreasedLife')!.tiers.at(-1)!.ranges[0]!.join('(').replace('(', `(${d10.mods.get('Gloves_str_dex/IncreasedLife')!.tiers.at(-1)!.ranges[0]![0]}-`)}) de Vie maximale`), d10, fr).classId).toBe('Gloves_str_dex');
+  });
+
+  it('1.0.1 : nouveaux paliers (dégâts élémentaires des bagues) et essences Sanguar lus sans écart', () => {
+    const base = (cls: string) => frName(d10.classes.find((c) => c.id === cls)!.bases.find(frName)!);
+    const read = (cls: string, head: string, line: string) => parseItem(rare(base(cls), head, line), d10, fr);
+    expect(read('Rings', '{ Préfixe : « Test » (Palier : 6) }', "13(12-14)% d'Augmentation des Dégâts de Feu")).toMatchObject({ modIds: ['Rings/FireDamagePercentage'], warnings: [] });
+    // bague tombée avant la 1.0.1 : elle garde ses anciennes valeurs ; lue au bon palier, avec l'écart signalé
+    const old = read('Rings', '{ Préfixe : « Test » (Palier : 6) }', "10(8-12)% d'Augmentation des Dégâts de Feu");
+    expect([old.modIds, old.warnings.length, old.levels]).toEqual([['Rings/FireDamagePercentage'], 1, { 'Rings/FireDamagePercentage': d10.mods.get('Rings/FireDamagePercentage')!.tiers[0]!.ilvl }]);
+    const head = "{ Suffixe : « de l'Essence » }";
+    expect(read('Bows', head, 'Les Touches critiques avec cette Arme infligent un montant de Sang corrompu\néquivalent à 25(21-27)% des Dégâts infligés au Toucher')).toMatchObject({ modIds: ['Bows/PerfectEssence_CorruptedBloodFromAmbush'], warnings: [] });
+    expect(read('Wands', head, 'Empowered Spells inflict Corrupted Blood on\nHit equal to 25(20-30)% of Damage Dealt').modIds[0]).toMatch(/PerfectEssence_CorruptedBloodFromAmbush$/);
+    expect(read('Boots_dex_int', head, 'Les Aptitudes de Créatures temporaires ont +1 à leur Limite de Créatures invoquées').modIds).toEqual(['Boots_dex_int/PerfectEssence_TemporaryMinionLimit']);
   });
 
   it('noms d’Exiled Exchange 2 avec une espace en trop : reconnus (arc runeforgé, noyaux d’âme)', () => {

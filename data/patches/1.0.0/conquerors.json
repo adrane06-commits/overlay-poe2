@@ -1,5 +1,5 @@
 {
- "source": "https://github.com/repoe-fork/poe2/tree/789d4e61846b0926a1ceb3c53b8d91ad9c3f730a/data (mods.json) ; textes : site d'échange officiel, 2026-12-14",
+ "source": "https://github.com/repoe-fork/poe2/tree/a81cb43314612d1f577f0ad08f413cc8a6f92f64/data (mods.json) ; textes : site d'échange officiel, 2026-12-14",
  "classes": {
   "Rings": [
    {
@@ -153,8 +153,10 @@
    {
     "id": "Amulets/ConquerorsAmuletUnleash1",
     "type": "suffix",
-    "family": "ConquerorsAmuletUnleash1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_maraketh_mod",
@@ -176,8 +178,10 @@
    {
     "id": "Amulets/ConquerorsAmuletImpurty1",
     "type": "suffix",
-    "family": "ConquerorsAmuletImpurty1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_maraketh_mod",
@@ -199,8 +203,10 @@
    {
     "id": "Amulets/ConquerorsAmuletSpellslinger1",
     "type": "suffix",
-    "family": "ConquerorsAmuletSpellslinger1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_maraketh_mod"
@@ -221,8 +227,10 @@
    {
     "id": "Amulets/ConquerorsAmuletSigilOfPower1",
     "type": "suffix",
-    "family": "ConquerorsAmuletSigilOfPower1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_maraketh_mod"
@@ -888,6 +896,581 @@
       ],
       "stats": [
        "glory_skills_generate_X_glory_when_you_warcry"
+      ]
+     }
+    ]
+   }
+  ],
+  "Bucklers": [
+   {
+    "id": "Bucklers/ConquerorsShieldFociAdditionalTotem1",
+    "type": "suffix",
+    "family": "AdditionalTotems",
+    "families": [
+     "AdditionalTotems"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+1 to maximum number of Summoned Totems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "number_of_additional_totems_allowed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Bucklers/ConquerorsShieldFociCooldownRecovery1",
+    "type": "suffix",
+    "family": "CooldownRecovery",
+    "families": [
+     "CooldownRecovery"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Cooldown Recovery Rate",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        20,
+        30
+       ]
+      ],
+      "stats": [
+       "base_cooldown_speed_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Bucklers/ConquerorsShieldMaxBlock1",
+    "type": "suffix",
+    "family": "MaximumBlockChance",
+    "families": [
+     "MaximumBlockChance"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "block",
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+#% to maximum Block chance",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        2,
+        4
+       ]
+      ],
+      "stats": [
+       "additional_maximum_block_%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Bucklers/ConquerorsShieldFociReducedCritDamageTaken1",
+    "type": "suffix",
+    "family": "EnemyCriticalMultiplier",
+    "families": [
+     "EnemyCriticalMultiplier"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "damage",
+     "critical"
+    ],
+    "text": "Hits against you have #% reduced Critical Damage Bonus",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        75,
+        100
+       ]
+      ],
+      "stats": [
+       "base_self_critical_strike_multiplier_-%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Crest_Shields": [
+   {
+    "id": "Crest_Shields/ConquerorsShieldFociAdditionalTotem1",
+    "type": "suffix",
+    "family": "AdditionalTotems",
+    "families": [
+     "AdditionalTotems"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+1 to maximum number of Summoned Totems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "number_of_additional_totems_allowed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Crest_Shields/ConquerorsShieldFociCooldownRecovery1",
+    "type": "suffix",
+    "family": "CooldownRecovery",
+    "families": [
+     "CooldownRecovery"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Cooldown Recovery Rate",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        20,
+        30
+       ]
+      ],
+      "stats": [
+       "base_cooldown_speed_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Crest_Shields/ConquerorsShieldMaxBlock1",
+    "type": "suffix",
+    "family": "MaximumBlockChance",
+    "families": [
+     "MaximumBlockChance"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "block",
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+#% to maximum Block chance",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        2,
+        4
+       ]
+      ],
+      "stats": [
+       "additional_maximum_block_%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Crest_Shields/ConquerorsShieldFociReducedCritDamageTaken1",
+    "type": "suffix",
+    "family": "EnemyCriticalMultiplier",
+    "families": [
+     "EnemyCriticalMultiplier"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "damage",
+     "critical"
+    ],
+    "text": "Hits against you have #% reduced Critical Damage Bonus",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        75,
+        100
+       ]
+      ],
+      "stats": [
+       "base_self_critical_strike_multiplier_-%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Foci": [
+   {
+    "id": "Foci/ConquerorsShieldFociAdditionalTotem1",
+    "type": "suffix",
+    "family": "AdditionalTotems",
+    "families": [
+     "AdditionalTotems"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+1 to maximum number of Summoned Totems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "number_of_additional_totems_allowed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Foci/ConquerorsShieldFociCooldownRecovery1",
+    "type": "suffix",
+    "family": "CooldownRecovery",
+    "families": [
+     "CooldownRecovery"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Cooldown Recovery Rate",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        20,
+        30
+       ]
+      ],
+      "stats": [
+       "base_cooldown_speed_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Foci/ConquerorsShieldFociReducedCritDamageTaken1",
+    "type": "suffix",
+    "family": "EnemyCriticalMultiplier",
+    "families": [
+     "EnemyCriticalMultiplier"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "damage",
+     "critical"
+    ],
+    "text": "Hits against you have #% reduced Critical Damage Bonus",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        75,
+        100
+       ]
+      ],
+      "stats": [
+       "base_self_critical_strike_multiplier_-%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Targes": [
+   {
+    "id": "Targes/ConquerorsShieldFociAdditionalTotem1",
+    "type": "suffix",
+    "family": "AdditionalTotems",
+    "families": [
+     "AdditionalTotems"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+1 to maximum number of Summoned Totems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "number_of_additional_totems_allowed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Targes/ConquerorsShieldFociCooldownRecovery1",
+    "type": "suffix",
+    "family": "CooldownRecovery",
+    "families": [
+     "CooldownRecovery"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Cooldown Recovery Rate",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        20,
+        30
+       ]
+      ],
+      "stats": [
+       "base_cooldown_speed_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Targes/ConquerorsShieldMaxBlock1",
+    "type": "suffix",
+    "family": "MaximumBlockChance",
+    "families": [
+     "MaximumBlockChance"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "block",
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+#% to maximum Block chance",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        2,
+        4
+       ]
+      ],
+      "stats": [
+       "additional_maximum_block_%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Targes/ConquerorsShieldFociReducedCritDamageTaken1",
+    "type": "suffix",
+    "family": "EnemyCriticalMultiplier",
+    "families": [
+     "EnemyCriticalMultiplier"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "damage",
+     "critical"
+    ],
+    "text": "Hits against you have #% reduced Critical Damage Bonus",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        75,
+        100
+       ]
+      ],
+      "stats": [
+       "base_self_critical_strike_multiplier_-%"
+      ]
+     }
+    ]
+   }
+  ],
+  "Tower_Shields": [
+   {
+    "id": "Tower_Shields/ConquerorsShieldFociAdditionalTotem1",
+    "type": "suffix",
+    "family": "AdditionalTotems",
+    "families": [
+     "AdditionalTotems"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+1 to maximum number of Summoned Totems",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        1,
+        1
+       ]
+      ],
+      "stats": [
+       "number_of_additional_totems_allowed"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Tower_Shields/ConquerorsShieldFociCooldownRecovery1",
+    "type": "suffix",
+    "family": "CooldownRecovery",
+    "families": [
+     "CooldownRecovery"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "#% increased Cooldown Recovery Rate",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        20,
+        30
+       ]
+      ],
+      "stats": [
+       "base_cooldown_speed_+%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Tower_Shields/ConquerorsShieldMaxBlock1",
+    "type": "suffix",
+    "family": "MaximumBlockChance",
+    "families": [
+     "MaximumBlockChance"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "block",
+     "conquerors_ezomyte_mod"
+    ],
+    "text": "+#% to maximum Block chance",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        2,
+        4
+       ]
+      ],
+      "stats": [
+       "additional_maximum_block_%"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Tower_Shields/ConquerorsShieldFociReducedCritDamageTaken1",
+    "type": "suffix",
+    "family": "EnemyCriticalMultiplier",
+    "families": [
+     "EnemyCriticalMultiplier"
+    ],
+    "source": "conquerors",
+    "tags": [
+     "conquerors_ezomyte_mod",
+     "damage",
+     "critical"
+    ],
+    "text": "Hits against you have #% reduced Critical Damage Bonus",
+    "tiers": [
+     {
+      "name": "of Blood",
+      "ilvl": 65,
+      "weight": 0,
+      "ranges": [
+       [
+        75,
+        100
+       ]
+      ],
+      "stats": [
+       "base_self_critical_strike_multiplier_-%"
       ]
      }
     ]
@@ -2723,8 +3306,10 @@
    {
     "id": "Body_Armours_dex/ConquerorsBodyArmourWitheringPresence1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourWitheringPresence1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -2745,8 +3330,10 @@
    {
     "id": "Body_Armours_dex/ConquerorsBodyArmourHeartOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourHeartOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -2854,8 +3441,10 @@
    {
     "id": "Body_Armours_dex_int/ConquerorsBodyArmourWitheringPresence1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourWitheringPresence1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -2876,8 +3465,10 @@
    {
     "id": "Body_Armours_dex_int/ConquerorsBodyArmourHeartOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourHeartOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3012,8 +3603,10 @@
    {
     "id": "Body_Armours_int/ConquerorsBodyArmourWitheringPresence1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourWitheringPresence1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3034,8 +3627,10 @@
    {
     "id": "Body_Armours_int/ConquerorsBodyArmourHeartOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourHeartOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3143,8 +3738,10 @@
    {
     "id": "Body_Armours_str/ConquerorsBodyArmourWitheringPresence1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourWitheringPresence1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3165,8 +3762,10 @@
    {
     "id": "Body_Armours_str/ConquerorsBodyArmourHeartOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourHeartOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3276,8 +3875,10 @@
    {
     "id": "Body_Armours_str_dex/ConquerorsBodyArmourWitheringPresence1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourWitheringPresence1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3298,8 +3899,10 @@
    {
     "id": "Body_Armours_str_dex/ConquerorsBodyArmourHeartOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourHeartOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3436,8 +4039,10 @@
    {
     "id": "Body_Armours_str_int/ConquerorsBodyArmourWitheringPresence1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourWitheringPresence1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -3458,8 +4063,10 @@
    {
     "id": "Body_Armours_str_int/ConquerorsBodyArmourHeartOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBodyArmourHeartOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4274,8 +4881,10 @@
    {
     "id": "Boots_dex/ConquerorsBootsDecompose1",
     "type": "suffix",
-    "family": "ConquerorsBootsDecompose1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4288,7 +4897,8 @@
       "weight": 0,
       "ranges": [],
       "stats": [
-       "dummy_display_conquerors_decompose"
+       "dummy_display_conquerors_decompose",
+       "local_display_triggers_corpse_cloud_on_12_units_travelled"
       ]
      }
     ]
@@ -4352,8 +4962,10 @@
    {
     "id": "Boots_dex_int/ConquerorsBootsDecompose1",
     "type": "suffix",
-    "family": "ConquerorsBootsDecompose1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4366,7 +4978,8 @@
       "weight": 0,
       "ranges": [],
       "stats": [
-       "dummy_display_conquerors_decompose"
+       "dummy_display_conquerors_decompose",
+       "local_display_triggers_corpse_cloud_on_12_units_travelled"
       ]
      }
     ]
@@ -4430,8 +5043,10 @@
    {
     "id": "Boots_int/ConquerorsBootsDecompose1",
     "type": "suffix",
-    "family": "ConquerorsBootsDecompose1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4444,7 +5059,8 @@
       "weight": 0,
       "ranges": [],
       "stats": [
-       "dummy_display_conquerors_decompose"
+       "dummy_display_conquerors_decompose",
+       "local_display_triggers_corpse_cloud_on_12_units_travelled"
       ]
      }
     ]
@@ -4508,8 +5124,10 @@
    {
     "id": "Boots_str/ConquerorsBootsDecompose1",
     "type": "suffix",
-    "family": "ConquerorsBootsDecompose1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4522,7 +5140,8 @@
       "weight": 0,
       "ranges": [],
       "stats": [
-       "dummy_display_conquerors_decompose"
+       "dummy_display_conquerors_decompose",
+       "local_display_triggers_corpse_cloud_on_12_units_travelled"
       ]
      }
     ]
@@ -4586,8 +5205,10 @@
    {
     "id": "Boots_str_dex/ConquerorsBootsDecompose1",
     "type": "suffix",
-    "family": "ConquerorsBootsDecompose1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4600,7 +5221,8 @@
       "weight": 0,
       "ranges": [],
       "stats": [
-       "dummy_display_conquerors_decompose"
+       "dummy_display_conquerors_decompose",
+       "local_display_triggers_corpse_cloud_on_12_units_travelled"
       ]
      }
     ]
@@ -4664,8 +5286,10 @@
    {
     "id": "Boots_str_int/ConquerorsBootsDecompose1",
     "type": "suffix",
-    "family": "ConquerorsBootsDecompose1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_ezomyte_mod"
@@ -4678,7 +5302,8 @@
       "weight": 0,
       "ranges": [],
       "stats": [
-       "dummy_display_conquerors_decompose"
+       "dummy_display_conquerors_decompose",
+       "local_display_triggers_corpse_cloud_on_12_units_travelled"
       ]
      }
     ]
@@ -4742,8 +5367,10 @@
    {
     "id": "Belts/ConquerorsBeltPurityOfFire1",
     "type": "suffix",
-    "family": "ConquerorsBeltPurityOfFire1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_vampire_mod"
@@ -4764,8 +5391,10 @@
    {
     "id": "Belts/ConquerorsBeltPurityOfIce1",
     "type": "suffix",
-    "family": "ConquerorsBeltPurityOfIce1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_vampire_mod"
@@ -4786,8 +5415,10 @@
    {
     "id": "Belts/ConquerorsBeltPurityOfLightning1",
     "type": "suffix",
-    "family": "ConquerorsBeltPurityOfLightning1",
-    "families": [],
+    "family": "GrantedSkill",
+    "families": [
+     "GrantedSkill"
+    ],
     "source": "conquerors",
     "tags": [
      "conquerors_vampire_mod"
@@ -5136,7 +5767,7 @@
  "missing": [
   "ConquerorsAmuletNewDazeOnBlind1 : (sans texte)",
   "ConquerorsSceptrePuppetMasterEffect1 : #% increased Effect of Puppet Master",
-  "ConquerorsSceptreAlliesGainRage1 : (sans texte)",
+  "ConquerorsSceptreAlliesGainRage1 : Allies in your Presence Regenerate # Rage per second if you have gained Rage Recently",
   "ConquerorsGrantsTriggerBoneShrapnelOnPin1 : Trigger Bone Shrapnel when Pinning an enemy",
   "ConquerorsGrantsSpendFrenzyChargeToTriggerBuriedBladeOnHit1 : Spend a Frenzy Charge if able when Hitting an enemy to Trigger Buried Blade"
  ]
