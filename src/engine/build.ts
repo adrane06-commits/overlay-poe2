@@ -5,17 +5,21 @@ import { inflateSync } from 'node:zlib';
 import { enNorm, fillRanges, type Lang } from './parseItem.ts';
 import type { BaseClass, BuildData, Icon, Icons, PatchData } from './types.ts';
 
-/** id : gemme du jeu connue de nos données (exportable vers le planificateur) ; name : français, sinon anglais (translated: false). */
-export interface BuildGem { id?: string; name: string; translated: boolean; support: boolean }
+/**
+ * id : gemme du jeu connue de nos données (exportable vers le planificateur) ; name : français, sinon anglais (translated: false) ;
+ * level, quality (%), note : ce que l'auteur a mis dans PoB, absents sinon (et pour un support laissé au niveau 1 sans qualité).
+ */
+export interface BuildGem { id?: string; name: string; translated: boolean; support: boolean; level?: number; quality?: number; note?: string }
 export interface BuildSkill { gem: BuildGem; supports: BuildGem[] }
 /**
  * Lignes anglaises, sans les marques « {…} » de PoB ; runes : lignes de rune ou d'enchantement ; optional : lignes
- * « Optional » d'un fichier .build de site (mods souhaités mais pas visés) ; mixed : implicites et runes sont mêlés aux mods.
+ * « Optional » d'un fichier .build de site (mods souhaités mais pas visés) ; mixed : implicites et runes sont mêlés aux mods ;
+ * note : mot de l'auteur sur cet emplacement.
  */
-export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; mixed?: true }
+export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; mixed?: true; note?: string }
 export type Attribute = 'Force' | 'Dextérité' | 'Intelligence';
-/** Une étape du build (un « loadout » de PoB) ; attribute : choix de l'auteur sur un passif d'attribut ; unknownPassives : passifs absents de nos données (arbre plus récent). */
-export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3; attribute?: Attribute }[]; unknownPassives: number; skills: BuildSkill[]; items: BuildItem[] }
+/** Une étape du build (un « loadout » de PoB) ; attribute : choix de l'auteur sur un passif d'attribut ; unknownPassives : passifs absents de nos données (arbre d'une autre version) ; tree : version de l'arbre dans PoB (« 0.5 »). */
+export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3; attribute?: Attribute; note?: string }[]; unknownPassives: number; tree?: string; skills: BuildSkill[]; items: BuildItem[] }
 /** source : code PoB, ou fichier .build d'un site (author, link ; level 0 : pas de niveau de personnage). */
 export interface Build {
   source: 'pob' | 'file'; className: string; ascendancy: string; ascendancyId?: string; level: number; mainSkill: string; notes: string;
@@ -158,6 +162,16 @@ const title = (e: El) => plain(e.attrs.title ?? '').trim() || 'Default';
 const linksOf = (e: El) => title(e).match(/\{([a-z0-9,]+)\}/i)?.[1]!.split(',').filter(Boolean) ?? [];
 const nameOf = (e: El) => title(e).replace(/\{[a-z0-9,]+\}/i, '').trim() || 'Default';
 
+/** Mot de l'auteur sur une gemme, un passif ou un emplacement, sans les codes couleur ; {} : aucun. */
+const noteOf = (text?: string): { note?: string } => { const note = plain(text ?? '').trim(); return note ? { note } : {}; };
+/** Niveau et qualité d'une gemme (textes de PoB). Comme PoB2, rien pour un support de niveau 1 sans qualité : sa valeur par défaut. */
+function gemInfo(level: string | undefined, quality: string | undefined, support: boolean): { level?: number; quality?: number } {
+  const l = Number(level) || 0, q = Number(quality) || 0;
+  return l <= 0 || (support && l === 1 && q <= 0) ? {} : { level: l, ...(q > 0 ? { quality: q } : {}) };
+}
+/** « Niveau 18, qualité 20 % » ; vide si l'auteur n'en dit rien. */
+export const gemLevelText = (g: BuildGem) => (g.level ? `Niveau ${g.level}${g.quality ? `, qualité ${g.quality} %` : ''}` : '');
+
 /** Le build complet : étapes, passifs (ids du jeu), gemmes et objets. */
 export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
   const root = parseXml(xml);
@@ -175,7 +189,7 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
   const gem = (g: El): BuildGem => {
     const info = bd.gems[g.attrs.gemId ?? ''];
     const fr = info && lang.gems?.[info.en];
-    return { id: info ? g.attrs.gemId : undefined, name: fr || g.attrs.nameSpec || info?.en || '?', translated: !!fr, support: info?.type === 'support' };
+    return { id: info ? g.attrs.gemId : undefined, name: fr || g.attrs.nameSpec || info?.en || '?', translated: !!fr, support: info?.type === 'support', ...gemInfo(g.attrs.level, g.attrs.quality, info?.type === 'support'), ...noteOf(g.attrs.note) };
   };
   // Un groupe de gemmes : la gemme active choisie dans PoB (mainActiveSkill) porte les supports ; une autre gemme active
   // du même groupe (Blasphème + une malédiction) est montrée à part, sans supports.
@@ -190,7 +204,7 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
   const skillsOf = (set?: El) => kids(set, 'Skill').filter((s) => s.attrs.enabled !== 'false' && !s.attrs.source && s.attrs.removed !== 'true').flatMap(skill);
   const itemsOf = (set?: El) => kids(set, 'Slot').flatMap((s) => {
     const text = s.attrs.itemId && s.attrs.itemId !== '0' ? itemText.get(s.attrs.itemId) : undefined;
-    return text ? [parsePobItem(text, s.attrs.name ?? '')] : [];
+    return text ? [{ ...parsePobItem(text, s.attrs.name ?? ''), ...noteOf(s.attrs.note) }] : [];
   });
   // Joyaux : posés dans l'arbre (« Sockets »), pas dans le jeu d'objets ; ceux d'un emplacement pas pris ne servent pas.
   const jewelsOf = (spec: El, hashes: string[]) => kids(kid(spec, 'Sockets'), 'Socket').filter((s) => hashes.includes(s.attrs.nodeId ?? ''))
@@ -219,9 +233,10 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
       ...split(choice?.strNodes).map((h) => [h, 'Force'] as const), ...split(choice?.dexNodes).map((h) => [h, 'Dextérité'] as const),
       ...split(choice?.intNodes).map((h) => [h, 'Intelligence'] as const),
     ]);
+    const notes = new Map(kids(kid(spec, 'Notes'), 'Note').map((n) => [n.attrs.nodeId, n.text || n.attrs.text]));
     const passives = hashes.filter((h) => bd.passives[h]).map((h): Stage['passives'][number] => {
       const a = attribute.get(h);
-      return { id: bd.passives[h]!, weaponSet: weaponSet.get(h) ?? 0, ...(a ? { attribute: a } : {}) };
+      return { id: bd.passives[h]!, weaponSet: weaponSet.get(h) ?? 0, ...(a ? { attribute: a } : {}), ...noteOf(notes.get(h)) };
     });
     // Un seul arbre sans titre : le build tel quel, nommé pareil dans le panneau et dans le planificateur du jeu.
     const own = nameOf(spec);
@@ -230,7 +245,7 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     let unique = t;
     for (let i = 2; taken.has(unique.toLowerCase()); i++) unique = `${t} (${i})`;
     taken.add(unique.toLowerCase());
-    return { title: unique, passives, unknownPassives: hashes.length - passives.length, skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)] };
+    return { title: unique, passives, unknownPassives: hashes.length - passives.length, ...(spec.attrs.treeVersion ? { tree: spec.attrs.treeVersion.replace('_', '.') } : {}), skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)] };
   });
 
   // Compétence principale : le groupe n° mainSocketGroup (à partir de 1) du jeu de gemmes actif de PoB.
@@ -338,7 +353,7 @@ export interface BuildFile {
   name: string;
   ascendancy?: string;
   passives: { id: string; weapon_set: number; additional_text?: string }[];
-  skills: { id: string; support_skills?: string[] }[];
+  skills: { id: string; additional_text?: string; support_skills?: (string | { id: string; additional_text: string })[] }[];
   inventory_slots: { inventory_id: string; slot_x: number; additional_text: string }[];
 }
 
@@ -347,20 +362,27 @@ export interface BuildFile {
  * level_interval ; seulement les gemmes connues du jeu ; chaque objet décrit en texte (nom, base, mods) sur son emplacement.
  */
 export function toBuildFile(b: Build, stage: Stage, name: string, lang: Lang): BuildFile {
+  // textes au survol, comme PoB2 ; lui remplace le niveau, l'attribut ou l'objet par la note de l'auteur : ici, les deux
+  const hover = (...parts: (string | undefined)[]) => { const t = parts.filter(Boolean).join('\n'); return t ? { additional_text: t } : {}; };
+  const skill = (g: BuildGem) => ({ id: g.id!, ...hover(gemLevelText(g), g.note) });
   return {
     name,
     ...(b.ascendancyId ? { ascendancy: b.ascendancyId } : {}),
-    passives: stage.passives.map((p) => ({ id: p.id, weapon_set: p.weaponSet, ...(p.attribute ? { additional_text: `Prendre : ${p.attribute}` } : {}) })), // texte au survol, comme PoB2
+    passives: stage.passives.map((p) => ({ id: p.id, weapon_set: p.weaponSet, ...hover(p.attribute && `Prendre : ${p.attribute}`, p.note) })),
     skills: stage.skills.flatMap((s) => {
       if (!s.gem.id) return [];
-      const supports = s.supports.flatMap((g) => (g.id ? [g.id] : []));
-      return [supports.length ? { id: s.gem.id, support_skills: supports } : { id: s.gem.id }];
+      const supports = s.supports.flatMap((g) => {
+        if (!g.id) return [];
+        const { id, additional_text } = skill(g);
+        return [additional_text ? { id, additional_text } : id];
+      });
+      return [{ ...skill(s.gem), ...(supports.length ? { support_skills: supports } : {}) }];
     }),
     inventory_slots: stage.items.flatMap((i) => {
       const slot = INVENTORY_SLOTS[i.slot];
       if (!slot) return [];
       const head = [i.name, i.base !== i.name ? i.base : undefined].filter((x): x is string => !!x);
-      return [{ inventory_id: slot.id, slot_x: slot.slot_x, additional_text: [...head, ...itemLines(i, lang).map((l) => l.text)].join('\n') }];
+      return [{ inventory_id: slot.id, slot_x: slot.slot_x, additional_text: [...head, ...itemLines(i, lang).map((l) => l.text), ...(i.note ? [i.note] : [])].join('\n') }];
     }),
   };
 }
@@ -436,10 +458,12 @@ export function parseBuildFile(text: string, bd: BuildData, lang: Lang): Build &
   if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('Fichier .build illisible');
   const passives = arr(j.passives), skills = arr(j.skills), slots = arr(j.inventory_slots);
   const known = new Set(Object.values(bd.passives));
-  const gem = (id: string): BuildGem => {
-    const info = bd.gems[id];
+  const gem = (v: unknown): BuildGem => {
+    const id = idOf(v), info = bd.gems[id];
+    // PoB2 y écrit « Level 18, 20% Quality », ou la note de l'auteur
+    const text = stripMarkup(str((v as Raw | null)?.additional_text) ?? ''), m = text.trim().match(/^Level (\d+)(?:, (\d+)% Quality)?$/);
     const fr = info && lang.gems?.[info.en];
-    return { id: info ? id : undefined, name: fr || (info?.en ?? id.split('/').pop()!).replace(/:\s*\{0\}$/, ''), translated: !!fr, support: info?.type === 'support' };
+    return { id: info ? id : undefined, name: fr || (info?.en ?? id.split('/').pop()!).replace(/:\s*\{0\}$/, ''), translated: !!fr, support: info?.type === 'support', ...(m ? gemInfo(m[1], m[2], false) : noteOf(text)) };
   };
 
   // Une étape par niveau de départ ; un élément y est si son intervalle contient ce niveau.
@@ -456,8 +480,8 @@ export function parseBuildFile(text: string, bd: BuildData, lang: Lang): Build &
       passives: ids.filter((id) => known.has(id)).map((id) => ({ id, weaponSet: 0 as const })),
       unknownPassives: ids.filter((id) => !known.has(id)).length,
       skills: skills.filter((s) => at(s, from)).map((s) => ({
-        gem: gem(idOf(s)),
-        supports: arr((s as Raw | null)?.support_skills).filter((u) => at(u, from)).map((u) => gem(idOf(u))),
+        gem: gem(s),
+        supports: arr((s as Raw | null)?.support_skills).filter((u) => at(u, from)).map(gem),
       })),
       items: slots.filter((x) => at(x, from) && typeof x === 'object' && x).map((x) => fileItem(x as Raw, lang)),
     };

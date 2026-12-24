@@ -395,7 +395,9 @@ Conception : docs/superpowers/specs/2026-11-24-suivi-de-build-design.md.
 - Charmes : PoB2 (donc nos fichiers) les met dans `Flask1` aux places 2 à 4 ; un fichier exporté par Maxroll (24/11/2026) les met dans `Trinket1` aux places 2 à 4. L'un des deux est peut-être ignoré par le jeu.
 
 - Attribut choisi par l'auteur sur un passif d'attribut : écrit depuis le 24/12/2026 dans `additional_text` (« Prendre : Force »), comme PoB2 (« Allocate Strength », `BuildExportPoE2.lua`), et compté dans l'onglet Build. Pas vérifié en jeu : ce texte doit apparaître au survol du passif ; le jeu ne choisit pas l'attribut à la place du joueur.
-- Pas repris de PoB2 (commit cce19dde), qui les écrit dans ses .build : les notes de l'auteur, le niveau et la qualité des gemmes.
+- Niveau et qualité des gemmes, notes de l'auteur (gemme, passif, emplacement d'objet) : lus dans le code PoB et écrits dans `additional_text` depuis le 24/12/2026, comme PoB2 (commit cce19dde), en français. Différence voulue : PoB2 remplace le niveau, l'attribut ou l'objet par la note ; ici les deux sont écrits. Une note sur un emplacement vide n'est pas reprise. Niveaux vérifiés sur 2 vrais builds ; notes testées seulement sur un build construit (aucune dans ces 2 builds). Pas vérifié en jeu. Un niveau 20 peut être la valeur par défaut de PoB, pas un choix de l'auteur.
+- Build d'une autre version : le panneau le dit depuis le 24/12/2026 (`treeVersion` du code PoB). Un des 2 vrais builds (0.5) a 5 passifs absents de l'arbre 1.0.
+- Messages de l'onglet Build (lien cassé, code illisible, fichiers non écrits) : effacés aussitôt affichés si un autre onglet était ouvert. Reproduit dans le vrai overlay, corrigé le 24/12/2026.
 - Un fichier de l'overlay modifié par quelqu'un d'autre n'est toujours pas effacé avec son build ; depuis le 24/12/2026 il est ensuite montré comme un fichier du joueur, au lieu de rester caché.
 - Les fichiers déjà écrits ne sont pas refaits seuls après une mise à jour de l'overlay : recopier le code du build les réécrit et retire ceux aux anciens titres.
 

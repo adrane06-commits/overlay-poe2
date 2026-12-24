@@ -625,11 +625,11 @@ else app.whenReady().then(async () => {
   // Ce que le panneau affiche d'un build : textes déjà en français, nombre de passifs (l'arbre est dessiné par le jeu).
   const buildView = ({ build: b, ...e }: Entry) => {
     const stages = b.stages.map((st) => ({
-      title: st.title, passives: st.passives.length, attributes: attributeCounts(st), unknownPassives: st.unknownPassives, skills: st.skills,
+      title: st.title, passives: st.passives.length, attributes: attributeCounts(st), unknownPassives: st.unknownPassives, otherTree: st.tree !== PATCH.split('.', 2).join('.') ? st.tree : undefined, skills: st.skills,
       items: st.items.map((i) => ({
         slot: i.slot, rarity: i.rarity,
         name: i.rarity === 'unique' ? lang.uniques?.[i.name] ?? i.name : i.name === i.base ? fr(i.name) : i.name,
-        base: i.base && fr(i.base), lines: itemLines(i, lang), ...iconOf(i, icons),
+        base: i.base && fr(i.base), note: i.note, lines: itemLines(i, lang), ...iconOf(i, icons),
       })),
     }));
     return { ...e, view: { ...b, stages } };

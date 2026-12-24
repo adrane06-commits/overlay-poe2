@@ -49,6 +49,7 @@ const rarityClass = (i?: BuildItemView) => (i ? `r-${entry.value?.file && i.rari
 const picked = ref<string | null>(null);
 const shown = computed(() => (picked.value && itemAt(picked.value)) || stage.value?.items[0]);
 const KINDS = ['implicit', 'mod', 'optional', 'rune'] as const;
+const levelOf = (g: { level?: number; quality?: number }) => `\u00a0(niv. ${g.level}${g.quality ? `, qualité ${g.quality} %` : ''})`;
 const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filter((l) => l.kind === kind);
 </script>
 
@@ -92,15 +93,22 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
         <span class="nv">non vérifié</span>
       </p>
       <p v-if="stage.attributes">Attributs à prendre : {{ stage.attributes }} <span class="meta small">(lequel : au survol du passif dans le jeu, non vérifié)</span></p>
-      <p v-if="stage.unknownPassives" class="warn">{{ stage.unknownPassives }} passif(s) inconnu(s) de nos données : absents du planificateur.</p>
+      <p v-if="stage.otherTree" class="warn">
+        Build fait pour la version {{ stage.otherTree }} du jeu<template v-if="stage.unknownPassives"> : {{ stage.unknownPassives }} de ses passifs ne sont pas dans l'arbre actuel, donc pas dans le planificateur</template>.
+        Gemmes, mods et passifs ont pu changer depuis.
+      </p>
+      <p v-else-if="stage.unknownPassives" class="warn">{{ stage.unknownPassives }} passif(s) inconnu(s) de nos données : absents du planificateur.</p>
 
       <h2>Gemmes</h2>
       <ul class="list">
         <li v-for="(s, k) in stage.skills" :key="k">
-          {{ s.gem.name }}<span v-if="!s.gem.translated" class="nv">nom anglais</span>
-          <template v-if="s.supports.length"> — <template v-for="(g, j) in s.supports" :key="j">{{ j ? ', ' : '' }}{{ g.name }}<span v-if="!g.translated" class="nv">nom anglais</span></template></template>
+          {{ s.gem.name }}<span v-if="!s.gem.translated" class="nv">nom anglais</span><span v-if="s.gem.level" class="meta small">{{ levelOf(s.gem) }}</span>
+          <template v-if="s.supports.length"> — <template v-for="(g, j) in s.supports" :key="j">{{ j ? ', ' : '' }}{{ g.name }}<span v-if="!g.translated" class="nv">nom anglais</span><span v-if="g.level" class="meta small">{{ levelOf(g) }}</span></template></template>
+          <div v-for="g in [s.gem, ...s.supports].filter((x) => x.note)" :key="g.name" class="notes meta small">{{ g.name }} : {{ g.note }}</div>
         </li>
       </ul>
+
+      <p v-if="stage.skills.some((s) => s.gem.level)" class="meta small">Niveau et qualité des gemmes : ceux que l'auteur a mis dans Path of Building.</p>
 
       <h2>Objets</h2>
       <div class="doll">
@@ -132,6 +140,7 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
             <div v-for="(l, j) in linesOf(shown, kind)" :key="j">{{ PREFIX[kind] }}{{ l.text }}<span v-if="!l.translated" class="nv">non traduit</span></div>
           </div>
         </template>
+        <div v-if="shown.note" class="tip-part notes meta">{{ shown.note }}</div>
       </div>
 
       <details v-if="entry.view.notes">

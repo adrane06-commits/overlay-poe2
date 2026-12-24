@@ -133,12 +133,14 @@ type Tab = (typeof TABS)[number]['id'];
 const tab = ref<Tab>((() => { try { return TABS.find((t) => t.id === localStorage.getItem('tab'))?.id ?? 'craft'; } catch { return 'craft'; } })());
 watch(tab, (t) => {
   try { localStorage.setItem('tab', t); } catch { /* stockage indisponible */ }
-  if (t === 'build') window.overlay.refreshBuilds(); // un fichier .build a peut-être été ajouté au dossier du planificateur
+  if (t === 'build' && !pushed) window.overlay.refreshBuilds(); // un fichier .build a peut-être été ajouté au dossier du planificateur
+  pushed = false;
 });
+let pushed = false; // onglet Build ouvert par un message : la liste vient d'arriver, la redemander effacerait ce message
 const builds = ref<BuildsView>({ builds: [] });
 window.overlay.onBuilds((s) => {
   builds.value = s;
-  if (s.open || s.message) tab.value = 'build'; // build qui vient d'être importé, ou message (lien cassé…) : visible seulement là
+  if ((s.open || s.message) && tab.value !== 'build') pushed = true, tab.value = 'build'; // build qui vient d'être importé, ou message (lien cassé…) : visible seulement là
 });
 
 // ESSAI lecture d'écran : ce que l'overlay a lu sur l'info-bulle survolée (copie de développement seulement)

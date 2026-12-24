@@ -345,3 +345,50 @@ describe("attribut à prendre sur l'arbre", () => {
     expect(attributeCounts({ ...L.stages[0]!, passives: [] })).toBe('');
   });
 });
+
+// PoB2 (BuildExportPoE2.lua, commit cce19dd) : « Level N, Q% Quality » au survol d'une gemme, ou la note de l'auteur à la place.
+describe('niveau et qualité des gemmes, notes de l\'auteur', () => {
+  const q = M.stages[0]!.skills.find((s) => s.gem.quality === 20)!;
+  it('builds réels : niveau et qualité lus ; rien pour un support laissé au niveau 1', () => {
+    expect(q.gem).toMatchObject({ level: 18, quality: 20 });
+    expect(q.supports[0]).not.toHaveProperty('level');
+    // le même build, étape après étape : la gemme monte de niveau
+    const levels = L.stages.map((s) => s.skills.find((x) => x.gem.name === 'Séisme')?.gem.level);
+    expect(levels.every((l, k) => !k || !l || !levels[k - 1] || l >= levels[k - 1]!)).toBe(true);
+    expect(levels.filter(Boolean).length).toBeGreaterThan(1);
+  });
+  it('écrits au survol dans le fichier du planificateur', () => {
+    const f = toBuildFile(M, M.stages[0]!, 'x', lang);
+    expect(f.skills.find((s) => s.id === q.gem.id)!.additional_text).toBe('Niveau 18, qualité 20 %');
+    expect(f.skills.flatMap((s) => s.support_skills ?? []).every((u) => typeof u === 'string')).toBe(true);
+  });
+  const xml = `<PathOfBuilding2><Build level="9" className="Warrior"/><Tree><Spec title="A" nodes="4"><Notes><Note nodeId="4">À prendre
+en premier</Note></Notes></Spec></Tree><Skills><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1">
+    <Gem gemId="Metadata/Items/Gems/SkillGemEarthquake" nameSpec="Earthquake" level="7" quality="0" enabled="true" note="^7Pour les boss"/>
+    <Gem gemId="Metadata/Items/Gems/SupportGemFireInfusion" nameSpec="Fire Attunement" level="1" quality="10" enabled="true"/>
+    <Gem gemId="Metadata/Items/Gems/SupportGemMartialTempo" nameSpec="Rapid Attacks I" level="nil" quality="nil" enabled="true"/></Skill></SkillSet></Skills>
+    <Items><Item id="1">Rarity: RARE\nMon Casque\nIron Crown\nImplicits: 0\n+30 to maximum Life</Item><ItemSet id="1"><Slot name="Helmet" itemId="1" note="Vie et résistances"/></ItemSet></Items></PathOfBuilding2>`.replace(/\\n/g, '\n');
+  it('notes de l\'auteur : affichées, et écrites au survol', () => {
+    const b = parseBuild(xml, bd, lang), st = b.stages[0]!, f = toBuildFile(b, st, 'x', lang);
+    expect(st.skills[0]!.gem).toMatchObject({ level: 7, note: 'Pour les boss' });
+    expect(st.items[0]!.note).toBe('Vie et résistances');
+    expect(f.passives[0]).toEqual({ id: 'lightning14', weapon_set: 0, additional_text: 'À prendre\nen premier' });
+    expect(f.skills[0]).toEqual({
+      id: 'Metadata/Items/Gems/SkillGemEarthquake', additional_text: 'Niveau 7\nPour les boss',
+      support_skills: [{ id: 'Metadata/Items/Gems/SupportGemFireInfusion', additional_text: 'Niveau 1, qualité 10 %' }, 'Metadata/Items/Gems/SupportGemMartialTempo'],
+    });
+    expect(f.inventory_slots[0]!.additional_text).toMatch(/^Mon Casque\n[\s\S]*\nVie et résistances$/);
+  });
+  it('fichier exporté par PoB2 : son texte est relu', () => {
+    const id = 'Metadata/Items/Gems/SkillGemEarthquake';
+    const gems = (text: string) => parseBuildFile(JSON.stringify({ name: 'x', skills: [{ id, additional_text: text, support_skills: [{ id, additional_text: '<b>{Avant le reste}' }] }] }), bd, lang).stages[0]!.skills[0]!;
+    expect(gems('Level 18, 20% Quality').gem).toMatchObject({ level: 18, quality: 20 });
+    expect(gems('Level 9').gem).not.toHaveProperty('note');
+    expect(gems('Level 9').supports[0]!.note).toBe('Avant le reste');
+  });
+});
+
+it('version de l\'arbre du build : 0.5 pour les deux vrais builds, dont un a 5 passifs disparus en 1.0', () => {
+  expect([...L.stages, ...M.stages].every((s) => s.tree === '0.5')).toBe(true);
+  expect([M.stages[0]!.unknownPassives, parseBuild(decodePob(fixture('pob-titan-midnight.txt')), loadBuildData('1.0.0'), lang).stages[0]!.unknownPassives]).toEqual([0, 5]);
+});
