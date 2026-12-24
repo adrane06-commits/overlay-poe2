@@ -114,6 +114,7 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 - Mêmes essences proposées par CoE et par nous sur ce bouclier (Hysteria, Abyss) ; Lesser/normale/Greater : 100 %, par le texte du jeu.
 - Conflit de famille : CoE propose Greater Essence of the Body sur une ceinture magique qui a déjà la Vie, et POE2_HTC a vu des objets réels porter les deux ; l'overlay les laisse cohabiter. Non vérifié en jeu.
 - Non vérifié : exigence de niveau d'objet des essences.
+- 24/12/2026 : une essence parfaite (ou un alliage) dont l'objet a déjà exactement le mod n'est plus proposée ; avant, le mod était compté deux fois (chance jusqu'à 200 % dans une suite). Deux guides tiers, trouvés par une recherche (résumés lus, pas les pages), vont plus loin : une essence serait refusée dès que l'objet a un mod du même type (xboxplay.games, conquestcapped.com). Cela contredit CoE et POE2_HTC sur la Vie (ligne « Conflit de famille ») : pas appliqué, **à essayer en jeu**.
 - Alliages (0.0.38) : « Removes a random modifier and augments a Rare item with a new guaranteed modifier » (poe2db, les 13 pages lues le 12/11/2026), le texte des essences parfaites : même calcul (retrait au hasard, côté plein → retrait de ce côté). Mods garantis : ceux de POE2_HTC, identiques aux pages de poe2db. Pas d'omen de Crystallisation (« Perfect or Corrupted Essence »). Les mods d'alliage sont des mods d'artisanat (« new crafted modifiers », notes 0.5.0) et un objet n'en a qu'un : sur un objet qui a déjà un mod « Artisanat », l'alliage n'est pas proposé (règle non écrite). **Non vérifié** avec Craft of Exile ; niveau d'objet minimum (13, 25, 45 ou 65 d'après RePoE) non appliqué, comme pour les essences.
 - Texte des mods d'essence : pas d'ids de stats dans les données ; on reprend le texte français du mod normal au même texte anglais, sinon l'anglais.
 
@@ -122,6 +123,7 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 - Inconnus : poids des mods (POE2_HTC met 2500 partout, par hypothèse), nombre de choix au Puits des âmes, choix préfixe/suffixe ; le Puits peut aussi proposer des mods ordinaires. L'overlay liste donc les mods profanés de nos données, sans pourcentage.
 - Nos données ne contiennent que les mods de boss (Ulaman, Amanamu, Kurgal), tous de niveau 65 : avec un os rongé (objet ≤ 64), aucun n'est possible.
 - Focus classé « armure » (Rib) par hypothèse.
+- Corrigé le 24/12/2026 : depuis les données 1.0, Pavois, Targes et Écus (nouveaux noms de classe) étaient pris pour des armes : mâchoire au lieu de côte, et omens des seigneurs proposés à tort.
 - Retrait sur un objet plein (chances égales, « non vérifié » dans le panneau) : pas recoupable, le calculateur de CoE répond « No handler for crafting this method » pour la désécration (essayé le 11/11/2026, Preserved Rib sur des bottes pleines).
 - Objet déjà profané : plus aucun os proposé (« Items with Desecrated Modifiers cannot be Desecrated again », poe2db ; appliqué depuis la 0.0.17).
 - Runes : voir R18 (mods de rune ajoutés aux tirages et à cette liste depuis la 0.0.22).
@@ -247,6 +249,10 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 
 - Le niveau minimum de l'orbe vaut pour les deux mods de Greater Exaltation (un joueur en doutait sur le forum officiel ; CoE fait comme nous). Non vérifié en jeu.
 
+### R24. Tablettes (24/12/2026, ouvert)
+- Une tablette rare a au plus 2 préfixes et 2 suffixes (guide Exiled Bench 0.5.5, exiledbench.com/blog/poe2-tablet-crafting-guide, lu par un résumé de recherche). L'overlay en comptait 3 et 3 : ses chances étaient fausses dès qu'un côté avait 2 mods. Corrigé ; toutes les chances des tablettes sont marquées « non vérifié » (une seule source, rien de recoupé).
+- Le wiki poe2wiki.net (même recherche) dit qu'une tablette ne devient rare qu'avec un passif d'atlas. Peut-être ancien : pas appliqué.
+
 ### R23. Noms « … supérieur » et « Exceptionnel … » (22/12/2026)
 - Un objet normal avec de la qualité était refusé (« base inconnue »). Formes françaises : ITEM_SUPERIOR et ITEM_EXCEPTIONAL d'Exiled Exchange 2. **Non vérifié** sur un objet réel du joueur.
 
@@ -272,6 +278,7 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
   - unique : rien / valeurs relancées entre 0,78 et 1,22 fois l'actuelle, même hors de la plage / un enchantement / châsse ou qualité comme ci-dessus.
   - Confirmé par les notes officielles du patch 0.5.0 : ce résultat « multiplies each modifier value based on the current value » au lieu de tirer une valeur au hasard. Les bornes 0,78 et 1,22 viennent de Maxroll seulement.
 - **Chances non publiées** par GGG ; Craft of Exile répond « No handler for crafting this method » à l'Orbe Vaal. L'overlay suppose des parts égales entre les résultats (1 sur 4, ou 1 sur 3 sans châsse ni qualité), marquées « non vérifié ». Le « ≈ 25 % pour rien » de Game8 va dans ce sens, sans source.
+- Corrigé le 24/12/2026 : depuis les données 1.0, Pavois, Targes et Écus perdaient le résultat « châsse » (3 résultats au lieu de 4). Une base absente des fichiers du jeu (33 noms, dont les 3 tablettes) n'affiche plus de résultats Vaal.
 - Pas de 4e résultat cité pour les bijoux, carquois, sceptres, rondaches et talismans : 3 résultats supposés.
 - Omen de Corruption (« always result in a change », retire « rien ») : proposé en 0.0.30 et 0.0.31, retiré en 0.0.32. Notes officielles du patch 0.5.0 : « Omen of Corruption can no longer be obtained », puis (25/05/2026) échangé seulement en Standard. Absent des omens de la ligue sur poe.ninja (10-11/11/2026). Voir R12.
 - Enchantements possibles par base : RePoE 0.5.5.8 (mods « corrupted », premier tag de la base qui décide). Recoupé avec l'onglet « Corrupted Implicits » de CoE le 11/11/2026 : mêmes 10 sur les bottes du joueur, mêmes 12 sur une Ceinture lourde. CoE leur donne le même poids (1 chacun) : il ne connaît pas non plus leurs vraies chances. L'overlay fait de même, « non vérifié ».
@@ -310,7 +317,7 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 - Les mods voulus sont repérés par leur texte : la Vie d'une essence (mod d'essence, id différent) compte comme la Vie d'une orbe. Deux mods différents au même texte français sont confondus. Seul cas restant : la Rareté des objets, en préfixe et en suffixe (casques, amulettes), voulue des deux côtés. Jusqu'à la 0.0.17, une stat locale sans texte français disparaissait du libellé (58 mods) : « % de Bouclier d'énergie » et l'hybride « % + Bouclier d'énergie fixe » des armures de corps int étaient confondus. Corrigé en 0.0.18.
 - Le classement par chance ne tient pas compte du prix ; le classement « par coût moyen » si (prix poe.ninja, P1).
 - Palier voulu (11/11/2026) : un mod ajouté par une orbe compte pour la part de ses paliers voulus (même règle que le tableau « paliers », recoupée R13) ; un mod déjà sur l'objet garde le palier lu en jeu ; une essence donne son palier fixe, retrouvé en comparant ses valeurs aux paliers normaux de la classe (environ 70 % des essences Lesser/normale/Greater ; les parfaites n'ont pas de palier) : sinon elle est écartée. Les paliers de mods différents sont tirés à part. Une suite d'étapes n'est pas classée (niveau minimum différent à chaque étape).
-- Limite : un mod retiré puis remis par le Chaos est compté avec son palier d'origine (cas rare).
+- Corrigé le 24/12/2026 : un mod retiré puis remis par le Chaos était compté avec son palier d'origine. Vouloir un meilleur palier d'un mod déjà présent donnait donc 0 % avec un Chaos. Il compte maintenant comme un nouveau tirage (calcul exact, test ; pas recoupé avec CoE), et n'est plus tenu pour profané ou d'artisanat.
 - Mod déjà sur l'objet sans paliers dans nos données (profané propre, mod d'essence) : ne compte pas quand un palier est voulu. Jusqu'à la 0.0.22, il aurait pris le palier de l'essence du choix affiché ; aucun cas possible avec nos données (une essence avec palier ne s'applique qu'à un objet magique, qui n'a que des mods ordinaires). Corrigé par prudence en 0.0.23.
 
 ## Technique

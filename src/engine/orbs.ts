@@ -36,7 +36,20 @@ export const estimatedWeight = (m: Mod) => !!m.weightsAssumed && !unknownWeight(
 /** Objet que les orbes ne modifient plus : corrompu, reflété, sanctifié (« most methods », R17) ou non modifiable. */
 const frozen = (item: Item) => item.corrupted || !!item.locked;
 const familiesOf = (m: Mod) => (m.families?.length ? m.families : [m.family]);
-const maxPerSide = (rarity: Item['rarity']) => (rarity === 'rare' ? 3 : 1);
+/** Préfixes (et suffixes) permis : magique 1, rare 3 ; tablette rare 2 (guide Exiled Bench 0.5.5, R24). */
+export const maxPerSide = (item: Pick<Item, 'rarity' | 'classId'>) => (item.rarity !== 'rare' ? 1 : item.classId.startsWith('Tablets') ? 2 : 3);
+/** L'objet sans ce mod, et sans ce qu'on savait de lui (palier, profané, artisanat) : s'il revient, c'est un nouveau tirage. */
+function without(item: Item, id: string): Item {
+  const { [id]: _, ...levels } = item.levels ?? {};
+  const rest = (ids: string[]) => ids.filter((m) => m !== id);
+  return {
+    ...item, modIds: rest(item.modIds), ...(item.levels ? { levels } : {}),
+    ...(item.desecrated ? { desecrated: rest(item.desecrated) } : {}), ...(item.crafted ? { crafted: rest(item.crafted) } : {}),
+  };
+}
+/** Ce qui distingue deux objets pour la suite : rareté, mods, et ce qu'on sait de chacun. */
+const stateKey = (item: Item) => `${item.rarity}|${item.modIds.map((id) =>
+  `${id}:${item.levels?.[id] ?? ''}${item.fractured?.includes(id) ? 'f' : ''}${item.desecrated?.includes(id) ? 'd' : ''}${item.crafted?.includes(id) ? 'c' : ''}`).sort().join('|')}`;
 /**
  * Paliers qu'un mod peut donner : niveau entre minIlvl (orbe Greater/Perfect) et l'ilvl de l'objet. Si aucun n'atteint minIlvl,
  * le mod n'est pas exclu : il sort à son plus haut palier permis par l'ilvl (texte de ces orbes en jeu, INCERTITUDES R13).
@@ -58,14 +71,14 @@ function getMod(data: PatchData, id: string): Mod {
  * Un mod ajouté au hasard : chaque mod possible avec sa probabilité.
  * Poids d'un mod = somme des poids de ses paliers possibles (voir eligible) ;
  * un seul tirage sur les côtés libres réunis (R2, recoupé avec le tableau de Craft of Exile).
- * Les limites de côté suivent la rareté de `item` (magique 1+1, rare 3+3).
+ * Les limites de côté suivent la rareté de `item` (maxPerSide).
  */
 export function addDraw(data: PatchData, item: Item, minIlvl = 0, side?: Side): { mod: Mod; p: number }[] {
   const cls = data.classes.find((c) => c.id === item.classId);
   if (!cls) throw new Error(`classe inconnue : ${item.classId}`);
   const present = item.modIds.map((id) => getMod(data, id));
   const taken = new Set(present.flatMap(familiesOf));
-  const full = (s: Side) => present.filter((m) => m.type === s).length >= maxPerSide(item.rarity);
+  const full = (s: Side) => present.filter((m) => m.type === s).length >= maxPerSide(item);
 
   const candidates: { mod: Mod; w: number }[] = [];
   for (const id of [...cls.pools.normal.prefixes, ...cls.pools.normal.suffixes, ...(item.extra ?? [])]) {
@@ -91,11 +104,11 @@ export function tierShares(tiers: Tier[], ilvl: number, minIlvl = 0): { palier: 
   return tiers.map((t, i) => ({ palier: tiers.length - i, tier: t, share: w && ok.includes(t) ? t.weight / w : 0 })).reverse();
 }
 
-/** Regroupe les résultats identiques (mêmes mods, même rareté) et trie du plus probable au moins probable. */
+/** Regroupe les résultats identiques (stateKey) et trie du plus probable au moins probable. */
 function merge(results: Result[]): Result[] {
   const byKey = new Map<string, Result>();
   for (const r of results) {
-    const key = `${r.item.rarity}|${[...r.item.modIds].sort().join('|')}`;
+    const key = stateKey(r.item);
     const prev = byKey.get(key);
     if (prev) prev.p += r.p;
     else byKey.set(key, { item: r.item, p: r.p });
@@ -123,7 +136,7 @@ function remove(data: PatchData, start: Result[], side: Side | undefined, count:
     results = merge(results.flatMap(({ item, p }) => {
       const removable = item.modIds.filter((id) => !item.fractured?.includes(id) && (!side || getMod(data, id).type === side));
       if (removable.length === 0) return step === 0 ? [] : [{ item, p }];
-      return removable.map((id) => ({ item: { ...item, modIds: item.modIds.filter((m) => m !== id) }, p: p / removable.length }));
+      return removable.map((id) => ({ item: without(item, id), p: p / removable.length }));
     }));
   }
   return results;
@@ -159,7 +172,7 @@ export function applyOrb(data: PatchData, item: Item, orb: Orb, opts: { strength
       // shortcut: objet normal seulement ; poe2db accepte aussi un magique, sans dire ce que deviennent ses mods (R4).
       return item.rarity === 'normal' ? add(data, start('rare'), 0, [undefined, undefined, undefined, undefined]) : [];
     case 'exalted':
-      return item.rarity === 'rare' && n < 6 ? add(data, start('rare'), floor, omen === 'greater' ? [undefined, undefined] : [side]) : [];
+      return item.rarity === 'rare' && n < 2 * maxPerSide(item) ? add(data, start('rare'), floor, omen === 'greater' ? [undefined, undefined] : [side]) : [];
     case 'chaos': {
       if (item.rarity !== 'rare' || n === 0) return [];
       if (omen !== 'whittling') return add(data, remove(data, start('rare'), side, 1), floor, [undefined]);
@@ -170,14 +183,14 @@ export function applyOrb(data: PatchData, item: Item, orb: Orb, opts: { strength
       if (!free.length || lv.some((l) => l === undefined)) return [];
       const low = Math.min(...(lv as number[]));
       const lowest = free.filter((_, k) => lv[k] === low);
-      return add(data, lowest.map((id) => ({ item: { ...item, modIds: item.modIds.filter((m) => m !== id) }, p: 1 / lowest.length })), floor, [undefined]);
+      return add(data, lowest.map((id) => ({ item: without(item, id), p: 1 / lowest.length })), floor, [undefined]);
     }
     case 'annulment': {
       if (item.rarity === 'normal' || n === 0) return [];
       if (omen !== 'light') return remove(data, start(item.rarity), side, 1);
       // Light : un mod profané révélé au hasard (un seul possible depuis la 0.5 : « limited to 1 Desecrated modifier »)
       const desecrated = item.modIds.filter((id) => item.desecrated?.includes(id));
-      return desecrated.map((id) => ({ item: { ...item, modIds: item.modIds.filter((m) => m !== id) }, p: 1 / desecrated.length }));
+      return desecrated.map((id) => ({ item: without(item, id), p: 1 / desecrated.length }));
     }
   }
 }
@@ -265,6 +278,7 @@ export function allEssences(data: PatchData, item: Item): EssenceUse[] {
       continue;
     }
     if (item.rarity !== 'rare' || item.modIds.length === 0 || ((alloy || breach) && hasCrafted)) continue;
+    if (mods.some((m) => item.modIds.includes(m))) continue; // l'objet a déjà ce mod : deux fois le même est impossible (R6)
     // Crystallisation : « Perfect or Corrupted Essence » seulement, pas les alliages
     for (const omen of alloy ? [undefined] : [undefined, 'sinistral', 'dextral'] as const) {
       const only: Side | undefined = omen === 'sinistral' ? 'prefix' : omen === 'dextral' ? 'suffix' : undefined;
@@ -378,7 +392,7 @@ export function bestPairs(
   ];
   const cache = new Map<string, { self: number; by: Map<string, number> }>(); // objet intermédiaire → chance de chaque 2e étape
   const after = (it: Item) => {
-    const k = `${it.rarity}|${[...it.modIds].sort().join('|')}`;
+    const k = stateKey(it);
     let c = cache.get(k);
     if (!c) cache.set(k, (c = { self: chance([{ item: it, p: 1 }]), by: new Map(uses(it).map((u) => [sKey(u.step), chance(u.results)])) }));
     return c;
@@ -420,7 +434,7 @@ export function desecrationOmen(data: PatchData, classId: string, mods: string[]
 }
 
 const bonePart = (classId: string) =>
-  /^(Rings|Amulets|Belts)/.test(classId) ? 'Collarbone' : /^(Body_Armours|Helmets|Gloves|Boots|Shields|Bucklers|Foci)/.test(classId) ? 'Rib' : 'Jawbone';
+  /^(Rings|Amulets|Belts)/.test(classId) ? 'Collarbone' : /^(Body_Armours|Helmets|Gloves|Boots|Shields|Tower_Shields|Targes|Crest_Shields|Bucklers|Foci)/.test(classId) ? 'Rib' : 'Jawbone';
 
 /** Os utilisables (nom anglais), mods profanés possibles, et chance de perdre chaque mod si l'objet est plein. */
 export function allDesecrations(data: PatchData, item: Item): Desecration[] {
@@ -468,11 +482,21 @@ export function modChances(results: Result[]): Map<string, number> {
  * `key` : ce qui repère un mod voulu (son id, ou son texte pour que la Vie d'une essence compte comme celle d'une orbe).
  * `good` : chance que ce mod soit à un palier voulu (1 : tout palier compte) ; les paliers de mods différents sont tirés à part.
  */
-export function chanceOf(results: Result[], wanted: string[], all = false, good: (id: string) => number = () => 1, key: (id: string) => string = (id) => id): number {
+export function chanceOf(results: Result[], wanted: string[], all = false, good: (id: string, item: Item) => number = () => 1, key: (id: string) => string = (id) => id): number {
   return results.reduce((s, r) => {
-    const q = wanted.map((w) => Math.max(0, ...r.item.modIds.filter((id) => key(id) === w).map(good)));
+    const q = wanted.map((w) => Math.max(0, ...r.item.modIds.filter((id) => key(id) === w).map((id) => good(id, r.item))));
     return s + r.p * (all ? q.reduce((a, b) => a * b, 1) : 1 - q.reduce((a, b) => a * (1 - b), 1));
   }, 0);
+}
+
+/**
+ * Chance qu'un mod de l'objet obtenu soit au palier `max` ou meilleur (1 = le meilleur). level : son niveau lu en jeu s'il n'a pas quitté
+ * l'objet, sinon il vient d'être tiré (paliers : tierShares). Sans paliers, un mod d'essence a son palier fixe `essence`, s'il est connu.
+ */
+export function tierChance(tiers: Tier[] | undefined, o: { level?: number; ilvl: number; floor: number; max: number; essence?: number }): number {
+  if (o.level !== undefined) return tiers && tiers.length - tiers.findIndex((t) => t.ilvl === o.level) <= o.max ? 1 : 0;
+  if (!tiers) return (o.essence ?? Infinity) <= o.max ? 1 : 0;
+  return tierShares(tiers, o.ilvl, o.floor).reduce((s, t) => (t.palier <= o.max ? s + t.share : s), 0);
 }
 
 /**

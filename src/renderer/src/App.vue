@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { chanceOf, fractureChances, modChances, modWeight, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
+import { chanceOf, fractureChances, maxPerSide as sideLimit, modChances, modWeight, tierChance, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
 import { fillRanges, rangesOf, type ParsedItem, type Rolled, type Stack, type UniqueItem } from '../../engine/parseItem.ts';
 import { itemCost, priceLabel, stepsCost, type Prices } from '../../engine/prices.ts';
 import { TRADE_URL } from '../../engine/trade.ts';
-import type { Tier } from '../../engine/types.ts';
+import type { Item, Tier } from '../../engine/types.ts';
 import { higherChance, vaalRange, type VaalOutcome } from '../../engine/vaal.ts';
 import type { Market } from '../../main/market.ts';
 import BuildTab from './BuildTab.vue';
@@ -261,10 +261,11 @@ const vaalText = (m: { values: Rolled[] }) => m.values.map((x) => vaalRange(x).m
 // une suite d'étapes aussi depuis la 0.0.25 : enchaînement recoupé par un tirage au hasard répété (suites.test.ts, R11).
 const choices = computed<Choice[]>(() => {
   if (!ok.value) return [];
+  const known = !ok.value.item.classId.startsWith('Tablets'); // tablettes : limite de mods lue dans un seul guide, rien de recoupé (R24)
   const orbs = ok.value.uses.map((u) => ({
     group: 'orb' as const, text: ORB[u.orb] + STRENGTH[u.strength] + omenText(u.orb, u.omen), results: u.results, floor: u.floor,
     steps: [{ kind: 'orb' as const, orb: u.orb, strength: u.strength, omen: u.omen }],
-    verified: true,
+    verified: known,
   }));
   // alliages : même calcul qu'une essence parfaite, mais pas recoupés (Craft of Exile ne les calcule pas, R6) ;
   // Infinite : quel attribut elle donne (Force, Dextérité ou Intelligence) n'est publié nulle part (D3)
@@ -276,7 +277,7 @@ const choices = computed<Choice[]>(() => {
   const fluxes = ok.value.fluxes.map((f) => ({
     group: 'orb' as const, text: FLUX[f.flux], results: f.results, floor: null, verified: false, steps: [{ kind: 'flux' as const, flux: f.flux }],
   }));
-  const sim = suite.value ? [{ group: 'suite' as const, text: suite.value.text, steps: suite.value.steps, results: suite.value.results, floor: null, verified: true }] : [];
+  const sim = suite.value ? [{ group: 'suite' as const, text: suite.value.text, steps: suite.value.steps, results: suite.value.results, floor: null, verified: known }] : [];
   return [...orbs, ...fluxes, ...essences, ...sim].map((c, i) => ({ ...c, i }));
 });
 
@@ -286,15 +287,8 @@ function chance(c: Choice, all = false): number | null {
   const { item, mods } = ok.value!;
   const max = maxPalier.value;
   if (max && c.floor === null) return null;
-  const good = (id: string) => {
-    if (!max) return 1;
-    const tiers = mods[id]!.tiers;
-    // Mod déjà sur l'objet : son palier lu en jeu, jamais celui de l'essence choisie ; sans paliers (mod profané ou d'essence), il ne compte pas.
-    // shortcut: un mod retiré puis remis par le Chaos garde ici son palier d'origine (cas rare), à séparer si on suit les étapes.
-    if (item.modIds.includes(id)) return tiers && tiers.length - tiers.findIndex((t) => t.ilvl === item.levels?.[id]) <= max ? 1 : 0;
-    if (!tiers) return (c.palier ?? Infinity) <= max ? 1 : 0; // mod ajouté par l'essence : son palier fixe
-    return tierShares(tiers, item.ilvl, c.floor!).reduce((s, t) => (t.palier <= max ? s + t.share : s), 0);
-  };
+  // mod resté sur l'objet : son palier lu en jeu ; retiré puis remis (Chaos) ou ajouté : la part des bons paliers ; mod d'essence : son palier fixe
+  const good = (id: string, r: Item) => (max ? tierChance(mods[id]!.tiers, { level: r.levels?.[id], ilvl: item.ilvl, floor: c.floor!, max, essence: c.palier }) : 1);
   return chanceOf(c.results, target(all), all, good, (id) => mods[id]!.label);
 }
 const GROUPS = [{ id: 'orb', label: 'Orbes' }, { id: 'essence', label: 'Essences et alliages' }, { id: 'suite', label: 'Simulateur' }] as const;
@@ -470,7 +464,7 @@ function pick(i: number) {
 const fracture = computed(() => (ok.value ? fractureChances(ok.value.item) : []));
 
 const sideCount = (side: ModInfo['side']) => ok.value!.item.modIds.filter((id) => ok.value!.mods[id]!.side === side).length;
-const maxPerSide = computed(() => ({ rare: 3, magic: 1, normal: 0 })[ok.value?.item.rarity ?? 'normal']);
+const maxPerSide = computed(() => (!ok.value || ok.value.item.rarity === 'normal' ? 0 : sideLimit(ok.value.item)));
 
 const ORB: Record<Orb, string> = {
   transmutation: 'Orbe de transmutation', augmentation: "Orbe d'augmentation", regal: 'Orbe royal',
@@ -828,7 +822,7 @@ const choiceText = (c: Choice) => {
       </template>
     </template>
 
-    <details v-if="vaal && (uniq || !compact)">
+    <details v-if="vaal?.outcomes.length && (uniq || !compact)">
       <summary>Orbe Vaal : chances non publiées</summary>
       <p class="meta">GGG ne publie pas les chances : parts égales supposées entre les résultats <span class="nv">non vérifié</span>. L'objet devient corrompu dans tous les cas.</p>
       <table>

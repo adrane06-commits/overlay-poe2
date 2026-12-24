@@ -6,9 +6,9 @@ import type { Corruption, Enchant } from './types.ts';
 export type VaalOutcome = 'nothing' | 'reroll' | 'values' | 'enchant' | 'socket' | 'quality';
 
 // « +1 socket (ignoring limit) » : casques, gants, bottes, armures, boucliers, focus, armes martiales ; qualité (jusqu'à 23 %) : baguettes, bâtons.
-// Classes RePoE. Aucun 4e résultat cité pour les autres (bijoux, carquois, sceptres, rondaches, talismans).
+// Classes RePoE (les boucliers en ont trois depuis la 1.0). Aucun 4e résultat cité pour les autres (bijoux, carquois, sceptres, rondaches, talismans).
 const SOCKET = new Set([
-  'Helmet', 'Gloves', 'Boots', 'Body Armour', 'Shield', 'Focus', 'Bow', 'Crossbow', 'Warstaff', 'One Hand Mace', 'Two Hand Mace',
+  'Helmet', 'Gloves', 'Boots', 'Body Armour', 'Shield', 'TowerShield', 'CrestShield', 'Targe', 'Focus', 'Bow', 'Crossbow', 'Warstaff', 'One Hand Mace', 'Two Hand Mace',
   'Spear', 'Flail', 'Claw', 'Dagger', 'One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe',
 ]);
 const QUALITY = new Set(['Wand', 'Staff']);
@@ -24,7 +24,8 @@ export function enchantsFor(c: Corruption, baseName: string): Enchant[] {
  * (notes du patch 0.5.0), vendu seulement en Standard depuis le 25/05/2026 (INCERTITUDES R12).
  */
 export function vaalOutcomes(c: Corruption, baseName: string, unique: boolean): { kind: VaalOutcome; p: number }[] {
-  const cls = c.bases[baseName]?.cls ?? '';
+  const cls = c.bases[baseName]?.cls;
+  if (!cls) return []; // base absente des fichiers du jeu : ni ses résultats ni ses enchantements ne sont connus
   const kinds: VaalOutcome[] = [
     'nothing', unique ? 'values' : 'reroll', 'enchant',
     ...(SOCKET.has(cls) ? ['socket' as const] : QUALITY.has(cls) ? ['quality' as const] : []),

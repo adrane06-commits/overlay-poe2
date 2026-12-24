@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLang, loadPatch } from './loadPatch.ts';
-import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierShares, type Result } from './orbs.ts';
+import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierChance, tierShares, type Result } from './orbs.ts';
 import { parseItem } from './parseItem.ts';
 import type { Item } from './types.ts';
 
@@ -399,6 +399,9 @@ describe('Suite d’étapes (applySteps)', () => {
   });
 });
 
+/** L'objet sans ce mod ni son niveau. */
+const minus = (item: Item, id: string): Item => ({ ...item, modIds: item.modIds.filter((m) => m !== id), levels: Object.fromEntries(Object.entries(item.levels!).filter(([m]) => m !== id)) });
+
 describe('Omen of Whittling et Orbe de fracture', () => {
   const thorns = 'Shields_str/ThornsPhysicalDamage'; // niveau 1 : le plus bas des 4 mods du bouclier
 
@@ -411,8 +414,7 @@ describe('Omen of Whittling et Orbe de fracture', () => {
 
   it('Whittling : le Chaos retire le mod de plus bas niveau, puis ajoute comme une Exaltée', () => {
     const rs = applyOrb(data, shield, 'chaos', { omen: 'whittling' });
-    const without = { ...shield, modIds: shield.modIds.filter((id) => id !== thorns) };
-    expect(rs).toEqual(applyOrb(data, without, 'exalted'));
+    expect(rs).toEqual(applyOrb(data, minus(shield, thorns), 'exalted'));
   });
 
   it('Whittling : inutilisable si le niveau d’un mod est inconnu, et seulement avec le Chaos', () => {
@@ -462,7 +464,7 @@ describe('Omen of Whittling et Orbe de fracture', () => {
     expect(modChances(applyOrb(data, fx, 'chaos')).get('Shields_str/FireResistance')).toBeCloseTo(0.698, 2);
     // Whittling : le plus bas (Épines) est fissuré, donc le plus bas des autres part (Blindé, niveau 46).
     const armour = 'Shields_str/LocalPhysicalDamageReductionRating';
-    expect(applyOrb(data, fx, 'chaos', { omen: 'whittling' })).toEqual(applyOrb(data, { ...fx, modIds: shield.modIds.filter((id) => id !== armour) }, 'exalted'));
+    expect(applyOrb(data, fx, 'chaos', { omen: 'whittling' })).toEqual(applyOrb(data, minus(fx, armour), 'exalted'));
     expect(fractureChances(fx)).toEqual([]);
     expect(applyOrb(data, { ...fx, fractured: shield.modIds }, 'annulment')).toEqual([]);
   });
@@ -518,5 +520,81 @@ describe('données 1.0.0', () => {
   });
   it('essences relevées à la main en 0.5 reprises sur les boucliers renommés', () => {
     expect(d10.essences.find((e) => e.name === 'Enhancement')!.tiers.GREATER).toContain('Tower_Shields/Essence_DefencesPercent');
+  });
+  it('les trois boucliers de la 1.0 prennent l’os des armures (Rib), et pas les omens des seigneurs', () => {
+    for (const classId of ['Tower_Shields', 'Targes', 'Crest_Shields', 'Bucklers']) {
+      const d = allDesecrations(d10, { classId, ilvl: 80, rarity: 'rare', corrupted: false, modIds: [] });
+      expect(d.map((x) => x.bone), classId).toEqual(['Preserved Rib', 'Ancient Rib']);
+      expect(desecrationOmen(d10, classId, d[0]!.mods, 'liege'), classId).toBeNull();
+    }
+  });
+  it('tablette rare : 2 préfixes et 2 suffixes au plus', () => {
+    const tablet: Item = { classId: 'Tablets_ritual', ilvl: 80, rarity: 'normal', corrupted: false, modIds: [] };
+    const rares = applyOrb(d10, { ...tablet, rarity: 'rare', modIds: cls('Tablets_ritual')!.pools.normal.prefixes.slice(0, 1) }, 'exalted', { omen: 'greater' });
+    const full = applySteps(d10, rares[0]!.item, [{ kind: 'orb', orb: 'exalted', strength: 'base' }])[0]!.item;
+    expect(full.modIds).toHaveLength(4);
+    expect(applyOrb(d10, full, 'exalted')).toEqual([]);
+    expect(total(applyOrb(d10, full, 'chaos'))).toBeCloseTo(1, 12);
+  });
+  // toutes les classes : somme des chances 1, jamais deux fois le même mod, jamais plus de mods que la rareté ne permet
+  it('invariants sur toutes les classes, objets tirés au hasard', () => {
+    let seed = 1;
+    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (const c of d10.classes) for (let t = 0; t < 8; t++) {
+      let it: Item = { classId: c.id, ilvl: [1, 45, 64, 82][t % 4]!, rarity: t % 4 === 1 ? 'magic' : 'rare', corrupted: false, modIds: [], levels: {} };
+      for (let k = 0, n = it.rarity === 'magic' ? 1 : 1 + Math.floor(rnd() * 6); k < n; k++) {
+        const d = addDraw(d10, it);
+        if (!d.length) break;
+        const { mod } = d[Math.floor(rnd() * d.length)]!;
+        it = { ...it, modIds: [...it.modIds, mod.id], levels: { ...it.levels, [mod.id]: mod.tiers[0]!.ilvl } };
+      }
+      const perfect = allEssences(d10, it).filter((e) => e.results.length > 1);
+      if (t % 2 && perfect.length) it = perfect[Math.floor(rnd() * perfect.length)]!.results[0]!.item; // porte déjà un mod d'essence parfaite
+      const cap = it.rarity === 'magic' ? 1 : c.id.startsWith('Tablets') ? 2 : 3;
+      for (const u of [...allOrbs(d10, it), ...allEssences(d10, it)]) {
+        const what = `${c.id} ${JSON.stringify(it.modIds)} ${'orb' in u ? u.orb : u.name} ${u.omen}`;
+        if (Math.abs(total(u.results) - 1) > 1e-9) throw new Error(`somme ${total(u.results)} : ${what}`);
+        for (const { item: r } of u.results) {
+          if (new Set(r.modIds).size !== r.modIds.length) throw new Error(`mod en double : ${what}`);
+          if (r.rarity === it.rarity) for (const side of ['prefix', 'suffix']) if (r.modIds.filter((id) => d10.mods.get(id)!.type === side).length > cap) throw new Error(`trop de mods : ${what}`);
+        }
+      }
+    }
+  }, 60_000);
+});
+
+describe('mod retiré puis revenu', () => {
+  const armour = 'Shields_str/LocalPhysicalDamageReductionRating'; // palier 5 sur le bouclier réel
+  const want = (rs: Result[], max: number, floor = 0) => chanceOf(rs, [armour], false, (id, it) => tierChance(data.mods.get(id)!.tiers, { level: it.levels?.[id], ilvl: 78, floor, max }));
+
+  it('meilleur palier d’un mod déjà présent : le Chaos peut le retirer et le remettre plus haut (avant : 0 %)', () => {
+    const w = (id: string) => modWeight(data.mods.get(id)!.tiers, 78);
+    // retiré 1 fois sur 4 ; il reste alors 1 préfixe et 2 suffixes, puis paliers 1 à 4 parmi les siens
+    const after = addDraw(data, { ...shield, modIds: shield.modIds.filter((m) => m !== armour) }).find((d) => d.mod.id === armour)!.p;
+    expect(want(applyOrb(data, shield, 'chaos'), 4)).toBeCloseTo((1 / 4) * after * (4000 / w(armour)), 12);
+    expect(want(applyOrb(data, shield, 'annulment'), 4)).toBe(0); // l'Annulation ne le remet pas
+    // palier 5 accepté : gardé (3 fois sur 4), ou revenu à un palier 1 à 5
+    expect(want(applyOrb(data, shield, 'chaos'), 5)).toBeCloseTo(3 / 4 + (1 / 4) * after * (5000 / w(armour)), 12);
+  });
+
+  it('il perd son ancien niveau : Whittling ne se fie plus à un palier disparu', () => {
+    const back = applyOrb(data, shield, 'chaos').filter((r) => shield.modIds.every((id) => r.item.modIds.includes(id)));
+    expect(back).toHaveLength(4); // un objet par mod revenu, pas confondus
+    for (const r of back) expect(Object.keys(r.item.levels!)).toHaveLength(3);
+    for (const r of back) expect(applyOrb(data, r.item, 'chaos', { omen: 'whittling' })).toEqual([]);
+  });
+
+  it('il n’est plus profané ni d’artisanat', () => {
+    const rs = applyOrb(data, { ...shield, desecrated: [armour], crafted: [armour] }, 'chaos', { omen: 'sinistral' });
+    const redrawn = rs.filter((r) => r.item.modIds.includes(armour) && r.item.levels![armour] === undefined);
+    expect(redrawn.length).toBeGreaterThan(0);
+    for (const r of redrawn) expect([r.item.desecrated, r.item.crafted]).toEqual([[], []]);
+  });
+
+  it('essence parfaite dont l’objet a déjà le mod : pas proposée (deux fois le même mod donnait jusqu’à 200 %)', () => {
+    const once = allEssences(data, shield).find((u) => u.name === 'Essence of Hysteria' && !u.omen)!;
+    expect(allEssences(data, once.results[0]!.item).some((u) => u.name === 'Essence of Hysteria')).toBe(false);
+    const hysteria = { kind: 'essence' as const, name: 'Essence of Hysteria' };
+    for (const p of modChances(applySteps(data, shield, [hysteria, hysteria])).values()) expect(p).toBeLessThanOrEqual(1 + 1e-9);
   });
 });

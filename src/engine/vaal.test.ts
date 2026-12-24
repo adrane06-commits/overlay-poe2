@@ -72,4 +72,16 @@ describe('Orbe Vaal', () => {
     expect(vaalOutcomes(c, 'Charmed Shoes', false)).toEqual(['nothing', 'reroll', 'enchant', 'socket'].map((kind) => ({ kind, p: 0.25 })));
     expect(vaalOutcomes(c, 'Heavy Belt', true).map((o) => [o.kind, o.p])).toEqual([['nothing', 1 / 3], ['values', 1 / 3], ['enchant', 1 / 3]]);
   });
+
+  it('boucliers de la 1.0 (Pavois, Écus, Targes) : la châsse de plus reste possible', () => {
+    const d10 = loadPatch('1.0.0');
+    for (const id of ['Tower_Shields', 'Crest_Shields', 'Targes']) {
+      const base = d10.classes.find((c) => c.id === id)!.bases.find((b) => d10.corruption.bases[b])!;
+      expect(vaalOutcomes(d10.corruption, base, false).map((o) => o.kind), id).toContain('socket');
+    }
+  });
+
+  it('base absente des fichiers du jeu : aucun résultat, plutôt que des parts fausses', () => {
+    expect(vaalOutcomes(data.corruption, 'Base inconnue', false)).toEqual([]);
+  });
 });
