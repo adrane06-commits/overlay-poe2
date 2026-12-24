@@ -40,7 +40,7 @@ interface Window {
     installUpdate(): void;
     captureHotkey(): void;
     simulate(item: unknown, steps: unknown): Promise<unknown>;
-    plan(item: unknown, wanted: string[], all: boolean): Promise<unknown>;
+    plan(item: unknown, wanted: string[], all: boolean, max: number): Promise<unknown>;
     onPrefs(cb: (p: Prefs) => void): void;
     setPref(key: 'hover' | 'market' | 'collect', on: boolean): void;
     setAccount(name: string): void;

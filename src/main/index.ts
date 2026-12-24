@@ -569,18 +569,18 @@ else app.whenReady().then(async () => {
       if (!r) return { error: 'remplacé par un calcul plus récent' };
       const ids = new Set<string>();
       for (const x of r.results) for (const id of x.item.modIds) ids.add(id);
-      // le panneau ne lit que les mods de chaque objet : jusqu'à 170 000 objets, envoyés allégés
-      return { ...r, results: r.results.map((x) => ({ item: { modIds: x.item.modIds }, p: x.p })), mods: modInfo(ids) };
+      // le panneau ne lit que les mods de chaque objet et leurs paliers : jusqu'à 170 000 objets, envoyés allégés
+      return { ...r, results: r.results.map((x) => ({ item: { modIds: x.item.modIds, ilvl: x.item.ilvl, levels: x.item.levels, floors: x.item.floors, essencePaliers: x.item.essencePaliers }, p: x.p })), mods: modInfo(ids) };
     } catch (e) {
       return { error: (e as Error).message };
     }
   });
   // Enchaînements de deux étapes pour les mods voulus (textes avec « # », comme le panneau) ; « all » : tous les mods voulus.
-  ipcMain.handle('plan', async (_e, item: Item, wanted: string[], all: boolean) => {
+  ipcMain.handle('plan', async (_e, item: Item, wanted: string[], all: boolean, max: number) => {
     const ask = ++planAsk;
     try {
       // toutes les paires : le panneau les classe aussi par coût, la moins chère peut être loin derrière en chance
-      const pairs = await inSlices(pairSearch(data, item, wanted, { all, key: keyOf, top: Infinity }), () => ask === planAsk);
+      const pairs = await inSlices(pairSearch(data, item, wanted, { all, key: keyOf, top: Infinity, max }), () => ask === planAsk);
       return pairs ? { pairs } : { error: 'remplacé par une recherche plus récente' };
     } catch (e) {
       return { error: (e as Error).message };

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
-import { chanceOf, checkedStep, fractureChances, maxPerSide as sideLimit, modChances, modWeight, tierChance, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
+import { chanceOf, checkedStep, fractureChances, maxPerSide as sideLimit, modChances, modWeight, palierChance, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
 import { fillRanges, rangesOf, type ParsedItem, type Rolled, type Stack, type UniqueItem } from '../../engine/parseItem.ts';
 import { itemCost, priceLabel, stepsCost, type Prices } from '../../engine/prices.ts';
 import { TRADE_URL } from '../../engine/trade.ts';
@@ -285,15 +285,14 @@ const choices = computed<Choice[]>(() => {
   return [...orbs, ...fluxes, ...essences, ...sim].map((c, i) => ({ ...c, i }));
 });
 
-// Chance d'avoir les mods voulus avec ce choix, au palier voulu (maxPalier, 0 = tous) ; null : pas calculable (suite d'étapes).
+// Chance d'avoir les mods voulus avec ce choix, au palier voulu (maxPalier, 0 = tous) ; null : pas calculable (Flux, palier d'arrivée inconnu).
 // Mods voulus repérés par leur texte : la Vie d'une essence compte comme la Vie d'une orbe (ids différents).
 function chance(c: Choice, all = false): number | null {
-  const { item, mods } = ok.value!;
+  const { mods } = ok.value!;
   const max = maxPalier.value;
-  if (max && c.floor === null) return null;
+  if (max && c.steps.some((s) => s.kind === 'flux')) return null;
   // mod resté sur l'objet : son palier lu en jeu ; retiré puis remis (Chaos) ou ajouté : la part des bons paliers ; mod d'essence : son palier fixe
-  const good = (id: string, r: Item) => (max ? tierChance(mods[id]!.tiers, { level: r.levels?.[id], ilvl: item.ilvl, floor: c.floor!, max, essence: c.palier }) : 1);
-  return chanceOf(c.results, target(all), all, good, (id) => mods[id]!.label);
+  return chanceOf(c.results, target(all), all, (id, r) => (max ? palierChance(mods[id]!.tiers, r, id, max) : 1), (id) => mods[id]!.label);
 }
 const GROUPS = [{ id: 'orb', label: 'Orbes' }, { id: 'essence', label: 'Essences et alliages' }, { id: 'suite', label: 'Simulateur' }] as const;
 
@@ -441,14 +440,13 @@ const pairs = shallowRef<Pair[] | null>(null);
 const pairError = ref('');
 let pairAsk = 0;
 // sources légères : la liste des mods voulus en texte, « tous », l'objet affiché (pas de suivi profond de ses milliers de résultats)
-// maxPalier : change les mods voulus déjà acquis (held)
 watch([() => wanted.value.join('\n'), rankAll, ok, maxPalier], async () => {
   pairs.value = null;
   pairError.value = '';
   const v = ok.value;
   const ask = ++pairAsk; // avant la sortie : une réponse en route pour l'ancien choix ne compte plus
-  if (!v || !wanted.value.length || maxPalier.value) return;
-  const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...target(rankAll.value)], rankAll.value)) as { pairs: Pair[] } | { error: string };
+  if (!v || !wanted.value.length) return;
+  const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...target(rankAll.value)], rankAll.value, maxPalier.value)) as { pairs: Pair[] } | { error: string };
   if (ask !== pairAsk) return; // une demande plus récente est partie
   if ('pairs' in r) pairs.value = r.pairs; else pairError.value = r.error;
 });
@@ -456,8 +454,7 @@ const stepText = (s: Step) => s.kind === 'orb' ? ORB[s.orb] + STRENGTH[s.strengt
   : (ok.value!.steps.essences.find((e) => e.name === s.name)?.label ?? s.name) + crystalText(s.omen);
 const pairRanking = computed(() => {
   if (!pairs.value || !ok.value) return [];
-  const { mods } = ok.value;
-  const single = Math.max(0, ...choices.value.filter((c) => c.group !== 'suite').map((c) => chanceOf(c.results, target(rankAll.value), rankAll.value, () => 1, (id) => mods[id]!.label)));
+  const single = Math.max(0, ...choices.value.filter((c) => c.group !== 'suite').map((c) => chance(c, rankAll.value) ?? 0));
   const byCost = (a: { avg: number }, b: { avg: number }) => (a.avg === b.avg ? 0 : a.avg - b.avg);
   return pairs.value.filter((x) => x.p > single + 1e-9)
     .map((x) => { const cost = prices.value ? stepsCost(prices.value, x.steps) : null; return { ...x, cost, avg: cost ? cost.div / x.p : Infinity, verified: !ok.value!.item.classId.startsWith('Tablets') && x.steps.every(checkedStep) }; })
@@ -631,7 +628,7 @@ const choiceText = (c: Choice) => {
           <p v-if="sure" class="meta small">
             Meilleur choix vérifié : <button class="link" @click="pick(sure.c.i)">{{ sure.c.text }}</button> <b>{{ pct(sure.p) }}</b>
           </p>
-          <p v-if="pairRanking.length && !maxPalier" class="meta small">
+          <p v-if="pairRanking.length" class="meta small">
             Mieux en 2 étapes : <button class="link" @click="usePair(pairRanking[0]!)">{{ pairRanking[0]!.steps.map(stepText).join(' → ') }}</button> <b>{{ pairRanking[0]!.approx ? '≈ ' : '' }}{{ pct(pairRanking[0]!.p) }}</b><span v-if="!pairRanking[0]!.verified" class="nv">non vérifié</span>
           </p>
         </template>
@@ -731,7 +728,7 @@ const choiceText = (c: Choice) => {
           </label>
           <p v-if="wanted.some((w) => ok!.unknown.includes(w))" class="warn">Un mod voulu a un poids inconnu : ses chances ci-dessous ne sont pas fiables.</p>
           <p v-else-if="wanted.some((w) => ok!.estimated.includes(w))" class="warn">Un mod voulu a un poids estimé : ses chances ci-dessous sont non vérifiées.</p>
-          <p v-if="chance(use) === null" class="meta">Palier non calculé pour une suite d'étapes (niveau minimum différent à chaque étape).</p>
+          <p v-if="chance(use) === null" class="meta">Palier non calculé pour un Flux : le palier d'arrivée n'est écrit nulle part.</p>
           <p v-else>
             Avec ce choix, au moins un des mods voulus{{ !reached && wanted.some(held) ? ' encore absents' : '' }} : <b>{{ pct(chance(use)!) }}</b><br />
             Tous : <b>{{ pct(chance(use, true)!) }}</b>
@@ -756,8 +753,7 @@ const choiceText = (c: Choice) => {
           </ul>
           <p v-else class="meta">Aucun choix ne donne ces mods en une fois.</p>
           <p class="rank-title">Enchaînements de 2 étapes qui font mieux :</p>
-          <p v-if="maxPalier" class="meta small">Pas calculés avec un palier voulu : choisis « tous les paliers ».</p>
-          <p v-else-if="pairError" class="error">Recherche impossible : {{ pairError }}</p>
+          <p v-if="pairError" class="error">Recherche impossible : {{ pairError }}</p>
           <p v-else-if="!pairs" class="meta">Recherche…</p>
           <ul v-else-if="pairRanking.length" class="rank">
             <li v-for="(x, k) in pairRanking.slice(0, 5)" :key="k">
@@ -768,7 +764,7 @@ const choiceText = (c: Choice) => {
           <p v-if="pairRanking.some((x) => x.approx)" class="meta small">≈ : trop d'objets possibles après l'alchimie, chance mesurée sur 300 d'entre eux. Clique l'enchaînement pour un calcul plus précis.</p>
           <p v-if="pairRanking.length" class="meta small">Les autres mods de l'objet peuvent changer en route : coche aussi ceux à garder, avec « tous ».</p>
           <p v-if="maxPalier" class="meta small">
-            Avec un palier voulu, les suites d'étapes ne sont pas classées, et une essence dont le palier n'est pas connu (parfaite, par exemple) est écartée.
+            Avec un palier voulu, une essence dont le palier n'est pas connu (parfaite, par exemple) ne compte pas.
           </p>
           <p v-if="prices && rankBy === 'cost'" class="meta small">
             Coût moyen = prix d'un essai ÷ chance : juste seulement si chaque essai repart du même objet.

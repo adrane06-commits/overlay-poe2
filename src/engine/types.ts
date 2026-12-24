@@ -70,4 +70,8 @@ export interface Item {
   crafted?: string[]; // mods d'artisanat (« Artisanat » en jeu, ou ajoutés par un alliage) : un seul par objet depuis la 0.5
   /** Niveau du palier de chaque mod (« modifier level »), connu pour un objet lu en jeu, pas pour un mod ajouté par le calcul. */
   levels?: Record<string, number>;
+  /** Mod ajouté par le calcul : niveau minimum de l'orbe qui l'a tiré (Greater, Perfect ; absent : 0), pour la chance de chaque palier. */
+  floors?: Record<string, number>;
+  /** Mod ajouté par une essence : son palier fixe (1 = le meilleur), s'il est connu. */
+  essencePaliers?: Record<string, number>;
 }

@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('overlay', {
   installUpdate: () => ipcRenderer.send('install-update'),
   captureHotkey: () => ipcRenderer.send('capture-hotkey'),
   simulate: (item: unknown, steps: unknown) => ipcRenderer.invoke('simulate', item, steps),
-  plan: (item: unknown, wanted: string[], all: boolean) => ipcRenderer.invoke('plan', item, wanted, all),
+  plan: (item: unknown, wanted: string[], all: boolean, max: number) => ipcRenderer.invoke('plan', item, wanted, all, max),
   setStage: (key: string, stage: number) => ipcRenderer.send('build-stage', key, stage),
   deleteBuild: (key: string) => ipcRenderer.send('build-delete', key),
   buildWanted: (itemClass: string) => ipcRenderer.invoke('build-wanted', itemClass),

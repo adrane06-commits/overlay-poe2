@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLang, loadPatch } from './loadPatch.ts';
-import { addDraw, allEssences, applySteps, modChances, type Orb, type Step, type Strength } from './orbs.ts';
+import { addDraw, allEssences, applySteps, bestPairs, chanceOf, modChances, palierChance, type Orb, type Step, type Strength } from './orbs.ts';
 import { parseItem } from './parseItem.ts';
 import type { Item } from './types.ts';
 
@@ -151,4 +151,55 @@ describe('simulateur de suites : calcul exact = tirage au hasard répété (40 0
     const gap = Math.max(...[...played.keys()].map((id) => Math.abs((exact.get(id) ?? 0) - played.get(id)!)));
     expect(gap).toBeGreaterThan(0.05);
   }, 120000);
+});
+
+// Palier voulu dans une suite : le palier de chaque mod est tiré ici au moment où il arrive, d'après les textes des orbes (« Minimum
+// Modifier Level »), sans tierShares ni palierChance du moteur.
+describe('palier voulu dans une suite : calcul exact = tirage au hasard', () => {
+  const MAX = 2;
+  function playTier(item: Item, steps: Extract<Step, { kind: 'orb' }>[], want: string, trials: number, seed: number): number {
+    const rnd = rng(seed);
+    let hits = 0;
+    for (let k = 0; k < trials; k++) {
+      let it = item;
+      const palier = new Map(item.modIds.map((id) => { const t = data.mods.get(id)!.tiers; return [id, t.length - t.findIndex((x) => x.ilvl === item.levels![id])]; }));
+      for (const s of steps) {
+        const next = useOrb(it, s, rnd);
+        if (!next) continue;
+        // un mod arrivé : en dernier dans la liste (useOrb retire puis ajoute), même s'il vient de partir
+        const added = next.modIds.slice(it.modIds.length - (s.orb === 'chaos' || s.orb === 'annulment' ? 1 : 0));
+        for (const id of added) {
+          const tiers = data.mods.get(id)!.tiers, reach = tiers.filter((t) => t.ilvl <= item.ilvl), high = reach.filter((t) => t.ilvl >= (FLOOR[s.orb]?.[s.strength] ?? 0));
+          const from = high.length ? high : [reach.at(-1)!], total = from.reduce((a, t) => a + t.weight, 0);
+          palier.set(id, tiers.length - tiers.indexOf(pick(from.map((t) => ({ p: t.weight / total, v: t })), rnd())));
+        }
+        it = next;
+      }
+      if (it.modIds.includes(want) && palier.get(want)! <= MAX) hits++;
+    }
+    return hits / trials;
+  }
+  const good = (id: string, it: Item) => palierChance(data.mods.get(id)!.tiers, it, id, MAX);
+  const o = (...a: Parameters<typeof orb>) => orb(...a) as Extract<Step, { kind: 'orb' }>;
+  const cases: [string, string, Extract<Step, { kind: 'orb' }>[], string][] = [
+    ['ceinture normale, forces mélangées', 'ceinture-normale.txt', [o('transmutation', 'perfect'), o('augmentation'), o('regal', 'greater'), o('exalted', 'perfect'), o('chaos', 'greater')], 'IncreasedLife'],
+    ['bouclier rare, mod retiré puis revenu', 'bouclier-rare.txt', [o('chaos', 'perfect'), o('annulment'), o('exalted'), o('chaos')], 'IncreasedLife'],
+  ];
+  it.each(cases)('%s', (_n, file, steps, name) => {
+    const item = real(file), cls = data.classes.find((c) => c.id === item.classId)!, id = cls.pools.normal.prefixes.find((x) => x.endsWith(`/${name}`))!;
+    const exact = chanceOf(applySteps(data, item, steps), [id], false, good), played = playTier(item, steps, id, TRIALS, 11);
+    expect(exact).toBeGreaterThan(0.005);
+    expect(Math.abs(exact - played) / Math.sqrt((exact * (1 - exact)) / TRIALS)).toBeLessThan(4.5);
+    expect(exact).toBeLessThan(chanceOf(applySteps(data, item, steps), [id])); // le palier compte vraiment
+  }, 60_000);
+
+  it('enchaînements avec un palier voulu = suite calculée étape par étape ; une essence compte à son palier fixe', () => {
+    const shield = real('bouclier-rare.txt'), id = `${shield.classId}/IncreasedLife`;
+    for (const x of bestPairs(data, shield, [id], { top: 8, max: MAX })) expect(x.p).toBeCloseTo(chanceOf(applySteps(data, shield, x.steps), [id], false, good), 12);
+    const bow = real('arc-magique.txt'), use = allEssences(data, bow).find((u) => u.palier !== undefined)!, m = use.mod;
+    const after = applySteps(data, bow, [{ kind: 'essence', name: use.name }, orb('exalted')]);
+    const at = (max: number) => chanceOf(after, [m], false, (x, it) => palierChance(data.mods.get(x)!.source === 'normal' ? data.mods.get(x)!.tiers : undefined, it, x, max));
+    expect(at(use.palier!)).toBeCloseTo(1, 9);
+    expect(at(use.palier! - 1)).toBe(0);
+  });
 });

@@ -40,16 +40,17 @@ const familiesOf = (m: Mod) => (m.families?.length ? m.families : [m.family]);
 export const maxPerSide = (item: Pick<Item, 'rarity' | 'classId'>) => (item.rarity !== 'rare' ? 1 : item.classId.startsWith('Tablets') ? 2 : 3);
 /** L'objet sans ce mod, et sans ce qu'on savait de lui (palier, profané, artisanat) : s'il revient, c'est un nouveau tirage. */
 function without(item: Item, id: string): Item {
-  const { [id]: _, ...levels } = item.levels ?? {};
   const rest = (ids: string[]) => ids.filter((m) => m !== id);
+  const drop = (o: Record<string, number>) => { const { [id]: _, ...others } = o; return others; };
   return {
-    ...item, modIds: rest(item.modIds), ...(item.levels ? { levels } : {}),
+    ...item, modIds: rest(item.modIds), ...(item.levels ? { levels: drop(item.levels) } : {}),
+    ...(item.floors?.[id] !== undefined ? { floors: drop(item.floors) } : {}), ...(item.essencePaliers?.[id] !== undefined ? { essencePaliers: drop(item.essencePaliers) } : {}),
     ...(item.desecrated ? { desecrated: rest(item.desecrated) } : {}), ...(item.crafted ? { crafted: rest(item.crafted) } : {}),
   };
 }
-/** Ce qui distingue deux objets pour la suite : rareté, mods, et ce qu'on sait de chacun. */
-const stateKey = (item: Item) => `${item.rarity}|${item.modIds.map((id) =>
-  `${id}:${item.levels?.[id] ?? ''}${item.fractured?.includes(id) ? 'f' : ''}${item.desecrated?.includes(id) ? 'd' : ''}${item.crafted?.includes(id) ? 'c' : ''}`).sort().join('|')}`;
+/** Ce qui distingue deux objets pour la suite : rareté, mods, et ce qu'on sait de chacun ; how : aussi la force d'orbe ou l'essence qui l'a donné (paliers). */
+const stateKey = (item: Item, how = true) => `${item.rarity}|${item.modIds.map((id) =>
+  `${id}:${item.levels?.[id] ?? ''}${item.fractured?.includes(id) ? 'f' : ''}${item.desecrated?.includes(id) ? 'd' : ''}${item.crafted?.includes(id) ? 'c' : ''}${how ? `:${item.floors?.[id] ?? ''}:${item.essencePaliers?.[id] ?? ''}` : ''}`).sort().join('|')}`;
 /**
  * Paliers qu'un mod peut donner : niveau entre minIlvl (orbe Greater/Perfect) et l'ilvl de l'objet. Si aucun n'atteint minIlvl,
  * le mod n'est pas exclu : il sort à son plus haut palier permis par l'ilvl (texte de ces orbes en jeu, INCERTITUDES R13).
@@ -125,7 +126,7 @@ function add(data: PatchData, start: Result[], minIlvl: number, sides: (Side | u
     results = merge(results.flatMap(({ item, p }) => {
       const draws = addDraw(data, item, minIlvl, side);
       if (draws.length === 0) return step === 0 ? [] : [{ item, p }];
-      return draws.map((d) => ({ item: { ...item, modIds: [...item.modIds, d.mod.id] }, p: p * d.p }));
+      return draws.map((d) => ({ item: { ...item, modIds: [...item.modIds, d.mod.id], ...(minIlvl ? { floors: { ...item.floors, [d.mod.id]: minIlvl } } : {}) }, p: p * d.p }));
     }));
   }
   return results;
@@ -276,8 +277,9 @@ export function allEssences(data: PatchData, item: Item, only?: string): Essence
     const breach = name === 'Essence of the Breach';
     const palier = essencePalier(data, item.classId, name, mod);
     const share = 1 / mods.length; // un des mods possibles, à parts égales
+    const fixed = (it: Item, m: string) => (palier === undefined ? {} : { essencePaliers: { ...it.essencePaliers, [m]: palier } });
     if (level !== 'PERFECT') {
-      if (item.rarity === 'magic') uses.push({ name, mod, palier, results: mods.map((m) => ({ item: { ...item, rarity: 'rare' as const, modIds: [...item.modIds, m] }, p: share })) });
+      if (item.rarity === 'magic') uses.push({ name, mod, palier, results: mods.map((m) => ({ item: { ...item, rarity: 'rare' as const, modIds: [...item.modIds, m], ...fixed(item, m) }, p: share })) });
       continue;
     }
     if (item.rarity !== 'rare' || item.modIds.length === 0 || ((alloy || breach) && hasCrafted)) continue;
@@ -296,7 +298,7 @@ export function allEssences(data: PatchData, item: Item, only?: string): Essence
         if (!removed.length) { possible = false; break; }
         // le mod d'un alliage est un mod d'artisanat (« new crafted modifiers ») : noté, pour qu'un second alliage ne soit pas proposé
         const add = (it: Item): Item => ({
-          ...it, modIds: [...it.modIds, m],
+          ...it, modIds: [...it.modIds, m], ...fixed(it, m),
           ...(alloy || breach ? { crafted: [...(it.crafted ?? []), m] } : {}),
           ...(breach ? { fractured: [...(it.fractured ?? []), m] } : {}),
         });
@@ -420,13 +422,16 @@ const PAIR_LIMIT = 1000;
 /**
  * Enchaînements de deux étapes (orbe, omen ou essence, puis une autre) classés par chance d'avoir les mods voulus (clé : `key`),
  * calculée comme applySteps : une 2e étape impossible sur un des objets obtenus le laisse tel quel.
+ * max : le mod voulu doit être à ce palier ou meilleur (absent ou 0 : tous).
  * approx : après une Orbe d'alchimie, trop d'objets possibles : la chance de la 1re étape est exacte, ce que la 2e y change est
  * mesuré sur PAIR_SAMPLE objets. Rend la main après chaque objet intermédiaire, comme playSuite.
  */
 export function* pairSearch(
-  data: PatchData, item: Item, wanted: string[], opts: { all?: boolean; key?: (id: string) => string; top?: number } = {},
+  data: PatchData, item: Item, wanted: string[], opts: { all?: boolean; key?: (id: string) => string; top?: number; max?: number } = {},
 ): Generator<void, { steps: Step[]; p: number; approx: boolean }[]> {
-  const chance = (rs: Result[]) => chanceOf(rs, wanted, opts.all, () => 1, opts.key);
+  const { max } = opts;
+  const good = (id: string, it: Item) => (max ? palierChance(data.mods.get(id)!.source === 'normal' ? data.mods.get(id)!.tiers : undefined, it, id, max) : 1);
+  const chance = (rs: Result[]) => chanceOf(rs, wanted, opts.all, good, opts.key);
   const sKey = (s: Step) => JSON.stringify([s.kind, s.kind === 'orb' ? [s.orb, s.strength] : s.kind === 'flux' ? s.flux : s.name, s.kind === 'flux' ? null : s.omen ?? null]);
   const uses = (it: Item) => [
     ...allOrbs(data, it).map((u) => ({ step: { kind: 'orb', orb: u.orb, strength: u.strength, omen: u.omen } as Step, results: u.results })),
@@ -442,7 +447,7 @@ export function* pairSearch(
     const approx = first.results.length > PAIR_LIMIT;
     const gain = new Map<string, number>();
     for (const r of approx ? thin(first.results, PAIR_SAMPLE) : first.results) {
-      const k = stateKey(r.item);
+      const k = stateKey(r.item, !!max);
       let by = cache.get(k);
       if (!by) {
         const self = chance([{ item: r.item, p: 1 }]);
@@ -548,6 +553,10 @@ export function tierChance(tiers: Tier[] | undefined, o: { level?: number; ilvl:
   if (!tiers) return (o.essence ?? Infinity) <= o.max ? 1 : 0;
   return tierShares(tiers, o.ilvl, o.floor).reduce((s, t) => (t.palier <= o.max ? s + t.share : s), 0);
 }
+
+/** tierChance pour un mod d'un objet calculé : il sait lui-même comment chaque mod est arrivé (levels, floors, essencePaliers). tiers : ceux d'un mod tiré au hasard, sinon undefined. */
+export const palierChance = (tiers: Tier[] | undefined, item: Pick<Item, 'ilvl' | 'levels' | 'floors' | 'essencePaliers'>, id: string, max: number): number =>
+  tierChance(tiers, { level: item.levels?.[id], ilvl: item.ilvl, floor: item.floors?.[id] ?? 0, max, essence: item.essencePaliers?.[id] });
 
 /**
  * Palier (1 = le meilleur) du mod qu'ajoute une essence : son palier normal aux mêmes valeurs, dans la même classe.
