@@ -75,3 +75,24 @@ export interface Item {
   /** Mod ajouté par une essence : son palier fixe (1 = le meilleur), s'il est connu. */
   essencePaliers?: Record<string, number>;
 }
+
+/** Ce qu'une ligne donne ou ce dont elle profite (src/engine/synergy.ts). limits : la ligne ne parle que d'attaques, de sorts… */
+export interface Role { theme: string; dir: 'give' | 'want'; line: number; limits?: string[]; weapons?: string[] }
+/** Une chose du jeu (data/patches/<patch>/game.json). lines : textes français du jeu, mots-clés entre crochets ([Clé|texte]). */
+export interface GameEntry {
+  kind: 'gem' | 'support' | 'unique' | 'passive' | 'rune' | 'currency' | 'mod' | 'base';
+  name: string; en: string; sub: string; lines: string[];
+  /** Lignes restées en anglais, faute de texte français. */
+  english?: number[];
+  roles?: Role[];
+  /** Compétence : types du jeu, armes acceptées, soutiens conseillés par le jeu (rangs dans entries). */
+  types?: string[]; weapons?: string[]; advised?: number[];
+  /** Types des autres compétences que donne la même gemme. */
+  more?: string[][];
+  /** Donnée par un objet ou une ascendance, pas une gemme à trouver. */
+  granted?: true;
+  /** Soutien : types acceptés et refusés ; family : même soutien à un autre niveau. */
+  allow?: string[]; exclude?: string[]; family?: string;
+  ascendancy?: string; slot?: string;
+}
+export interface GameData { source: string; terms: Record<string, [string, string]>; entries: GameEntry[] }

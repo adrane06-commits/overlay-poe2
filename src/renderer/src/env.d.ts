@@ -48,6 +48,11 @@ interface Window {
     priceSales(): void;
     onSales(cb: (s: Sales) => void): void;
     market(query: unknown, min?: number): Promise<import('../../main/market.ts').Market | { error: string }>;
+    gameSearch(query: string, kind: string): Promise<import('../../main/game.ts').Hits>;
+    gameEntry(i: number): Promise<import('../../main/game.ts').Card | null>;
+    gameIdea(opt: { start?: number; theme?: string; seed: number }): Promise<import('../../main/game.ts').IdeaView | null>;
+    gamePartners(i: number): Promise<import('../../main/game.ts').Hit[]>;
+    gameFind(name: string): Promise<number | null>;
     hide(): void;
     fit(height: number | null): void;
     quit(): void;

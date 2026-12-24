@@ -8,6 +8,8 @@ import type { Item, Tier } from '../../engine/types.ts';
 import { higherChance, vaalRange, type VaalOutcome } from '../../engine/vaal.ts';
 import type { Market } from '../../main/market.ts';
 import BuildTab from './BuildTab.vue';
+import SearchTab from './SearchTab.vue';
+import TheoryTab from './TheoryTab.vue';
 
 // label : texte avec « # » (clé des mods voulus) ; shown : avec les plages de tous les paliers ; all : ces plages ; unknown : poids inconnu (D5)
 type ModInfo = { label: string; shown: string; all: number[][]; side: 'prefix' | 'suffix'; tiers?: Tier[]; unknown?: boolean; estimated?: boolean };
@@ -127,9 +129,14 @@ const TABS = [
   { id: 'craft', label: 'Craft', icon: 'M5 4h10l4 4h-4v3H5zM10 11v10' },
   { id: 'prix', label: 'Prix', icon: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v8M9 12h6' },
   { id: 'build', label: 'Build', icon: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6' },
+  { id: 'chercher', label: 'Chercher', icon: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5' },
+  { id: 'theorie', label: 'Théorie', icon: 'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z' },
   { id: 'reglages', label: 'Réglages', icon: 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
+// Onglets Chercher et Théorie : fiche à ouvrir, et chose dont partent les idées.
+const openEntry = ref<number | null>(null);
+const theoryStart = shallowRef<{ i: number; name: string } | null>(null);
 const tab = ref<Tab>((() => { try { return TABS.find((t) => t.id === localStorage.getItem('tab'))?.id ?? 'craft'; } catch { return 'craft'; } })());
 watch(tab, (t) => {
   try { localStorage.setItem('tab', t); } catch { /* stockage indisponible */ }
@@ -532,6 +539,11 @@ const choiceText = (c: Choice) => {
       <template v-else>Annonces semblables : <strong>{{ market.offers.slice(0, 3).map(offerText).join(' · ') }}</strong></template>
     </button>
 
+    <!-- gardé en place quand on change d'onglet : la recherche en cours reste là -->
+    <div v-show="tab === 'chercher'" class="body-in">
+      <SearchTab :open="openEntry" @opened="openEntry = null" @ideas="(i, name) => { theoryStart = { i, name }; tab = 'theorie'; }" />
+    </div>
+
     <template v-if="tab === 'objet'">
     <label v-if="history.length > 1" class="pick">
       Objets récents
@@ -928,6 +940,10 @@ const choiceText = (c: Choice) => {
       </div>
     </template>
 
+    <template v-else-if="tab === 'theorie'">
+      <TheoryTab :start="theoryStart" :unique="uniq?.name ?? null" @start="theoryStart = $event" @open="openEntry = $event; tab = 'chercher'" />
+    </template>
+
     <template v-else-if="tab === 'build'">
       <BuildTab :builds="builds" :compact="compact" />
       <div v-if="buildWant && ok && compact" class="card">
@@ -937,7 +953,7 @@ const choiceText = (c: Choice) => {
       </div>
     </template>
 
-    <template v-else>
+    <template v-else-if="tab === 'reglages'">
     <p class="hotkey">
       <span v-if="capturing">Appuie sur la touche ou le bouton de souris voulu (pas Ctrl, Alt ni C ; Échap : annuler)…</span>
       <span v-else>Touche de copie dans le jeu : <kbd>{{ hotkey }}</kbd></span>
@@ -978,8 +994,9 @@ main { display: flex; flex-direction: column; max-height: 100vh; box-sizing: bor
 /* hauteur minimum : les onglets, en bas, bougent le moins possible d'un onglet à l'autre */
 .body { display: flex; flex-direction: column; gap: 8px; min-height: 130px; padding: 4px 12px 12px; overflow-y: auto; overflow-x: hidden; }
 .body > * { flex-shrink: 0; }
+.body-in { display: flex; flex-direction: column; gap: 8px; }
 nav { display: flex; flex-shrink: 0; background: #0f1115; border-top: 1px solid #3a3f4a; }
-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; background: none; border: 0; border-top: 2px solid transparent; border-radius: 0; color: #a9a49a; font-size: 12px; }
+nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; background: none; border: 0; border-top: 2px solid transparent; border-radius: 0; color: #a9a49a; font-size: 11px; }
 nav button:hover { color: #e6e1d6; }
 nav button[aria-current] { color: #e3c27e; border-top-color: #e3c27e; background: #1d2027; }
 nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

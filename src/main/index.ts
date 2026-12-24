@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
-import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
+import { makeGame } from './game.ts';
+import { loadBuildData, loadGame, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, pairSearch, playSuite, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
 import { gemLevel, iconTags, menuOpen, onlyBest, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
@@ -586,6 +587,15 @@ else app.whenReady().then(async () => {
       return { error: (e as Error).message };
     }
   });
+
+  // Onglets Chercher et Théorie (docs/superpowers/specs/2026-12-24-recherche-et-theorie-design.md) : tout est sur ce PC, lu à la première demande.
+  let game: ReturnType<typeof makeGame> | undefined;
+  const theGame = () => (game ??= makeGame(loadGame(PATCH)));
+  ipcMain.handle('game-search', (_e, query: string, kind: string) => theGame().search(query, kind));
+  ipcMain.handle('game-entry', (_e, i: number) => theGame().card(i));
+  ipcMain.handle('game-idea', (_e, opt: { start?: number; theme?: string; seed: number }) => theGame().idea(opt));
+  ipcMain.handle('game-partners', (_e, i: number) => theGame().partners(i));
+  ipcMain.handle('game-find', (_e, name: string) => theGame().find(name));
 
   // Suivi de build (docs/superpowers/specs/2026-11-24-suivi-de-build-design.md) : builds gardés sur ce PC (code PoB brut,
   // relu à chaque lancement), et leurs fichiers .build dans le dossier du planificateur du jeu (Documents, peut-être sur OneDrive).

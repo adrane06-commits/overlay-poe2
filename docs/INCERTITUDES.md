@@ -481,3 +481,10 @@ Corrigé après la 1.0.22, pas encore dans une version construite. Vérifié par
   - Non vérifié sous Windows : ces trois corrections, et le titre de fenêtre sur deux lignes (il décalait toutes les réponses suivantes du lecteur de titres, foreground.ts ; vu dans le code, pas reproduit).
   - Mise à jour : les versions 1.0.2 à 1.0.20 publiées ont bien leurs trois fichiers (liste lue sur GitHub). L'installation elle-même n'a pas été refaite ici (vérifiée le 14/12/2026 sur le PC du joueur).
   - Listes de mods comparées de nouveau aux fichiers du jeu (scripts/dev/check-game.ts) : 0 absent, 0 en trop. Comparaison des valeurs (check-repoe.ts) refaite ensuite, par GitHub : le jeu était passé en 1.0.1 (D6).
+
+## Onglets Chercher et Théorie (24/12/2026)
+- **G1. Textes** (`scripts/fetch-game.ts`, `game.json`) : 1 360 passifs notables sur 1 366 ont mot pour mot le texte de Path of Building ; les 6 autres sont des différences de mise en forme ou une valeur. Lignes des uniques : Path of Building (commit cce19dde), dont 120 sans texte du jeu retrouvé, gardées en anglais ; 14 uniques sans aucun texte, absents de la recherche. Les textes non traduits par le client sont marqués « non traduit ».
+- **G2. Valeurs des compétences** : niveau 20, sans qualité ni soutien. Dégâts des attaques (multiplicateur) non affichés.
+- **G3. Synergies** : lues par des règles sur le texte anglais (`src/engine/synergy.ts`), relues sur des échantillons de chaque thème, pas une par une. Un lien peut être vrai et faible, ou manquer. La puissance n'est jamais jugée ; rien n'a été essayé en jeu. Pas de contrôle des prérequis (attributs, niveau, Esprit) ni du nombre de points à dépenser dans l'arbre.
+- **G4. Soutiens** : acceptés d'après les types du jeu ; plus de 95 % des soutiens que le jeu conseille passent ce filtre. Le reste vise surtout les créatures, dont les types ne sont pas dans la gemme.
+- **G5. Pas dans la recherche** : monstres, zones, quêtes, petits passifs, objets non sortis.
