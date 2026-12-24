@@ -2,10 +2,55 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { BIG, bigIconList, cellSize, iconList, iconName, MATCHER } from './icons.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BIG, bigIconList, buildIcons, cellSize, iconList, iconName, iconsKey, MATCHER } from './icons.ts';
+
+// Le comparateur est en C# : compilé par PowerShell chez le joueur, par Mono ailleurs s'il est installé (paquet mono-mcs) ; sinon ces tests sont passés.
+const windows = process.platform === 'win32', csharp = windows || spawnSync('mcs', ['--version']).status === 0;
+/** Exécute `body` (C#, qui renvoie un texte JSON ; `dir` : le dossier) avec le comparateur. */
+function run(dir: string, body: string) {
+  const code = `${MATCHER}\npublic static class Program {\n  static byte[] Px(string n) { return File.ReadAllBytes(Path.Combine(dir, n + ".bin")); }\n  static string dir;\n  public static string Run(string d) { dir = d; ${body} }\n  public static void Main(string[] a) { Console.Write(Run(a[0])); }\n}`;
+  if (windows) {
+    writeFileSync(join(dir, 't.ps1'), `﻿Add-Type -TypeDefinition @'\n${code}\n'@\n[Program]::Run($PSScriptRoot)`);
+  } else {
+    writeFileSync(join(dir, 't.cs'), code);
+    const c = spawnSync('mcs', ['-langversion:5', '-nowarn:0169,0649', `-out:${join(dir, 't.exe')}`, join(dir, 't.cs')], { encoding: 'utf8' }); // C# 5 : celui de PowerShell 5.1
+    expect(c.status, c.stderr + c.stdout).toBe(0);
+  }
+  const r = windows ? spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 't.ps1')], { encoding: 'utf8' }) : spawnSync('mono', [join(dir, 't.exe'), dir], { encoding: 'utf8' });
+  expect(r.stderr).toBe('');
+  return JSON.parse(r.stdout);
+}
 
 describe('images des objets', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('gemme brute dont un seul niveau est coté : le niveau reste à lire à l\'écran', () => {
+    const one = { league: '', at: 0, exPerDiv: 1, ids: {}, items: {}, images: { 'Uncut Skill Gem (Level 19)': 'https://assets.poe.ninja/poe2/items/g.webp' } };
+    expect(iconList(one)[0]!.name).toBe('Uncut Skill Gem');
+  });
+  it('mêmes prix dans un autre ordre (poe.ninja les reclasse) : les images ne sont pas refaites', () => {
+    const u = 'https://assets.poe.ninja/poe2/items/', images = { 'Exalted Orb': `${u}ex.webp`, 'Perfect Exalted Orb': `${u}ex.webp`, 'Greater Exalted Orb': `${u}ex.webp`, 'Divine Orb': `${u}d.webp`, A: `${u}same.webp`, B: `${u}same.webp` };
+    const key = (i: Record<string, string>, cell = 70) => iconsKey({ league: '', at: 0, exPerDiv: 1, ids: {}, items: {}, images: i }, cell);
+    expect(key(Object.fromEntries(Object.entries(images).reverse()))).toBe(key(images));
+    expect(key({ ...images, C: `${u}c.webp` })).not.toBe(key(images));
+    expect(key(images, 53)).not.toBe(key(images));
+  });
+  it('image pas téléchargée : deuxième essai, puis signalée comme manquante ; page web à la place d\'une image : refusée', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'overlay-images-')), u = 'https://assets.poe.ninja/poe2/items/', calls: string[] = [];
+    const image = () => new Response('x', { headers: { 'content-type': 'image/webp' } });
+    vi.stubGlobal('fetch', async (url: string) => {
+      const n = url.slice(u.length);
+      calls.push(n);
+      if (n === 'b' && calls.filter((c) => c === 'b').length === 1) throw new Error('coupure');
+      return n === 'c' ? new Response('<html>', { headers: { 'content-type': 'text/html' } }) : image();
+    });
+    const prices = { league: '', at: 0, exPerDiv: 1, ids: {}, items: {}, images: { A: `${u}a`, B: `${u}b`, C: `${u}c` } };
+    const missing: string[] = [];
+    try {
+      const names = await buildIcons(prices, 70, dir, join(dir, 'm.bin'), async (l) => l.map((i) => (i.url ? 'AAAA' : null)), (url) => missing.push(url));
+      expect([names, missing, calls.sort()]).toEqual([['A', 'B'], [`${u}c`], ['a', 'b', 'b', 'c', 'c']]);
+    } finally { rmSync(dir, { recursive: true }); }
+  });
   it('taille d\'une case selon l\'écran', () => {
     expect([1440, 1080, 2160].map(cellSize)).toEqual([70, 53, 105]);
   });
@@ -30,7 +75,7 @@ describe('images des objets', () => {
     ]);
   });
   // écran de 1440 de haut : deux objets d'une case et un unique de 2 × 2 cases ; l'objet de gauche a été passé à la touche
-  it.runIf(process.platform === 'win32')('retrouve un unique de plusieurs cases, et garde un objet retenu tant qu\'il est à l\'écran', () => {
+  it.runIf(csharp)('retrouve un unique de plusieurs cases, et garde un objet retenu tant qu\'il est à l\'écran', () => {
     const W = 640, H = 1440, dir = mkdtempSync(join(tmpdir(), 'overlay-uniques-'));
     let seed = 11;
     const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -45,19 +90,50 @@ describe('images des objets', () => {
       writeFileSync(join(dir, 'm.bin'), model(last, 1, 70));
       writeFileSync(join(dir, 'u.bin'), Buffer.concat([wrong, big].flatMap((im) => [Buffer.from([2, 2]), model(im, 2, 2 * BIG)])));
       writeFileSync(join(dir, 'touche.bin'), draw(a, [0, 60, 0])); writeFileSync(join(dir, 'la.bin'), draw(a)); writeFileSync(join(dir, 'parti.bin'), draw(last));
-      writeFileSync(join(dir, 't.ps1'), `﻿Add-Type -TypeDefinition @'\n${MATCHER}\n'@
-function Px($n) { ,[IO.File]::ReadAllBytes("$PSScriptRoot\\$n.bin") }
-[Icons]::Remember((Px 'touche'), ${W}, ${H}, 5, 198, 355)
-$r = foreach ($n in 'la', 'la', 'parti') { [void][Icons]::Find((Px $n), ${W}, ${H}, "$PSScriptRoot\\m.bin", 70); '[' + [Icons]::FindBig("$PSScriptRoot\\u.bin") + ',' + [Icons]::Pinned(600, 1400) + ']' }
-'[' + ($r -join ',') + ']'`);
-      const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 't.ps1')], { encoding: 'utf8' });
-      expect(r.stderr).toBe('');
+      const r = run(dir, `Icons.Remember(Px("touche"), ${W}, ${H}, 5, 198, 355); var r = new List<string>();
+        foreach (string n in new[] { "la", "la", "parti" }) { Icons.Find(Px(n), ${W}, ${H}, Path.Combine(dir, "m.bin"), 70); r.Add("[" + Icons.FindBig(Path.Combine(dir, "u.bin")) + "," + Icons.Pinned(600, 1400) + "]"); }
+        return "[" + string.Join(",", r.ToArray()) + "]";`);
       const unique = [[1, 304, 319, 140, 140]];
-      expect(JSON.parse(r.stdout)).toEqual([[unique, [5]], [unique, [5]], [unique, []]]);
+      expect(r).toEqual([[unique, [5]], [unique, [5]], [unique, []]]);
     } finally { rmSync(dir, { recursive: true }); }
   }, 30_000);
-  // le comparateur est en C# (compilé par PowerShell) : 3 images au hasard, deux posées sur des cases bleu nuit, une troisième case inconnue
-  it.runIf(process.platform === 'win32')('retrouve les bons objets à leur place, rien sur une image inconnue', () => {
+  // écran dessiné à la taille de case voulue : une rangée de 7 orbes, et un unique de 2 × 2 cases dessous (modèle 1 ; le 0 est un autre unique)
+  const board = (dir: string, H: number, top: number, cells: Record<string, number>) => {
+    const W = Math.round((720 * H) / 1440), side = cellSize(H), left = Math.round((20 * H) / 1440);
+    let seed = 5;
+    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const col = [0, 1, 2].map(() => Array.from({ length: 300 }, () => Math.floor(rnd() * 256)));
+    const pixel = (k: number, x: number, y: number) => (Math.hypot(x - 0.5, y - 0.5) < 0.47 ? [0, 1, 2].map((c) => col[k]![(Math.floor(y * 5) * 5 + Math.floor(x * 5)) * 3 + c]!) : null);
+    const model = (k: number, s: number) => { const b = Buffer.alloc(s * s * 4); for (let i = 0; i < s * s; i++) { const v = pixel(k, ((i % s) + 0.5) / s, (Math.floor(i / s) + 0.5) / s); if (v) b.set([...v, 255], i * 4); } return b; };
+    writeFileSync(join(dir, 'm.bin'), model(2, side));
+    writeFileSync(join(dir, 'u.bin'), Buffer.concat([0, 1].flatMap((k) => [Buffer.from([2, 2]), model(k, 2 * BIG)])));
+    for (const [name, p] of Object.entries(cells)) {
+      const s = Buffer.alloc(W * H * 4, 90), at = (i: number) => Math.round(i * p);
+      const put = (k: number, n: number, i: number, j: number) => {
+        for (let y = at(j); y < at(j + n); y++) for (let x = at(i); x < at(i + n); x++) {
+          const edge = [x, y].some((v) => { const c = Math.floor((v + 0.5) / p); return v === at(c) || v === at(c + 1) - 1; });
+          const v = edge ? [90, 90, 90] : pixel(k, (x + 0.5 - at(i)) / (at(i + n) - at(i)), (y + 0.5 - at(j)) / (at(j + n) - at(j))) ?? [0, 0, 38];
+          s.set([v[2]!, v[1]!, v[0]!], ((top + y) * W + left + x) * 4);
+        }
+      };
+      for (let i = 0; i < 7; i++) put(2, 1, i, 0);
+      put(1, 2, 2, 1);
+      writeFileSync(join(dir, `${name}.bin`), s);
+    }
+    return run(dir, `var r = new List<string>(); foreach (string n in new[] { ${Object.keys(cells).map((n) => `"${n}"`).join()} }) r.Add("[" + Icons.Find(Px(n), ${W}, ${H}, Path.Combine(dir, "m.bin"), ${side}) + "," + Icons.FindBig(Path.Combine(dir, "u.bin")) + "]");
+      return "[" + string.Join(",", r.ToArray()) + "]";`).map((v: number[][][]) => v.map((l) => l.map((o) => o[0])));
+  };
+  const all = [[0, 0, 0, 0, 0, 0, 0], [1]];
+  it.runIf(csharp)('souris (70 pixels par case) puis manette (72)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'overlay-manette-'));
+    try { expect(board(dir, 1440, 300, { souris: 70, manette: 72, encore: 72.01, retour: 70 })).toEqual([all, all, all, all]); } finally { rmSync(dir, { recursive: true }); }
+  }, 30_000);
+  it.runIf(csharp).each([[1080, 52.5], [1080, 54], [1600, 77.8], [2160, 105], [2160, 108]])('écran de %i de haut, cases de %f pixels', (H, p) => {
+    const dir = mkdtempSync(join(tmpdir(), 'overlay-ecran-'));
+    try { expect(board(dir, H, Math.round(H / 5), { a: p, b: p + 0.001 })).toEqual([all, all]); } finally { rmSync(dir, { recursive: true }); }
+  }, 30_000);
+  // 3 images au hasard, deux posées sur des cases bleu nuit, une troisième case inconnue
+  it.runIf(csharp)('retrouve les bons objets à leur place, rien sur une image inconnue', () => {
     const C = 70, W = 400, H = 1440, dir = mkdtempSync(join(tmpdir(), 'overlay-icones-'));
     let seed = 7;
     const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -82,10 +158,8 @@ $r = foreach ($n in 'la', 'la', 'parti') { [void][Icons]::Find((Px $n), ${W}, ${
     try {
       writeFileSync(join(dir, 'm.bin'), Buffer.concat(known));
       writeFileSync(join(dir, 'e.bin'), screen);
-      writeFileSync(join(dir, 't.ps1'), `﻿Add-Type -TypeDefinition @'\n${MATCHER}\n'@\n[Icons]::Find([IO.File]::ReadAllBytes("$PSScriptRoot\\e.bin"), ${W}, ${H}, "$PSScriptRoot\\m.bin", ${C})`);
-      const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 't.ps1')], { encoding: 'utf8' });
-      expect(r.stderr).toBe('');
-      expect(JSON.parse(r.stdout).sort()).toEqual([[0, 94, 41, 0, 66], [2, 24, 41, 0, 66]]);
+      const r = run(dir, `return Icons.Find(Px("e"), ${W}, ${H}, Path.Combine(dir, "m.bin"), ${C});`);
+      expect(r.sort()).toEqual([[0, 94, 41, 0, 66], [2, 24, 41, 0, 66]]);
     } finally { rmSync(dir, { recursive: true }); }
   }, 30_000);
 });

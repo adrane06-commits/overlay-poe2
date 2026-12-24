@@ -22,7 +22,7 @@ import { writeWhole } from './files.ts';
 import { collector } from './collect.ts';
 import { foregroundTitle, foregroundWindow, stopForeground, windowOpen } from './foreground.ts';
 import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
-import { bigIconList, buildBigIcons, buildIcons, cellSize, iconList, iconName, type BigIcon, type IconName } from './icons.ts';
+import { buildBigIcons, buildIcons, cellSize, iconName, iconsKey, type BigIcon, type IconName } from './icons.ts';
 import { type Asked, type Market, accountSales, eachItem, exchangeReady, isAccount, findSimilar, marketWait, patient, searchExchange, searchMarket, tradeStatic, typicalPrice } from './market.ts';
 import { fetchPrices } from './ninja.ts';
 import { tagWindow } from './tagwindow.ts';
@@ -276,23 +276,28 @@ else app.whenReady().then(async () => {
   type Models = { file: string; cell: number; names: IconName[]; big?: string; uniques: BigIcon[] } | null;
   let models: Models = null, iconKey = '';
   let iconsFor: { prices: unknown; cell: number } | null = null, retryIcons = 0;
+  let building = false; // une préparation à la fois : deux écriraient les mêmes fichiers
   const prepareIcons = (cell: number) => {
-    if ((iconsFor?.prices === prices && iconsFor?.cell === cell) || Date.now() < retryIcons) return;
+    if (building || (iconsFor?.prices === prices && iconsFor?.cell === cell) || Date.now() < retryIcons) return;
     iconsFor = { prices, cell };
-    const key = JSON.stringify([cell, iconList(prices!), bigIconList(prices!).sort((a, b) => a.url.localeCompare(b.url))]);
+    const key = iconsKey(prices!, cell);
     if (key === iconKey) return;
-    iconKey = key;
-    models = null;
-    const dir = join(app.getPath('userData'), 'icones'), file = join(dir, `modeles-${cell}.bin`);
-    const p = prices!, big = join(dir, 'uniques.bin');
-    buildIcons(p, cell, dir, file, tags.pixels).then(async (names) => {
-      if (iconKey === key) models = { file, cell, names, uniques: [] };
-      const uniques = await buildBigIcons(p, dir, big, tags.pixels);
-      if (iconKey === key && uniques.length) models = { file, cell, names, big, uniques };
+    building = true;
+    const dir = join(app.getPath('userData'), 'icones'), p = prices!, missing: string[] = [];
+    // les images d'avant servent jusqu'à ce que les nouvelles soient prêtes : écrites dans l'autre fichier, sinon leurs numéros ne correspondraient plus
+    const spare = (name: string, used?: string) => { const [a, b] = ['', '-b'].map((x) => join(dir, `${name}${x}.bin`)); return used === a ? b! : a!; };
+    const file = spare(`modeles-${cell}`, models?.file), big = spare('uniques', models?.big), miss = (url: string) => missing.push(url);
+    buildIcons(p, cell, dir, file, tags.pixels, miss).then(async (names) => {
+      models = { file, cell, names, big: models?.big, uniques: models?.uniques ?? [] };
+      const uniques = await buildBigIcons(p, dir, big, tags.pixels, miss);
+      if (uniques.length) models = { file, cell, names, big, uniques };
+      iconKey = missing.length ? '' : key; // il en manque : nouvel essai à la prochaine liste de prix, dans l'heure
+      if (missing.length) console.error(`${missing.length} images d'objets pas téléchargées`);
     }).catch((e) => { // sans connexion, par exemple : nouvel essai dans une minute
       console.error(e.message);
-      if (iconKey === key) { iconKey = ''; iconsFor = null; retryIcons = Date.now() + 60_000; }
-    });
+      iconsFor = null;
+      retryIcons = Date.now() + 60_000;
+    }).finally(() => { building = false; });
   };
   let askedModels: Models = null;
   // Équipement magique, rare ou commun dont l'info-bulle est à l'écran (demande du joueur, 23/12/2026) : cherché sur le site d'échange,
@@ -387,15 +392,15 @@ else app.whenReady().then(async () => {
       if (!inMenu) return hideTags(); // sur la carte : rien
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
       const m = askedModels; // ceux de cette lecture : la liste a pu changer depuis
-      const h = askedHeight, cell = m?.cell ?? cellSize(h); // images pas encore prêtes : l'échelle vient de l'écran
+      const h = askedHeight, cell = cellSize(h); // l'échelle vient de l'écran, même si les images sont encore celles d'un autre
       const objects = m ? iconTags([
         ...seen.icons.flatMap(([n, x, y, bars, side, ...alt]) => {
           let name = iconName(m.names[n!], bars!);
-          if (name && /^Uncut \w+ Gem$/.test(name)) { const level = gemLevel(x!, y!, lines, m.cell); name = level === null ? null : `${name} (Level ${level})`; }
+          if (name && /^Uncut \w+ Gem$/.test(name)) { const level = gemLevel(x!, y!, lines, cell); name = level === null ? null : `${name} (Level ${level})`; }
           return name ? [{ name, x: x!, y: y!, w: side, h: side, alt: alt.flatMap((k) => iconName(m.names[k], bars!) ?? []) }] : [];
         }),
         ...seen.uniques.flatMap(([n, x, y, w, h]) => { const u = m.uniques[n]; return u?.name ? [{ name: u.name, x, y, w, h, unsure: u.unsure }] : []; }),
-      ], m.cell, prices, (n) => seenMissing.add(n)) : [];
+      ], cell, prices, (n) => seenMissing.add(n)) : [];
       const all = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, cell, (n) => seenMissing.add(n))].map((t) => {
         if (t.name.startsWith('rare:')) return { ...t, text: rares.get(t.name.slice(5))?.text, unsure: false };
         if (t.high) return { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: t.high })) };

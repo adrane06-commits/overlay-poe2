@@ -16,12 +16,12 @@ export function iconList(prices: Prices): { url: string; name: IconName }[] {
   const byUrl = new Map<string, string[]>();
   for (const [name, url] of Object.entries(prices.images)) if (url.startsWith(HOST) || (url.startsWith(BIG_HOST) && !name.includes('|'))) byUrl.set(url, [...(byUrl.get(url) ?? []), name]);
   return [...byUrl].map(([url, names]) => {
+    // gemmes brutes : même image pour tous les niveaux ; le niveau est écrit au-dessus de la rangée (gemLevel), même si un seul est coté
+    const gem = names[0]!.match(/^(Uncut \w+ Gem) \(Level \d+\)$/)?.[1];
+    if (gem && names.every((n) => n.startsWith(`${gem} (`))) return { url, name: gem };
     if (names.length === 1) return { url, name: names[0]! };
     // même image pour l'orbe simple, supérieure et parfaite : le jeu écrit « II » ou « III » en bas à droite
     const base = names.find((n) => !/^(Greater|Perfect) /.test(n)), tiers = [base!, `Greater ${base}`, `Perfect ${base}`];
-    // gemmes brutes : même image pour tous les niveaux ; le niveau est écrit au-dessus de la rangée (gemLevel)
-    const gem = names[0]!.match(/^(Uncut \w+ Gem) \(Level \d+\)$/)?.[1];
-    if (gem && names.every((n) => n.startsWith(`${gem} (`))) return { url, name: gem };
     return { url, name: names.length === 3 && tiers.every((t) => names.includes(t)) ? tiers : null };
   });
 }
@@ -55,24 +55,35 @@ export function bigIconList(prices: Prices): BigIcon[] {
 
 export type Pixels = (images: { url: string; w: number; h: number; cell: boolean }[]) => Promise<(string | null)[]>;
 
+/** Change quand les images sont à refaire ; pas quand poe.ninja rend les mêmes dans un autre ordre (chaque heure, d'après les échanges). */
+export function iconsKey(prices: Prices, cell: number): string {
+  const sorted = <T extends { url: string }>(l: T[]) => l.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
+  return JSON.stringify([cell, sorted(iconList(prices)), sorted(bigIconList(prices))]);
+}
+
 /** Image gardée sur le disque après le premier téléchargement, en adresse « data: ». */
 async function load(url: string, dir: string): Promise<string> {
   const local = join(dir, url.replace(/^https:\/\/[^/]+\//, '').replace(/[^\w.-]/g, '_').slice(-120));
   if (!existsSync(local)) {
-    const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-    if (!r.ok) throw new Error(`image : HTTP ${r.status}`);
+    const get = async () => {
+      const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error(`image : HTTP ${r.status}`);
+      if (/^text\//.test(r.headers.get('content-type') ?? '')) throw new Error('image : page web reçue à la place'); // gardée, elle ne serait plus jamais redemandée
+      return r;
+    };
+    const r = await get().catch(get); // une coupure d'un instant : deuxième essai
     writeWhole(local, Buffer.from(await r.arrayBuffer()));
   }
   return `data:image/${url.endsWith('.png') ? 'png' : 'webp'};base64,${readFileSync(local).toString('base64')}`;
 }
 
-/** Modèles des uniques : pour chacun, w et h en cases (2 octets), puis l'image à BIG pixels par case, RGBA. */
-export async function buildBigIcons(prices: Prices, dir: string, file: string, pixels: Pixels): Promise<BigIcon[]> {
+/** Modèles des uniques (missing : images pas téléchargées) : pour chacun, w et h en cases (2 octets), puis l'image à BIG pixels par case, RGBA. */
+export async function buildBigIcons(prices: Prices, dir: string, file: string, pixels: Pixels, missing: (url: string) => void = () => {}): Promise<BigIcon[]> {
   mkdirSync(dir, { recursive: true });
   const list = bigIconList(prices), kept: BigIcon[] = [], out: Buffer[] = [];
   for (let k = 0; k < list.length; k += 8) {
     const part = list.slice(k, k + 8);
-    const images = await Promise.all(part.map(async (i) => ({ url: await load(i.url, dir).catch(() => ''), w: i.w * BIG, h: i.h * BIG, cell: false })));
+    const images = await Promise.all(part.map(async (i) => ({ url: await load(i.url, dir).catch(() => { missing(i.url); return ''; }), w: i.w * BIG, h: i.h * BIG, cell: false })));
     (await pixels(images)).forEach((p, j) => { if (p) { out.push(Buffer.from([part[j]!.w, part[j]!.h]), Buffer.from(p, 'base64')); kept.push(part[j]!); } });
   }
   writeFileSync(file, Buffer.concat(out));
@@ -80,12 +91,12 @@ export async function buildBigIcons(prices: Prices, dir: string, file: string, p
 }
 
 /** Prépare le fichier de modèles lu par le comparateur (une image de cell × cell par objet, RGBA) ; renvoie les objets, dans l'ordre du fichier. */
-export async function buildIcons(prices: Prices, cell: number, dir: string, file: string, pixels: Pixels): Promise<IconName[]> {
+export async function buildIcons(prices: Prices, cell: number, dir: string, file: string, pixels: Pixels, missing: (url: string) => void = () => {}): Promise<IconName[]> {
   mkdirSync(dir, { recursive: true });
   const list = iconList(prices), names: IconName[] = [], out: Buffer[] = [];
   for (let k = 0; k < list.length; k += 8) {
     const part = list.slice(k, k + 8);
-    const images = await Promise.all(part.map(async (i) => ({ url: await load(i.url, dir).catch(() => ''), w: cell, h: cell, cell: true })));
+    const images = await Promise.all(part.map(async (i) => ({ url: await load(i.url, dir).catch(() => { missing(i.url); return ''; }), w: cell, h: cell, cell: true })));
     (await pixels(images)).forEach((p, j) => { if (p) { out.push(Buffer.from(p, 'base64')); names.push(part[j]!.name); } });
   }
   if (!names.length) throw new Error('aucune image d\'objet');
