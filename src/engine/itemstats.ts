@@ -59,7 +59,10 @@ export function itemStats(lines: string[], { weapon = false, base, arm }: { weap
   let speed: Range = [0, 0], crit: Range = [0, 0], critInc: Range = [0, 0], phys: Range = [0, 0], fixedCrit = 0;
   const plus = (a: Range, b: Range): Range => [a[0] + b[0], a[1] + b[1]];
   if (base) DEFENCES.forEach((k, i) => { if (base[i]) add(k, [base[i]!, base[i]!]); });
+  let skip = 0;
   for (const line of lines) {
+    if (skip-- > 0) continue;
+    if (/^Alternating every/.test(line)) { skip = 2 - (line.split('\n').length - 1); continue; } // deux bonus en alternance, pas permanents
     if (arm) {
       const add2 = line.trim().match(ADDS);
       if (add2) {

@@ -83,4 +83,8 @@ describe('chiffres comparables d’un objet', () => {
     expect(u.filter((e) => e.noDef).length).toBeLessThanOrEqual(1);
     for (const e of u) for (const [k, [lo, hi]] of Object.entries(e.stats ?? {})) expect(lo <= hi && Number.isFinite(lo + hi), `${e.en} ${k}`).toBe(true);
   });
+  it('bonus en alternance (The Knight-errant) : pas permanents, donc pas comptés', () => {
+    expect(itemStats(['Alternating every 5 seconds:\n100% increased Armour\n100% increased Evasion Rating'], { base: [22, 17, 0, 0] })).toEqual({ armour: [22, 22], evasion: [17, 17] });
+    expect(itemStats(['Alternating every 5 seconds:', '100% increased Armour', '100% increased Evasion Rating', '+5 to Strength'], { base: [22, 0, 0, 0] })).toEqual({ armour: [22, 22], strength: [5, 5] });
+  });
 });
