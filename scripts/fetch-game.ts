@@ -378,6 +378,27 @@ for (const f of family.values()) {
 
 for (const p of small.values()) add(p, true);
 
+// ---- Passifs remplacés selon la classe (Druid, Witch, Huntress, Shadow, Duelist partagent un départ) ou l'ascendance (Abyssal Lich).
+// RePoE n'exporte que le passif de l'autre classe : texte de Path of Building, dans la langue du jeu quand il a la même phrase.
+const frName = new Map(Object.entries<any>(tree.passives).map(([k, p]) => [p.name as string, treeFr.passives[k].name as string]));
+const swaps = new Map<string, Omit<GameEntry, 'lines'> & { pairs: Pair[]; ids: string[] }>();
+for (const n of Object.values<any>(pobTree.nodes)) if (n.options && !Array.isArray(n.options)) for (const [who, o] of Object.entries<any>(n.options)) {
+  if (!o.stats?.length || !n.stringId || JSON.stringify([o.name, o.stats]) === JSON.stringify([n.name, n.stats])) continue; // même passif, autre cadre
+  const house = Object.keys(asc).find((k) => asc[k].name === who), only = house ?? who;
+  const key = [o.name, only, ...o.stats].join('|'), old = swaps.get(key);
+  if (old) { old.ids.push(n.stringId); continue; }
+  const big = !!(o.isNotable ?? n.isNotable), node = Object.values<any>(tree.passives).find((x) => x.id === n.stringId);
+  if (!node) throw new Error(`passif remplacé inconnu : ${n.stringId}`);
+  const pairs = (o.stats as string[]).map((l): Pair => gameLine(l) ?? [l, undefined]), weapons = weaponsIn(o.stats.join('\n'));
+  swaps.set(key, {
+    kind: big ? 'passive' : 'small', name: frName.get(o.name) || o.name, en: o.name, only, ids: [n.stringId], pairs,
+    sub: house ? `Ascendance ${ascFr[house].name}` : `${big ? 'Passif notable' : 'Petit passif'} · ${ascFr[`${who}1`]?.character_name ?? who} seulement`,
+    ...(node.ascendancy ? { ascendancy: node.ascendancy } : {}), ...(big && weapons.length ? { weapons } : {}),
+  });
+}
+for (const p of swaps.values()) add(p, true);
+console.log(`passifs propres à une classe : ${swaps.size} fiches pour ${[...swaps.values()].reduce((n, p) => n + p.ids.length, 0)} points`);
+
 // ---- Mots-clés du jeu (« Gel », « Rage »…) : seulement ceux que les textes gardés citent.
 const cited = new Set(entries.flatMap((e) => e.lines.flatMap((l) => [...l.matchAll(/\[([^\]|]+)/g)].map((m) => m[1]!))));
 const terms = Object.fromEntries([...cited].filter((k) => words[k]?.definition).sort().map((k) => [k, [clean(plain(wordsFr[k].term || words[k].term)), clean(plain(wordsFr[k].definition || words[k].definition))]]));

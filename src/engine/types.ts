@@ -98,6 +98,8 @@ export interface GameEntry {
   id?: string; cls?: string;
   /** Petit passif : tous les points de l'arbre qui ont ce même texte. */
   ids?: string[];
+  /** Passif qui en remplace un autre, au même point de l'arbre, pour une classe (« Druid ») ou une ascendance (« Witch3b »). */
+  only?: string;
   /** Unique, ou objet du build : chiffres comparables (itemstats.ts), sans les lignes propres à une variante (varies : il y en a). */
   stats?: Record<string, [number, number]>; varies?: true;
   /** Base d'armure, ou unique posé dessus : défenses de la base (itemstats.ts, Defence). Objet du build : sa qualité ; noDef : pièce d'armure dont la base est inconnue ou a plusieurs valeurs. */

@@ -8,7 +8,7 @@ import { compatible, fits, isSkill, isStyle, linksIf, random, readRoles, slotOf,
 import type { BuildData, GameEntry, Role } from './types.ts';
 
 /** ix : les fiches du jeu, puis les objets du build ; skills : groupes de gemmes reconnus ; unknown : gemmes absentes des fiches ; grants : objet → compétences du build qu'il donne. */
-export interface Owned { ix: Index; skills: { gem: number; supports: number[] }[]; items: number[]; passives: number[]; worn: Set<string>; main: number; ascendancy?: string; unknown: string[]; grants: Map<number, number[]> }
+export interface Owned { ix: Index; skills: { gem: number; supports: number[] }[]; items: number[]; passives: number[]; /** Passifs que cette classe n'a pas. */ other: Set<GameEntry>; worn: Set<string>; main: number; ascendancy?: string; unknown: string[]; grants: Map<number, number[]> }
 
 export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, lang: Lang): Owned {
   const entries = [...ix.data.entries], all = ix.data.entries;
@@ -47,10 +47,16 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     return entries.length - 1;
   });
   const ids = new Set(stage.passives.map((p) => p.id));
-  const passives = all.flatMap((e, i) => ((e.id && ids.has(e.id)) || e.ids?.some((x) => ids.has(x)) ? [i] : []));
+  // Classes qui partagent un départ de l'arbre : au même point, le passif n'est pas le même selon la classe.
+  const house = build.ascendancyId, cls = build.className || house?.replace(/\d.*$/, '');
+  const mine = (e: GameEntry) => !e.only || e.only === cls || e.only === house;
+  const replaced = new Set(all.flatMap((e) => (e.only && mine(e) ? e.ids ?? [] : [])));
+  const here = (e: GameEntry) => mine(e) && (e.only ? e.ids ?? [] : [...(e.id ? [e.id] : []), ...(e.ids ?? [])].filter((x) => !replaced.has(x)));
+  const passives = all.flatMap((e, i) => { const at = here(e); return at && at.some((x) => ids.has(x)) ? [i] : []; });
+  const other = new Set(all.filter((e) => { const at = here(e); return (e.kind === 'passive' || e.kind === 'small') && !(at && at.length); }));
   // l'ascendance vient des passifs pris ; sinon de celle du build
   const ascendancy = passives.map((i) => all[i]!.ascendancy).find(Boolean) ?? build.ascendancyId;
-  return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown, grants };
+  return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, other, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown, grants };
 }
 
 const WEAPON = (c: string) => slotOf(c) === 'Arme';
@@ -96,7 +102,7 @@ export function advice(o: Owned, k: number, only?: string): Advice[] {
   const usable = (e: GameEntry) => {
     if (e.granted || e.kind === 'small') return false;
     if (e.kind === 'support') return supports(e, skill) && !chosen.supports.some((s) => all[s]!.family === e.family);
-    if (e.kind === 'passive') return (!e.ascendancy || e.ascendancy === o.ascendancy) && (!e.weapons || !weapons.length || e.weapons.some((w) => o.worn.has(w)));
+    if (e.kind === 'passive') return !o.other.has(e) && (!e.ascendancy || e.ascendancy === o.ascendancy) && (!e.weapons || !weapons.length || e.weapons.some((w) => o.worn.has(w)));
     if (e.kind === 'rune') return (e.roles ?? []).some((r) => r.on?.some((c) => o.worn.has(c)));
     if (e.kind !== 'unique' || names.has(e.en)) return false;
     if (e.slot === 'Arme') return weapons.length ? o.worn.has(e.cls!) : compatible(skill, e);

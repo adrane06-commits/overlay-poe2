@@ -77,8 +77,8 @@ describe('idées pour le build importé', () => {
       expect(o.passives.filter((i) => all[i]!.kind === 'small').length).toBeGreaterThan(15);
       for (let k = 0; k < o.skills.length; k++) expect(advice(o, k).some((a) => all[a.entry]!.kind === 'small')).toBe(false);
     }
-    // un identifiant de l'arbre ne sert qu'à une fiche
-    const ids = ix.data.entries.flatMap((e) => [...(e.ids ?? []), ...(e.kind === 'passive' ? [e.id!] : [])]);
+    // un identifiant de l'arbre ne sert qu'à une fiche, et à une seule de plus par classe qui a un autre passif à cet endroit
+    const ids = ix.data.entries.flatMap((e) => [...(e.ids ?? []), ...(e.id && e.kind === 'passive' ? [e.id] : [])].map((id) => `${id} ${e.only ?? ''}`));
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBeGreaterThan(3000);
   });
@@ -115,5 +115,28 @@ describe('idées pour le build importé', () => {
   it('un désavantage ou une exclusion n’est pas un lien', () => {
     expect(readRoles(['30% slower start of Energy Shield Recharge'])).toEqual([]);
     expect(readRoles(['10% increased Reservation Efficiency of non-Minion Skills']).map((r) => r.theme)).not.toContain('minion');
+  });
+});
+
+describe('passifs remplacés selon la classe', () => {
+  const all = ix.data.entries, b = parseBuild(decodePob(readFileSync(new URL('fixtures/pob-titan-midnight.txt', import.meta.url), 'utf8').trim()), bd, lang);
+  const names = (className: string, ascendancyId: string | undefined, id: string) => {
+    const o = ownedOf(ix, { ...b, className, ascendancyId }, { ...b.stages[0]!, passives: [{ id, weaponSet: 0 }] }, bd, lang);
+    return o.passives.map((i) => all[i]!.en);
+  };
+  const swap = (en: string) => all.find((e) => e.en === en && e.only)!.ids![0]!;
+  it('un point commun à deux classes montre celui de la classe du build', () => {
+    const at = swap('Natural Essence');
+    expect(names('Druid', 'Druid1', at)).toEqual(['Natural Essence']);
+    expect(names('', 'Druid1', at)).toEqual(['Natural Essence']); // fichier .build : la classe vient de l'ascendance
+    expect(names('Warrior', 'Warrior1', at)).toEqual(['Deadly Swarm']);
+  });
+  it('Abyssal Lich et Lich', () => {
+    const at = swap('Steward of Kulemak');
+    expect(names('Witch', 'Witch3b', at)).toEqual(['Steward of Kulemak']);
+    expect(names('Witch', 'Witch3', at)).toEqual(['Price of Power']);
+  });
+  it('aucune idée ne propose le passif d’une autre classe', () => {
+    for (const o of [titan, quake]) for (let k = 0; k < o.skills.length; k++) for (const a of advice(o, k)) expect(o.ix.data.entries[a.entry]!.only).toBeUndefined();
   });
 });
