@@ -24,6 +24,7 @@ import { foregroundTitle, foregroundWindow, stopForeground, windowOpen } from '.
 import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
 import { buildBigIcons, buildIcons, cellSize, iconName, iconsKey, type BigIcon, type IconName } from './icons.ts';
 import { type Asked, type Market, accountSales, eachItem, exchangeReady, isAccount, findSimilar, marketWait, patient, searchExchange, searchMarket, tradeStatic, typicalPrice } from './market.ts';
+import { panelArea, panelBounds, WIDTH, type Area } from './panel.ts';
 import { fetchPrices } from './ninja.ts';
 import { tagWindow } from './tagwindow.ts';
 import electronUpdater from 'electron-updater';
@@ -38,7 +39,6 @@ const bd = loadBuildData(PATCH);
 const icons = loadIcons(PATCH); // images des objets, onglet Build
 const lang = loadLang('fr');
 const label = labeler(lang, data);
-const WIDTH = 440;
 // Seule intégration de Craft of Exile (CLAUDE.md, règle 2). language=us : son import ne lit que l'anglais, et ce paramètre
 // ne change pas la langue enregistrée du joueur sur le site (vérifié le 11/11/2026).
 const COE = 'https://beta.craftofexile.com/?game=poe2&language=us&eimport=';
@@ -143,33 +143,37 @@ else app.whenReady().then(async () => {
 
   // Panneau à l'endroit où le joueur l'a glissé (par son titre), s'il est encore sur un écran ;
   // sinon au bord droit de l'écran où est la souris (celui du jeu quand on vient de copier un objet).
-  const MIN_HEIGHT = 300;
-  let fit: number | null = null; // hauteur du contenu demandée par le panneau (780 au plus) ; null : pas encore reçue
+  let fit: number | null = null; // hauteur du contenu demandée par le panneau ; null : pas encore reçue
+  let spot: { at: { x: number; y: number }; area: Area } | null = null; // endroit voulu : le panneau y revient quand son contenu rétrécit
+  const setBounds = () => win.setBounds(panelBounds(spot!.at, spot!.area, fit));
   const place = () => {
-    const pos = settings.position;
-    const home = pos && screen.getAllDisplays().map((d) => d.workArea)
-      .find((a) => pos.x >= a.x && pos.x + WIDTH <= a.x + a.width && pos.y >= a.y && pos.y + MIN_HEIGHT <= a.y + a.height);
-    if (pos && home) return win.setBounds({ ...pos, width: WIDTH, height: Math.min(fit ?? 780, 780, home.y + home.height - pos.y - 16) });
-    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    win.setBounds({ x: workArea.x + workArea.width - WIDTH - 16, y: workArea.y + 16, width: WIDTH, height: Math.min(fit ?? 780, 780, workArea.height - 32) });
+    const at = settings.position, area = at && panelArea(at, screen.getAllDisplays().map((d) => d.workArea));
+    if (at && area) spot = { at, area };
+    else {
+      const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+      spot = { at: { x: a.x + a.width - WIDTH - 16, y: a.y + 16 }, area: a };
+    }
+    setBounds();
   };
   // Le panneau demande la hauteur de son contenu : la fenêtre la prend sur place, sans sortir de l'écran.
   ipcMain.on('fit', (_e, height: number | null) => {
     fit = typeof height === 'number' && height > 0 ? Math.max(120, Math.ceil(height)) : null;
-    const b = win.getBounds();
-    const { workArea: a } = screen.getDisplayMatching(b);
-    win.setBounds({ ...b, height: Math.min(fit ?? 780, 780, a.y + a.height - b.y - 16) }); // jamais plus haut que le panneau complet
+    if (spot) setBounds(); else place();
   });
   win.on('moved', () => { // Windows : seulement quand le joueur a fini de glisser le panneau, pas pour setBounds
     const [x, y] = win.getPosition();
     settings.position = { x: x!, y: y! };
+    spot = { at: settings.position, area: screen.getDisplayMatching(win.getBounds()).workArea };
     save();
   });
+  win.on('closed', () => app.quit()); // Alt+F4 sur le panneau : sinon l'overlay continuait sans fenêtre, en erreur à chaque copie
   win.once('ready-to-show', () => { place(); win.showInactive(); }); // au lancement : le mode d'emploi, sans voler le focus
   app.on('second-instance', () => { place(); win.showInactive(); checkUpdate(); }); // relancer l'overlay réaffiche le panneau
 
   let capturing = false;
   const sendHotkey = () => win.webContents.send('hotkey', hotkeyLabel(hotkey));
+  // « Changer » puis panneau quitté sans choisir : annulé, sinon la prochaine touche tapée en jeu devenait la touche de copie
+  const stopCapture = () => { if (capturing) { capturing = false; sendHotkey(); } };
   win.webContents.on('did-finish-load', sendHotkey);
 
   // Prix poe.ninja : au lancement puis toutes les heures ; sans connexion, le panneau affiche les chances sans les prix.
@@ -240,7 +244,7 @@ else app.whenReady().then(async () => {
     void fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then((r) => (r.ok ? r.json() : null))
       .then((j) => { web = githubRelease(j, app.getVersion()); checkUpdate(); }, (err) => console.error(err.message));
   });
-  const checkGithub = () => { if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); }; // l'erreur passe aussi par 'error'
+  const checkGithub = () => { if (app.isPackaged) autoUpdater.checkForUpdates().then((r) => r?.downloadPromise).catch(() => {}); }; // vérification ou téléchargement raté : passe aussi par 'error'
   checkGithub();
   setInterval(checkGithub, 60 * 60 * 1000);
   win.webContents.on('did-finish-load', checkUpdate);
@@ -545,6 +549,8 @@ else app.whenReady().then(async () => {
   });
 
   ipcMain.on('hide', () => win.hide());
+  win.on('hide', stopCapture);
+  win.on('blur', stopCapture);
   ipcMain.on('quit', () => app.quit());
   ipcMain.on('capture-hotkey', () => { capturing = true; });
   // Longs calculs par tranches de 15 ms : F2, les prix au survol et le panneau continuent de répondre. undefined : plus demandé.

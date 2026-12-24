@@ -8,7 +8,7 @@ Outil non affilié à Grinding Gear Games. Données de jeu © Grinding Gear Game
 1. Ouvrir l'onglet **Releases** du dépôt (à droite sur GitHub), prendre la dernière version et télécharger `Overlay-PoE2-Setup-<version>.exe` (jusqu'à la 1.0.1 : `Overlay.PoE2.Setup.<version>.exe`). Depuis la 1.0.2, l'overlay se met ensuite à jour seul.
 2. Le lancer. Il n'est pas signé : Windows (SmartScreen) avertit, cliquer « Informations complémentaires » puis « Exécuter quand même ». L'overlay s'installe et démarre, sans autre question.
 3. Jeu en **plein écran fenêtré**, **client en français**. Survoler un objet et appuyer sur **F2** (ou Ctrl+Alt+C) : le panneau s'ouvre à droite de l'écran.
-4. Nouvelle version : le panneau l'annonce (« Télécharger » ouvre sa page), il suffit de lancer le nouvel installateur.
+4. Nouvelle version : elle se télécharge seule et s'installe à la fermeture de l'overlay, ou tout de suite par « Installer » dans le panneau.
 
 Ce que fait l'overlay, et ce qu'il ne fait pas : il lit le texte de l'objet copié (presse-papiers), lit l'écran du jeu pour poser les prix dans les menus (désactivable dans Réglages ; image jamais enregistrée ni envoyée), et affiche des chiffres. Jamais de clic, jamais d'orbe appliquée, aucune lecture de la mémoire du jeu ; F2 envoie un seul Ctrl+Alt+C, et seulement si la fenêtre au premier plan est Path of Exile 2.
 
@@ -38,5 +38,5 @@ Lancer l'overlay (`npm run build` puis `npm start`), mettre le jeu en plein écr
 - Annonces (désactivées par défaut, non autorisées officiellement par GGG) : site d'échange officiel, sans compte. Seule exception : le nom de compte que le joueur écrit lui-même dans Réglages, envoyé à ce site quand il demande le prix de ses objets en vente (F3).
 - Textes du client français : [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, licence dans `data/lang/LICENSE-ExiledExchange2.txt`).
 - Recoupement, et enchantements de corruption de l'Orbe Vaal : [RePoE](https://repoe-fork.github.io/poe2/) (export des fichiers du jeu, version figée dans `scripts/fetch-data.ts`).
-- Textes des mods « de Sang » de la ligue de la 1.0 : API publique du site d'échange officiel (`scripts/fetch-league.ts`).
+- Textes des mods « de Sang » de la ligue de la 1.0 : relevés le 14/12/2026 sur le site d'échange officiel et gardés dans `conquerors.json` ; le script (`scripts/fetch-league.ts`) n'appelle pas ce site.
 - Licence : AGPL-3.0 (voir [LICENSE](LICENSE)).

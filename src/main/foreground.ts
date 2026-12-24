@@ -21,7 +21,8 @@ while ($null -ne ($q = [Console]::In.ReadLine())) {
   if ($q) { [Console]::Out.WriteLine([Fg]::FindWindow([NullString]::Value, $q) -ne [IntPtr]::Zero); continue } # un titre : cette fenêtre existe-t-elle ?
   $s = New-Object Text.StringBuilder 512
   $h = [Fg]::GetForegroundWindow(); [void][Fg]::GetWindowText($h, $s, 512); [void][Fg]::GetWindowRect($h, [ref]$r)
-  [Console]::Out.WriteLine("$([int](($r.L + $r.R) / 2)) $([int](($r.T + $r.B) / 2)) $s")
+  $t = "$s" -replace '[\\r\\n]+', ' ' # titre sur deux lignes : il compterait pour deux réponses, et toutes les suivantes seraient décalées
+  [Console]::Out.WriteLine("$([int](($r.L + $r.R) / 2)) $([int](($r.T + $r.B) / 2)) $t")
 }
 `;
 

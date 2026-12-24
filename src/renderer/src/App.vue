@@ -55,7 +55,7 @@ type Suite = { text: string; steps: Step[]; results: Result[]; skipped: number[]
 const suite = shallowRef<Suite | null>(null); // résultat de la suite pour l'objet affiché ; shallowRef : jusqu'à 70 000 objets
 const simBusy = ref(false);
 const simError = ref('');
-const itemKey = ({ item: i }: ItemView) => [i.classId, i.ilvl, i.rarity, i.corrupted, ...i.modIds, ...(i.fractured ?? [])].join('|');
+const itemKey = ({ item: i }: ItemView) => [i.classId, i.baseName, i.ilvl, i.rarity, i.corrupted, ...i.modIds, ...(i.fractured ?? [])].join('|');
 // Mods voulus et palier voulu retenus par type d'objet (« Boots ») : choisis une fois, retrouvés à chaque objet de ce type.
 // Confort du joueur gardé sur ce PC (localStorage) ; stockage illisible ou indisponible : rien n'est retenu, le panneau marche pareil.
 type Goal = { wanted: string[]; palier: number };
@@ -97,7 +97,7 @@ const clearWanted = () => { hidden = []; wanted.value = []; }; // « Tout décoc
 
 // Suivi de craft : le même objet (même classe, base et niveau) recopié après une orbe. Ce qui a changé ; et si le résultat est l'un
 // de ceux du choix affiché juste avant, la chance qu'avait chaque mod obtenu et le coût estimé cumulé sur cet objet.
-type Track = { key: string; added: string[]; removed: string[]; wantedHit: boolean[]; choice?: string; pAdded?: number[]; spent: number; counted: number };
+type Track = { key: string; item: string; added: string[]; removed: string[]; wantedHit: boolean[]; choice?: string; pAdded?: number[]; spent: number; counted: number };
 const track = ref<Track | null>(null);
 const objKey = ({ item: i }: ItemView) => `${i.classId}|${i.baseName}|${i.ilvl}`;
 function follow(prev: ItemView | null, prevUse: Choice | undefined, next: ItemView) {
@@ -111,7 +111,7 @@ function follow(prev: ItemView | null, prevUse: Choice | undefined, next: ItemVi
   const cost = res && prices.value ? stepsCost(prices.value, prevUse!.steps)?.div ?? 0 : 0;
   const old = track.value?.key === objKey(next) ? track.value : null;
   track.value = {
-    key: objKey(next),
+    key: objKey(next), item: itemKey(next),
     added: added.map((id) => next.item.shown[id] ?? next.mods[id]!.shown),
     removed: removed.map((id) => prev.item.shown[id] ?? prev.mods[id]!.shown),
     wantedHit: added.map((id) => wanted.value.includes(next.mods[id]!.label)),
@@ -156,7 +156,8 @@ window.overlay.onItem((v) => {
   }
   const next = v as View;
   tab.value = 'unique' in next ? 'objet' : 'craft'; // objet copié en jeu : c'est lui que le joueur veut voir
-  const prev = ok.value, prevUse = compact.value ? best.value?.c : use.value; // l'objet et le choix affichés avant cette copie
+  // le dernier objet copié (un plus ancien a pu être rouvert dans « Objets récents »), et le choix affiché pour lui avant cette copie
+  const prev = ok.value && history.value[0]!, prevUse = !prev || itemKey(prev) !== itemKey(ok.value!) ? undefined : compact.value ? best.value?.c : use.value;
   show(next);
   if ('item' in next) {
     follow(prev, prevUse, next);
@@ -599,12 +600,12 @@ const choiceText = (c: Choice) => {
           <p class="name">{{ ok.item.baseName }}</p>
           <p class="meta small">{{ RARITY[ok.item.rarity] }} · niveau {{ ok.item.ilvl }}<span v-if="ok.item.corrupted"> · corrompu</span><span v-if="ok.item.locked"> · {{ ok.item.locked.toLowerCase() }}</span></p>
         </div>
-        <p v-if="compact && best && !reached" class="big">{{ pct(best.p) }}</p>
+        <p v-if="compact && best && !reached" class="big">{{ best.c.approx ? '≈ ' : '' }}{{ pct(best.p) }}</p>
       </div>
       <p v-if="reached" class="goal">
         Objectif atteint : cet objet a déjà {{ wanted.map((w) => ok!.item.shown[ok!.item.modIds.find((id) => ok!.mods[id]!.label === w)!] ?? shownOf(w)).join(' · ') }}<template v-if="maxPalier"> (palier {{ maxPalier }} ou meilleur)</template>. Plus besoin d'orbe pour ça.
       </p>
-      <div v-if="track" class="track">
+      <div v-if="track?.item === itemKey(ok)" class="track">
         <p>
           Depuis la copie précédente :
           <span v-for="(a, k) in track.added" :key="'a' + k" class="gain"> obtenu {{ a }}<b v-if="track.wantedHit[k]"> (voulu)</b></span>
@@ -631,7 +632,7 @@ const choiceText = (c: Choice) => {
             Meilleur choix vérifié : <button class="link" @click="pick(sure.c.i)">{{ sure.c.text }}</button> <b>{{ pct(sure.p) }}</b>
           </p>
           <p v-if="pairRanking.length && !maxPalier" class="meta small">
-            Mieux en 2 étapes : <button class="link" @click="usePair(pairRanking[0]!)">{{ pairRanking[0]!.steps.map(stepText).join(' → ') }}</button> <b>{{ pct(pairRanking[0]!.p) }}</b>
+            Mieux en 2 étapes : <button class="link" @click="usePair(pairRanking[0]!)">{{ pairRanking[0]!.steps.map(stepText).join(' → ') }}</button> <b>{{ pairRanking[0]!.approx ? '≈ ' : '' }}{{ pct(pairRanking[0]!.p) }}</b><span v-if="!pairRanking[0]!.verified" class="nv">non vérifié</span>
           </p>
         </template>
         <p v-if="wanted.length" class="chips">
