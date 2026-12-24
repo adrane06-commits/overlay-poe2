@@ -2,8 +2,10 @@
 import { THEMES, buildIndex, idea, makeSearch, partners, plain, type Link } from '../engine/synergy.ts';
 import { advice, flows, lost, ownedOf, pickAdvice, type Advice } from '../engine/mybuild.ts';
 import { compareStats, DEFENCES, isArmour, isAttackWeapon, showDiff, withQuality } from '../engine/itemstats.ts';
+import { copiedStats, type Copied } from '../engine/copied.ts';
 import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
+import { slotOf } from '../engine/synergy.ts';
 import type { BuildData, GameData, GameEntry } from '../engine/types.ts';
 
 export interface Hit { i: number; name: string; sub: string; kind: string; why?: Why }
@@ -18,6 +20,8 @@ export const EXTRA = /Rajoute|avec les Attaques|avec cette Arme (?:ont|Rajoutent
 export interface Loss { name: string; lines: string[]; only: { theme: string; want: string[] }[]; grants: string[]; diff: { text: string; sign: -1 | 0 | 1 }[]; note?: string }
 /** Idées pour le build suivi. skill : rang dans skills ; around : les mieux reliées de chaque sorte ; flows : ce que le build donne et utilise ; unknown : gemmes non reconnues. */
 export interface BuildIdea { name: string; stage: string; skills: string[]; skill: number; idea: IdeaView; around: Hit[]; flows: { theme: string; give: string[]; want: string[] }[]; unknown: string[] }
+/** Objet copié face à celui (ou ceux : deux bagues) du build suivi, au même emplacement. */
+export interface Versus { build: string; stage: string; against: (Pick<Loss, 'name' | 'diff' | 'note'> & { rest: string[] })[]; rest: string[] } // rest : lignes que les chiffres ne comptent pas
 export interface BuildAsk { skill?: number; theme?: string; seed: number }
 
 export function makeGame(data: GameData) {
@@ -30,7 +34,7 @@ export function makeGame(data: GameData) {
   const swap = (from: GameEntry, to: GameEntry): Pick<Loss, 'diff' | 'note'> => {
     if ([from.en, to.en].includes("Kalandra's Touch")) return { diff: [], note: 'copie l’autre bague : pas de comparaison' };
     // même qualité des deux côtés : celle de l'objet porté (elle se remet sur le nouvel objet)
-    const blind = from.noDef || to.noDef, at = (e: GameEntry) => (isArmour(e.cls) || isAttackWeapon(e.cls) ? withQuality(e.stats ?? {}, from.quality ?? 0) : e.stats ?? {});
+    const blind = (isArmour(to.cls) || isAttackWeapon(to.cls)) && !!(from.noDef || to.noDef), at = (e: GameEntry) => (isArmour(e.cls) || isAttackWeapon(e.cls) ? withQuality(e.stats ?? {}, from.quality ?? 0) : e.stats ?? {});
     const base: string[] = [...DEFENCES, 'dps', 'pdps', 'edps', 'cdps', 'aps', 'crit'], a = at(from), b = at(to);
     // une seule sorte de dégâts des deux côtés : le total suffit
     const kinds = ['pdps', 'edps', 'cdps'].filter((k) => a[k] || b[k]);
@@ -88,6 +92,18 @@ export function makeGame(data: GameData) {
         around: list.filter((a) => { const e = all[a.entry]!, k = e.ascendancy ? 'ascendancy' : e.kind; return (count[k] = (count[k] ?? 0) + 1) <= 8; }).map((a) => ({ ...hit(a.entry), why: reasons(a)[0]! })),
         flows: flows(o, skill).map((f) => ({ theme: THEMES[f.theme]!.fr, give: names(f.give), want: names(f.want) })),
       };
+    },
+    versus(name: string, build: Build, stage: Stage, bd: BuildData, lang: Lang, c: Copied): Versus | null {
+      // un fichier .build décrit des objets souhaités, sans leurs vraies valeurs
+      const base = all.find((e) => e.kind === 'base' && e.en === c.baseName), cls = base?.cls ?? '';
+      if (build.source !== 'pob' || !cls || /Jewel|Flask/.test(cls)) return null;
+      const known = c.unique ? all.find((e) => e.kind === 'unique' && (e.name === c.name || e.en === c.name)) : undefined;
+      const def = base?.def ?? known?.def, arm = base?.arm ?? known?.arm, slot = slotOf(cls);
+      const { stats, sure, rest } = copiedStats(c, { weapon: slot === 'Arme', base: def, arm });
+      const me: GameEntry = { kind: 'base', name: c.name, en: known?.en ?? c.name, sub: '', cls, lines: c.mods.map((m) => m.fr), stats, ...((def || arm) && sure ? {} : { noDef: true as const }) };
+      const o = ownedOf(ix, build, stage, bd, lang), own = o.ix.data.entries;
+      const same = o.items.map((i) => own[i]!).filter((e) => (slot === 'Arme' ? e.cls === cls : e.slot === slot));
+      return same.length ? { build: name, stage: stage.title, rest, against: same.map((e) => ({ name: plain(e.name), ...swap(e, me), rest: (e.rest ?? []).map(plain) })) } : null;
     },
     /** Les 8 meilleures de chaque sorte, sans les compétences données par un objet. */
     partners(i: number): Hit[] {

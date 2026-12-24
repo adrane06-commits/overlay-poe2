@@ -2,7 +2,7 @@
 // Mêmes règles que synergy.ts (deux textes du jeu par lien, force non calculée), avec en plus ce que le build porte vraiment :
 // l'arme, l'ascendance, les passifs déjà pris, les soutiens acceptés par la compétence choisie.
 import { itemPhrases, frLine, type Build, type BuildGem, type Stage } from './build.ts';
-import { isArmour, isAttackWeapon, itemStats } from './itemstats.ts';
+import { isArmour, isAttackWeapon, itemStats, uncounted } from './itemstats.ts';
 import type { Lang } from './parseItem.ts';
 import { compatible, fits, isSkill, isStyle, linksIf, random, readRoles, slotOf, supports, type Index, type Link } from './synergy.ts';
 import type { BuildData, GameEntry, Role } from './types.ts';
@@ -37,10 +37,11 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     const def = base?.def ?? (known && (!item.base || base) ? known.def : undefined); // deux bases du même nom : celle de l'unique
     const arm = base?.arm ?? (known && (!item.base || base) ? known.arm : undefined);
     // sans les runes : elles se remettent sur le nouvel objet
-    const stats = itemStats(itemPhrases(item, lang).filter((l) => l.kind === 'implicit' || l.kind === 'mod').map((l) => l.en), { weapon: slotOf(cls) === 'Arme', base: def, arm });
+    const mods = itemPhrases(item, lang).filter((l) => l.kind === 'implicit' || l.kind === 'mod').map((l) => l.en), opt = { weapon: slotOf(cls) === 'Arme', base: def, arm };
+    const stats = itemStats(mods, opt), idle = uncounted(mods, opt), rest = mods.filter((_, i) => idle[i]).map((l) => frLine(l, lang) ?? l);
     const own = isArmour(cls) || isAttackWeapon(cls) ? (def || arm ? { quality: item.quality ?? 0 } : { noDef: true as const }) : {};
     const name = item.rarity === 'unique' ? known?.name ?? lang.uniques?.[item.name] ?? item.name : base && (item.name === item.base || !item.base) ? base.name : item.name;
-    entries.push({ kind: item.rarity === 'unique' ? 'unique' : 'base', name, en: item.name, sub: item.slot, cls, ...(cls ? { slot: slotOf(cls) } : {}), lines: lines.map((l) => frLine(l, lang) ?? l), roles: readRoles(lines), stats, ...own });
+    entries.push({ kind: item.rarity === 'unique' ? 'unique' : 'base', name, en: item.name, sub: item.slot, cls, ...(cls ? { slot: slotOf(cls) } : {}), lines: lines.map((l) => frLine(l, lang) ?? l), roles: readRoles(lines), stats, rest, ...own });
     const given = item.implicits.concat(item.mods, item.runes).flatMap((l) => l.match(/^Grants Skill: (?:Level \S+ )?(.+)$/)?.[1] ?? []);
     const used = skills.map((s) => s.gem).filter((g) => given.includes(all[g]!.en));
     if (used.length) grants.set(entries.length - 1, used);

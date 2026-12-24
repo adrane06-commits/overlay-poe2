@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('overlay', {
   gameEntry: (i: number) => ipcRenderer.invoke('game-entry', i),
   gameIdea: (opt: unknown) => ipcRenderer.invoke('game-idea', opt),
   gameBuild: (opt: unknown) => ipcRenderer.invoke('game-build', opt),
+  gameVersus: (copied: unknown) => ipcRenderer.invoke('game-versus', copied),
   gamePartners: (i: number) => ipcRenderer.invoke('game-partners', i),
   gameFind: (name: string) => ipcRenderer.invoke('game-find', name),
   hide: () => ipcRenderer.send('hide'),
