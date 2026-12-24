@@ -96,6 +96,16 @@ describe('idées pour le build importé', () => {
     expect(own.some((l) => l.theme === 'block')).toBe(block.give.length === 1);
   });
 
+  it('ne remplace jamais l’objet qui donne la compétence choisie', () => {
+    const all = titan.ix.data.entries, shield = titan.items.find((i) => all[i]!.en === 'Nightfall')!;
+    expect(titan.grants.get(shield)!.map((g) => all[g]!.en)).toContain('Soaring Midnight');
+    const hand = (k: number) => advice(titan, k).filter((a) => all[a.entry]!.slot === 'Main gauche');
+    expect(hand(titan.main)).toEqual([]);
+    // pour une autre compétence, l'échange reste possible, et la perte est connue
+    const cry = titan.skills.findIndex((s) => all[s.gem]!.en === 'Infernal Cry');
+    for (const a of hand(cry)) expect(a.instead).toEqual([shield]);
+  });
+
   it('changer de compétence change les idées', () => {
     const top = (k: number) => advice(quake, k).slice(0, 10).map((a) => a.entry);
     const cry = quake.skills.findIndex((s) => quake.ix.data.entries[s.gem]!.en === 'Seismic Cry');

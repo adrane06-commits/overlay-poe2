@@ -98,5 +98,7 @@ export interface GameEntry {
   id?: string; cls?: string;
   /** Petit passif : tous les points de l'arbre qui ont ce même texte. */
   ids?: string[];
+  /** Unique, ou objet du build : chiffres comparables (itemstats.ts), sans les lignes propres à une variante (varies : il y en a). */
+  stats?: Record<string, [number, number]>; varies?: true;
 }
 export interface GameData { source: string; terms: Record<string, [string, string]>; entries: GameEntry[] }

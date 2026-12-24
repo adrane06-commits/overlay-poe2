@@ -58,6 +58,14 @@ async function fromUnique() {
       <p><span class="tier kind">{{ KIND[p.kind] ?? p.kind }}</span> <button class="link" @click="emit('open', p.i)">{{ p.name }}</button> <span class="meta small">{{ p.sub }}</span></p>
       <template v-if="p.instead">
         <p class="small bad">À la place de : {{ p.instead.map((x) => x.name).join(' ou ') }}</p>
+        <div v-for="x in p.instead" :key="`d${x.name}`" class="small">
+          <p v-if="p.instead.length > 1" class="meta">Contre {{ x.name }} :</p>
+          <p v-if="x.diff.length" class="diff"><span v-for="d in x.diff" :key="d.text" :class="{ gain: d.sign > 0, bad: d.sign < 0 }">{{ d.text }}</span></p>
+          <p v-else-if="!x.note" class="meta">Aucun chiffre comparable.</p>
+          <p v-if="x.note" class="meta">{{ x.note }}</p>
+        </div>
+        <p v-if="p.instead.some((x) => x.diff.length)" class="small meta">Pas comptés : Armure, Évasion, Bouclier d'énergie, dégâts, runes et effets spéciaux.</p>
+        <template v-for="x in p.instead" :key="`g${x.name}`"><p v-if="x.grants.length" class="small bad">Tu perdrais aussi {{ x.grants.length > 1 ? 'les compétences données' : 'la compétence donnée' }} par {{ x.name }} : {{ x.grants.join(', ') }}</p></template>
         <template v-for="x in p.instead" :key="x.name"><p v-for="l in x.only" :key="l.theme" class="small bad">{{ x.name }} est ta seule source trouvée de {{ l.theme }}, dont profite {{ few(l.want) }}</p></template>
         <details class="small"><summary>Ce que tu perdrais</summary>
           <template v-for="x in p.instead" :key="x.name"><p><strong>{{ x.name }}</strong></p><p v-for="(l, k) in x.lines" :key="k">{{ l }}</p><p v-if="!x.lines.length" class="meta">Aucune ligne lue.</p></template>
@@ -97,6 +105,7 @@ async function fromUnique() {
 <style>
 .mine { display: flex; flex-direction: column; gap: 4px; }
 p.big.idea { white-space: normal; overflow: visible; font-size: 20px; }
+.diff { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .piece .bad { color: #e2a07a; }
 .piece { display: flex; flex-direction: column; gap: 3px; }
 .kind { margin-left: 0; text-transform: uppercase; letter-spacing: .04em; }

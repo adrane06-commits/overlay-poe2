@@ -2,12 +2,13 @@
 // Mêmes règles que synergy.ts (deux textes du jeu par lien, force non calculée), avec en plus ce que le build porte vraiment :
 // l'arme, l'ascendance, les passifs déjà pris, les soutiens acceptés par la compétence choisie.
 import { itemPhrases, frLine, type Build, type BuildGem, type Stage } from './build.ts';
+import { itemStats } from './itemstats.ts';
 import type { Lang } from './parseItem.ts';
 import { compatible, fits, isSkill, isStyle, linksIf, random, readRoles, slotOf, supports, type Index, type Link } from './synergy.ts';
 import type { BuildData, GameEntry, Role } from './types.ts';
 
-/** ix : les fiches du jeu, puis les objets du build ; skills : groupes de gemmes reconnus ; unknown : gemmes absentes des fiches. */
-export interface Owned { ix: Index; skills: { gem: number; supports: number[] }[]; items: number[]; passives: number[]; worn: Set<string>; main: number; ascendancy?: string; unknown: string[] }
+/** ix : les fiches du jeu, puis les objets du build ; skills : groupes de gemmes reconnus ; unknown : gemmes absentes des fiches ; grants : objet → compétences du build qu'il donne. */
+export interface Owned { ix: Index; skills: { gem: number; supports: number[] }[]; items: number[]; passives: number[]; worn: Set<string>; main: number; ascendancy?: string; unknown: string[]; grants: Map<number, number[]> }
 
 export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, lang: Lang): Owned {
   const entries = [...ix.data.entries], all = ix.data.entries;
@@ -24,7 +25,7 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     ? skills.findIndex((s) => all[s.gem]!.name === build.mainSkill)
     : skills.reduce((best, s, k) => (s.supports.length > (skills[best]?.supports.length ?? -1) ? k : best), 0));
   // objets : leurs vraies lignes, pas celles de la fiche (un unique a plusieurs versions)
-  const bases = all.filter((e) => e.kind === 'base'), worn = new Set<string>();
+  const bases = all.filter((e) => e.kind === 'base'), worn = new Set<string>(), grants = new Map<number, number[]>();
   const items = stage.items.map((item) => {
     const known = item.rarity === 'unique' ? all.find((e) => e.kind === 'unique' && e.en === item.name) : undefined;
     // objet magique : la base est dans le nom (« Vibrant Dousing Charm of the Medic »)
@@ -33,15 +34,20 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     if (cls) worn.add(cls);
     // « Bonded » : lignes de rune qui ne servent qu'à une ascendance ; « optional » : mods souhaités, pas portés
     const lines = itemPhrases(item, lang).filter((l) => l.kind !== 'optional' && !/^Bonded:/.test(l.en)).map((l) => l.en.replace(/\n/g, ' '));
+    // sans les runes : elles se remettent sur le nouvel objet
+    const stats = itemStats(itemPhrases(item, lang).filter((l) => l.kind === 'implicit' || l.kind === 'mod').map((l) => l.en), slotOf(cls) === 'Arme');
     const name = item.rarity === 'unique' ? known?.name ?? lang.uniques?.[item.name] ?? item.name : base && (item.name === item.base || !item.base) ? base.name : item.name;
-    entries.push({ kind: item.rarity === 'unique' ? 'unique' : 'base', name, en: item.name, sub: item.slot, cls, ...(cls ? { slot: slotOf(cls) } : {}), lines: lines.map((l) => frLine(l, lang) ?? l), roles: readRoles(lines) });
+    entries.push({ kind: item.rarity === 'unique' ? 'unique' : 'base', name, en: item.name, sub: item.slot, cls, ...(cls ? { slot: slotOf(cls) } : {}), lines: lines.map((l) => frLine(l, lang) ?? l), roles: readRoles(lines), stats });
+    const given = item.implicits.concat(item.mods, item.runes).flatMap((l) => l.match(/^Grants Skill: (?:Level \S+ )?(.+)$/)?.[1] ?? []);
+    const used = skills.map((s) => s.gem).filter((g) => given.includes(all[g]!.en));
+    if (used.length) grants.set(entries.length - 1, used);
     return entries.length - 1;
   });
   const ids = new Set(stage.passives.map((p) => p.id));
   const passives = all.flatMap((e, i) => ((e.id && ids.has(e.id)) || e.ids?.some((x) => ids.has(x)) ? [i] : []));
   // l'ascendance vient des passifs pris ; sinon de celle du build
   const ascendancy = passives.map((i) => all[i]!.ascendancy).find(Boolean) ?? build.ascendancyId;
-  return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown };
+  return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown, grants };
 }
 
 const WEAPON = (c: string) => slotOf(c) === 'Arme';
@@ -99,7 +105,9 @@ export function advice(o: Owned, k: number, only?: string): Advice[] {
     const links = mine.flatMap((p) => linksIf(o.ix, i, p, ok))
       // « Feu », « Zone »… : la façon de jouer de la compétence choisie, pas celle d'une autre
       .filter((l) => (!only || l.theme === only) && (!isStyle(l.theme) || l.from === chosen.gem));
-    if (!links.length) return;
+    // l'objet qui donne la compétence choisie ne se remplace pas : l'idée n'aurait plus de sens
+    const instead = e.kind === 'unique' ? o.items.filter((x) => all[x]!.slot === e.slot && !o.grants.get(x)?.includes(chosen.gem)) : [];
+    if (!links.length || (!instead.length && o.items.some((x) => e.kind === 'unique' && all[x]!.slot === e.slot))) return;
     let score = 0;
     for (const t of new Set(links.map((l) => l.theme))) {
       const f = state.get(t), here = links.filter((l) => l.theme === t), gives = here.some((l) => l.from === i), wants = here.some((l) => l.to === i);
@@ -109,7 +117,7 @@ export function advice(o: Owned, k: number, only?: string): Advice[] {
       const near = here.some((l) => core.has(l.from) || core.has(l.to));
       score += o.ix.weight[t]! * (near ? 1.6 : 1) * (gap ? 1.5 : wants ? 1 : 0.7) * (1 + 0.1 * Math.min(4, here.length - 1));
     }
-    out.push({ entry: i, score, links, instead: e.kind === 'unique' ? o.items.filter((x) => all[x]!.slot === e.slot) : [] });
+    out.push({ entry: i, score, links, instead });
   });
   // un soutien existe en plusieurs niveaux : un seul, le mieux relié, sinon le plus haut
   const level = (a: Advice) => ['I', 'II', 'III', 'IV', 'V'].indexOf(all[a.entry]!.en.split(' ').pop()!), family = new Set<string>();

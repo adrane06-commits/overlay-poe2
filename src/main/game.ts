@@ -1,9 +1,10 @@
 // Vues des onglets Chercher et Théorie : ce que le panneau reçoit, à partir de game.json (src/engine/synergy.ts).
 import { THEMES, buildIndex, idea, makeSearch, partners, plain, type Link } from '../engine/synergy.ts';
 import { advice, flows, lost, ownedOf, pickAdvice, type Advice } from '../engine/mybuild.ts';
+import { compareStats, showDiff } from '../engine/itemstats.ts';
 import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
-import type { BuildData, GameData } from '../engine/types.ts';
+import type { BuildData, GameData, GameEntry } from '../engine/types.ts';
 
 export interface Hit { i: number; name: string; sub: string; kind: string; why?: Why }
 export interface Hits { total: number; list: Hit[] }
@@ -11,8 +12,8 @@ export interface Card { i: number; name: string; en: string; sub: string; kind: 
 /** Pourquoi : « from » donne le thème, « to » en profite, avec la ligne du jeu de chaque côté (vide : c'est le type même de la compétence). */
 export interface Why { theme: string; from: string; fromText: string; to: string; toText: string }
 export interface IdeaView { themes: string[]; pieces: (Hit & { text: string[]; reasons: Why[]; instead?: Loss[] })[] }
-/** Objet à enlever pour faire la place : ses lignes, et les thèmes dont il était la seule source dans le build. */
-export interface Loss { name: string; lines: string[]; only: { theme: string; want: string[] }[] }
+/** Objet à enlever pour faire la place : ses lignes, l'écart des chiffres comparables (sign : perte, incertain, gain ; note : pourquoi il est incomplet), les compétences du build qu'il donne, et les thèmes dont il était la seule source dans le build. */
+export interface Loss { name: string; lines: string[]; only: { theme: string; want: string[] }[]; grants: string[]; diff: { text: string; sign: -1 | 0 | 1 }[]; note?: string }
 /** Idées pour le build suivi. skill : rang dans skills ; around : les mieux reliées de chaque sorte ; flows : ce que le build donne et utilise ; unknown : gemmes non reconnues. */
 export interface BuildIdea { name: string; stage: string; skills: string[]; skill: number; idea: IdeaView; around: Hit[]; flows: { theme: string; give: string[]; want: string[] }[]; unknown: string[] }
 export interface BuildAsk { skill?: number; theme?: string; seed: number }
@@ -23,6 +24,12 @@ export function makeGame(data: GameData) {
   const say = (i: number, l: number, from = all) => (l < 0 ? '' : plain(from[i]!.lines[l]!).replace(/\s+/g, ' '));
   const why = (l: Link, from = all): Why => ({ theme: THEMES[l.theme]!.fr, from: plain(from[l.from]!.name), fromText: say(l.from, l.fromLine, from), to: plain(from[l.to]!.name), toText: say(l.to, l.toLine, from) });
   const strongest = (links: Link[]) => [...links].sort((a, b) => ix.weight[b.theme]! - ix.weight[a.theme]!);
+  /** Passer d'un objet du build à un unique : l'écart, chiffre par chiffre. */
+  const swap = (from: GameEntry, to: GameEntry): Pick<Loss, 'diff' | 'note'> => {
+    if ([from.en, to.en].includes("Kalandra's Touch")) return { diff: [], note: 'copie l’autre bague : pas de comparaison' };
+    const diff = compareStats(from.stats ?? {}, to.stats ?? {}).map((d) => ({ text: showDiff(d.key, d.diff), sign: d.diff[0] >= 0 ? 1 as const : d.diff[1] <= 0 ? -1 as const : 0 as const }));
+    return { diff, ...(to.varies ? { note: 'cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées' } : {}) };
+  };
   return {
     search(query: string, kind: string): Hits {
       const found = search(query, kind || undefined);
@@ -66,7 +73,7 @@ export function makeGame(data: GameData) {
       const themes = [...new Set(picked.flatMap((a) => a.links.map((l) => l.theme)))].sort((a, b) => ix.weight[b]! - ix.weight[a]!).map((t) => THEMES[t]!.fr);
       return {
         name, stage: stage.title, skills: names(o.skills.map((s) => s.gem)), skill, unknown: o.unknown,
-        idea: { themes, pieces: [{ ...hit(gem), text: all[gem]!.lines.slice(0, 1).map(plain), reasons: [] }, ...picked.map((a) => ({ ...hit(a.entry), text: [], reasons: reasons(a), ...(a.instead.length ? { instead: a.instead.map((x) => ({ name: plain(own[x]!.name), lines: own[x]!.lines.map(plain), only: lost(o, skill, x).map((f) => ({ theme: THEMES[f.theme]!.fr, want: names(f.want) })) })) } : {}) }))] },
+        idea: { themes, pieces: [{ ...hit(gem), text: all[gem]!.lines.slice(0, 1).map(plain), reasons: [] }, ...picked.map((a) => ({ ...hit(a.entry), text: [], reasons: reasons(a), ...(a.instead.length ? { instead: a.instead.map((x) => ({ ...swap(own[x]!, all[a.entry]!), name: plain(own[x]!.name), grants: names(o.grants.get(x) ?? []), lines: own[x]!.lines.map(plain), only: lost(o, skill, x).map((f) => ({ theme: THEMES[f.theme]!.fr, want: names(f.want) })) })) } : {}) }))] },
         around: list.filter((a) => { const e = all[a.entry]!, k = e.ascendancy ? 'ascendancy' : e.kind; return (count[k] = (count[k] ?? 0) + 1) <= 8; }).map((a) => ({ ...hit(a.entry), why: reasons(a)[0]! })),
         flows: flows(o, skill).map((f) => ({ theme: THEMES[f.theme]!.fr, give: names(f.give), want: names(f.want) })),
       };

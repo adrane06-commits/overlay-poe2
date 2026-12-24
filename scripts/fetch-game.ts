@@ -4,6 +4,7 @@
 // et la liste des gemmes et passifs réellement en jeu (RePoE exporte aussi ce qui n'est pas sorti).
 import { readFile, writeFile } from 'node:fs/promises';
 import { plain, readRoles, skillThemes, weaponsIn, slotOf } from '../src/engine/synergy.ts';
+import { itemStats } from '../src/engine/itemstats.ts';
 import type { GameEntry } from '../src/engine/types.ts';
 
 const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // repoe-fork/poe2, 24/12/2026 (« Export 1.0.1.2.2 »)
@@ -206,14 +207,19 @@ for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.
   const count: Record<string, string[]> = { version: [], variant: [] };
   for (const l of rest) { const m = l.match(/^(Version|Variant): (.*)$/); if (m) count[m[1]!.toLowerCase()]!.push(m[2]!); }
   const alive = (kind: string, ids: string[]) => ids.some((n) => kind === 'version' ? Number(n) === count.version!.length : !/\bPre \d/.test(count.variant![Number(n) - 1] ?? ''));
-  const body: string[] = [];
+  const body: string[] = [], fixed: string[] = []; // fixed : lignes de tous les exemplaires, quelle que soit la variante
+  const variants = count.variant!.map((_v, i) => String(i + 1)).filter((n) => alive('variant', [n]));
   let base = ''; // sur sa propre ligne, parfois propre à une version
   for (const l of rest) {
     if (/^(?:Version|Variant|League|Source|Implicits|LevelReq|Limited to|Sockets|Radius|Selected|Has Alt|Base Type Id|Crafted|Allow|Requires|Item Level|Quality)\b[^:]*:/.test(l) || /^Requires /.test(l)) continue;
     if ([...l.matchAll(/\{(version|variant):([\d,]+)\}/g)].some((m) => !alive(m[1]!, m[2]!.split(',')))) continue;
     const t = l.replace(/\{[^}]*\}/g, '').trim();
     if (baseNames.has(t)) base ||= t;
-    else if (t) body.push(t);
+    else if (t) {
+      body.push(t);
+      const only = l.match(/\{variant:([\d,]+)\}/)?.[1]?.split(',');
+      if (!only || variants.every((n) => only.includes(n))) fixed.push(t);
+    }
   }
   const pairs: Pair[] = [];
   for (let i = 0; i < body.length;) {
@@ -232,10 +238,11 @@ for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.
   if (pairs.length > 30) pairs.splice(12, Infinity, [`… and ${pairs.length - 12} other possible lines`, `… et ${pairs.length - 12} autres lignes possibles`]);
   // la classe vient de la base : RePoE range les uniques sous « Mace » ou « Shield », sans dire à une ou deux mains
   const keys = Object.keys(bases).filter((k) => bases[k].name === base), baseKey = keys.find((k) => bases[k].release_state === 'released') ?? keys[0], cls: string = baseKey ? bases[baseKey].item_class : info.cls;
+  const stats = itemStats(fixed, slotOf(cls) === 'Arme');
   if (!baseKey) console.log(`base inconnue : ${en} (${base})`);
   add({
     kind: 'unique', name: info.fr || en!, en: en!, sub: `Unique · ${baseKey ? basesFr[baseKey].name : base} · ${className(cls)}`, pairs, slot: slotOf(cls), cls,
-    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}),
+    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}),
   }, true);
 }
 console.log(`uniques : ${uniqueSeen.size}, ${found} lignes retrouvées dans les textes du jeu, ${lost} gardées en anglais ; sans texte : ${[...uniqueInfo.keys()].filter((n) => !uniqueSeen.has(n)).length}`);
