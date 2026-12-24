@@ -9,7 +9,8 @@ import { BIG, bigIconList, buildIcons, cellSize, iconList, iconName, iconsKey, M
 const windows = process.platform === 'win32', csharp = windows || spawnSync('mcs', ['--version']).status === 0;
 /** Exécute `body` (C#, qui renvoie un texte JSON ; `dir` : le dossier) avec le comparateur. */
 function run(dir: string, body: string) {
-  const code = `${MATCHER}\npublic static class Program {\n  static byte[] Px(string n) { return File.ReadAllBytes(Path.Combine(dir, n + ".bin")); }\n  static string dir;\n  public static string Run(string d) { dir = d; ${body} }\n  public static void Main(string[] a) { Console.Write(Run(a[0])); }\n}`;
+  const code = `${MATCHER}\npublic static class Program {\n  static byte[] Px(string n) { return File.ReadAllBytes(Path.Combine(dir, n + ".bin")); }\n  static string dir;\n  public static string Run(string d) { dir = d; ${body} }\n  public static void Main(string[] a) { Console.Write(Run(a[0])); Console.Out.Flush(); System.Diagnostics.Process.GetCurrentProcess().Kill(); }\n}`;
+  // Kill (Mono seulement, PowerShell n'appelle pas Main) : résultat écrit, Mono 6.8 reste parfois bloqué en se fermant (1 fois sur 60 environ, 24/12/2026)
   if (windows) {
     writeFileSync(join(dir, 't.ps1'), `﻿Add-Type -TypeDefinition @'\n${code}\n'@\n[Program]::Run($PSScriptRoot)`);
   } else {
