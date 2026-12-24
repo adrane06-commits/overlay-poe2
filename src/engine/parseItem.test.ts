@@ -285,6 +285,62 @@ describe('mods « de Sang » de la ligue de la 1.0 (Fioles de sang)', () => {
   });
 });
 
+// Relecture du 24/12/2026 : textes français des fichiers du jeu 1.0.0.5.3 (RePoE), pas encore vus sur ces objets réels.
+describe('lecture, données 1.0', () => {
+  const d10 = loadPatch('1.0.0');
+  const rare = (base: string, ...mods: string[]) => ['Rareté: Rare', 'Nom Test', base, '--------', "Niveau de l'objet: 80", '--------', ...mods].join('\n');
+  const frName = (en: string) => Object.keys(fr.bases).find((k) => fr.bases[k] === en)!;
+
+  it('bâtons et baguettes d’un élément : mod ordinaire « Profané » retrouvé (leurs mods ordinaires portent l’id « Staves/ », « Wands/ »)', () => {
+    for (const c of d10.classes.filter((x) => /^(Staves|Wands)_/.test(x.id))) {
+      const [id, line] = c.id.startsWith('Staves') ? ['Staves/Intelligence', "+31(31-33) d'Intelligence"] : ['Wands/WandMoreSpellDamage', '24(24-26)% more Spell Damage'];
+      const mod = d10.mods.get(id)!, tier = mod.tiers.findIndex((t) => t.ranges[0]![0] === (id.startsWith('Staves') ? 31 : 24));
+      const base = frName(c.bases.find(frName)!);
+      const item = parseItem(rare(base, `{ Profané ${mod.type === 'prefix' ? 'Préfixe' : 'Suffixe'} : « Test » (Palier : ${mod.tiers.length - tier}) }`, line), d10, fr);
+      expect(item, c.id).toMatchObject({ classId: c.id, modIds: [id], desecrated: [id], warnings: [] });
+    }
+  });
+
+  it('mod de rune posé par une orbe (sans « Profané ») : lu, car la rune l’ajoute aussi aux tirages', () => {
+    const plain = fixture('bottes-profanees.txt').replace('{ Profané Suffixe', '{ Suffixe');
+    const item = parseItem(plain, d10, fr);
+    expect(item.modIds).toContain('Boots_dex_int/Rune_chronomancy_ChargeChanceToNotConsume');
+    expect(item.desecrated).toEqual([]);
+  });
+
+  it('toute base de craft qui a un nom français dans le jeu est reconnue', () => {
+    const missing = [...new Set(d10.classes.flatMap((c) => c.bases))].filter((b) => !frName(b));
+    // sans nom français, ou même nom qu'une autre base de la même classe (« Arc de protecteur »), ou dans deux classes (Energy Blade)
+    expect(missing.sort()).toEqual(['Chain Vestments', 'Energy Blade', 'Fine Bracers', 'Flanged Mace', 'Primordial Blade', 'Protector Bow', 'Runeforged Fine Bracers', 'Taut Crossbow', 'Temporal Blade']);
+    expect(parseItem(rare('Gantelets antiques', '{ Préfixe : « Test » (Palier : 1) }', `+${d10.mods.get('Gloves_str_dex/IncreasedLife')!.tiers.at(-1)!.ranges[0]!.join('(').replace('(', `(${d10.mods.get('Gloves_str_dex/IncreasedLife')!.tiers.at(-1)!.ranges[0]![0]}-`)}) de Vie maximale`), d10, fr).classId).toBe('Gloves_str_dex');
+  });
+
+  it('noms d’Exiled Exchange 2 avec une espace en trop : reconnus (arc runeforgé, noyaux d’âme)', () => {
+    expect(Object.keys(fr.bases).filter((k) => k !== k.replace(/\s+/g, ' ').trim())).toEqual([]);
+    expect(fr.bases['Arc de protecteur runeforgé']).toBe('Runeforged Warden Bow');
+    expect(parseStack("Classe d'objet: Augmentation\nRareté: Objet monétaire\nNoyau d'âme de Tacati de l'Affliction\n--------\nTaille de l'ensemble: 3/10", fr)).toMatchObject({ en: "Tacati's Soul Core of Affliction", count: 3 });
+  });
+
+  it('« un Carreau supplémentaire » : la valeur 1 est dans la phrase, pas un écart avec nos données', () => {
+    expect(parseItem(rare(frName('Bombard Crossbow'), '{ Suffixe : « Test » (Palier : 2) }', 'Charge un Carreau supplémentaire'), d10, fr)).toMatchObject({ modIds: ['Crossbows/AdditionalAmmo'], warnings: [] });
+  });
+
+  it('un mod dont la phrase tient sur deux lignes', () => {
+    const foci = d10.classes.find((c) => c.id === 'Foci')!, id = 'Foci/Desecrated_ChanceToGainAnAdditionalInfusion', side = d10.mods.get(id)!.type === 'prefix' ? 'Préfixe' : 'Suffixe';
+    expect(parseItem(rare(frName(foci.bases.find(frName)!), `{ Profané ${side} : « Test » (Palier : 1) }`,
+      'Lorsque vous collectez une Infusion élémentaire, vous avez 15(15-25)% de chances de gagner une', 'Infusion élémentaire supplémentaire du même type'), d10, fr)).toMatchObject({ modIds: [id], warnings: [] });
+  });
+
+  it('Rareté des Objets : affichée comme le jeu l’écrit (« cédés »), pareil pour l’orbe et l’essence', () => {
+    const label = labeler(fr, d10);
+    for (const id of ['Boots_dex/ItemFoundRarityIncrease', 'Boots_dex/Essence_ItemFoundRarityIncrease']) expect(label(d10.mods.get(id)!)).toBe("#% d'Augmentation de la Rareté des Objets cédés");
+  });
+
+  it('objet magique non identifié : message clair', () => {
+    expect(() => parseItem("Rareté: Magique\nCeinture lourde\n--------\nNiveau de l'objet: 75\n--------\nNon identifié", d10, fr)).toThrow(/non identifié/);
+  });
+});
+
 describe('pile d’objets monétaires', () => {
   it('orbe réelle copiée en jeu (22/12/2026)', () => {
     expect(parseStack(fixture('orbe-exalte.txt'), fr)).toEqual({ name: 'Orbe exalté', en: 'Exalted Orb', count: 436 });

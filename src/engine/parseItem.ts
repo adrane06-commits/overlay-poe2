@@ -126,7 +126,7 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
   if (!rarity) throw new Error(`rareté inconnue : ${lines[r]}`);
   if (rarity === 'unique') throw new Error('objet unique : ses mods sont fixes, rien à calculer');
   // un rare non identifié n'a pas de nom : la ligne après la base est déjà le séparateur
-  if (rarity === 'rare' && lines[r + 2] === '--------') throw new Error('objet non identifié : ses mods sont cachés, rien à calculer');
+  if (lines.includes('Non identifié') || (rarity === 'rare' && lines[r + 2] === '--------')) throw new Error('objet non identifié : ses mods sont cachés, rien à calculer');
 
   const ilvlLine = lines.find((l) => ILVL.test(l));
   if (!ilvlLine) throw new Error("niveau de l'objet introuvable");
@@ -173,11 +173,18 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
     // Valeurs lues (« 20(18-22) », ou « 15 » pour une valeur fixe) et leur plage. Si le texte n'est pas reconnu avec tous les
     // nombres remplacés, seuls ceux qui ont une plage sont des valeurs (« conserver 40% de Gloire » : 40 fait partie du texte).
     const read: { text: string; range: number[] }[] = [];
-    const ids = p.lines.map((l) => {
+    // « + » gardé en milieu de texte par 8 textes d'EE2 (« ont +# Charges d'utilisation »)
+    const stat = (t: string) => lang.stats[t] ?? data.leagueStats?.[t];
+    const whole = (l: string) => stat(l.replace(VALUE, '#')) ?? stat(l.replace(VALUE, (v) => (v.startsWith('+') ? '+#' : '#')));
+    // une phrase du jeu peut tenir sur deux lignes (« …de chances de gagner une » / « Infusion élémentaire supplémentaire… »)
+    const phrases: string[] = [];
+    for (let i = 0; i < p.lines.length; i++) {
+      const two = `${p.lines[i]}\n${p.lines[i + 1]}`;
+      phrases.push(i + 1 < p.lines.length && !whole(p.lines[i]!) && whole(two) ? (i++, two) : p.lines[i]!);
+    }
+    const ids = phrases.map((l) => {
       let values = [...l.matchAll(VALUE)];
-      // « + » gardé en milieu de texte par 8 textes d'EE2 (« ont +# Charges d'utilisation »)
-      const stat = (t: string) => lang.stats[t] ?? data.leagueStats?.[t];
-      let found = stat(l.replace(VALUE, '#')) ?? stat(l.replace(VALUE, (v) => (v.startsWith('+') ? '+#' : '#')));
+      let found = whole(l);
       if (!found) {
         values = values.filter((v) => v[1] !== undefined);
         found = stat(l.replace(VALUE, (v, low) => (low === undefined ? v : '#')));
@@ -193,6 +200,8 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
       if (!tier) return undefined;
       // palier sans plage (mods profanés « +1 to Level of all Skills ») : la valeur est écrite dans le texte anglais
       if (!tier.ranges.length) return read.map((v) => v.text).join() === (m.text.match(/\d+(?:\.\d+)?/g) ?? []).join() ? [] : undefined;
+      // « Charge un Carreau supplémentaire » : la valeur 1 est dans la phrase
+      if (!read.length && tier.ranges.length === 1 && tier.ranges[0]![0]! <= 1 && tier.ranges[0]![1]! >= 1) return ['1'];
       const left = [...read];
       const vals = tier.ranges.map(([a, b]) => {
         // nos données gardent « reduced » en négatif (-25 à -23), le jeu l'affiche en positif (« 24(23-25)% de Réduction »)
@@ -204,13 +213,16 @@ export function parseItem(text: string, data: PatchData, lang: Lang): ParsedItem
     // Sans palier (mod propre à une essence : « of the Essence », sans « Tier », dans les exemples d'EE2) : le palier aux plages du jeu.
     const tierOf = (m: Mod) => (p.tier ? m.tiers[m.tiers.length - p.tier] : m.tiers.length === 1 ? m.tiers[0] : m.tiers.find((t) => match(m, t)));
     const own = (sources: Mod['source'][]) => [...data.mods.values()].filter((m) => m.id.startsWith(`${cls.id}/`) && m.type === p.side && sources.includes(m.source));
+    // Mods ordinaires : la liste de la classe, pas l'id (ceux des bâtons d'un élément portent l'id « Staves/ »).
+    const normal = cls.pools.normal[p.side === 'prefix' ? 'prefixes' : 'suffixes'].map((id) => data.mods.get(id)!);
     // Profané : un mod normal, un mod profané de la classe, ou un mod permis par une rune (hors des tirages des orbes).
     const candidates = !p.tier ? own(['essence', 'perfect_essence'])
-      : p.desecrated ? own(['normal', 'desecrated'])
-      : cls.pools.normal[p.side === 'prefix' ? 'prefixes' : 'suffixes'].map((id) => data.mods.get(id)!);
+      : p.desecrated ? [...new Set([...normal, ...own(['normal', 'desecrated'])])]
+      : normal;
     // le mod du bon côté qui porte toutes ces stats ; à égalité, celui qui en porte le moins (mod simple > hybride)
     const carrying = (ms: Mod[]) => ms.filter((m) => ids.every((alts) => alts.some((i) => statsOf(m).has(i)))).sort((a, b) => statsOf(a).size - statsOf(b).size);
     let sized = carrying(candidates);
+    if (!sized.length && p.tier) sized = carrying(own(['normal'])); // mod d'une rune sertie, posé par une orbe (R18)
     // mod « de Sang » (Fiole de sang, ligue de la 1.0) : hors des tirages, essayé en dernier
     if (!sized.length) sized = carrying(own(['conquerors']));
     if (sized.length === 0) throw new Error(`mod introuvable dans ${cls.id} : « ${p.name} »`);

@@ -39,6 +39,7 @@ const uniques: Record<string, string> = {};
 type Icon = { icon: string; w: number; h: number };
 const icons: { bases: Record<string, Icon>; uniques: Record<string, Icon> } = { bases: {}, uniques: {} };
 for (const x of await ndjson('items.ndjson')) {
+  x.name = x.name?.replace(/\s+/g, ' ').trim(); // 27 noms d'EE2 finissent par une espace (« Noyau d'âme de Tacati… ») : jamais retrouvés sinon
   if (x.namespace === 'ITEM') bases[x.name] = x.refName;
   if (x.namespace === 'GEM') gems[x.refName] = x.name;
   if (x.namespace === 'UNIQUE') uniques[x.refName] = x.name;
@@ -159,6 +160,8 @@ const LEGACY: Record<string, string> = {
   Gold: 'Or', Jade: 'Jade', Ruby: 'Rubis', Topaz: 'Topaze', Basalt: 'Basalte', Silver: 'Argent', Bismuth: 'Bismuth', Diamond: 'Diamant',
   Granite: 'Granite', Sulphur: 'Soufre', Amethyst: 'Améthyste', Sapphire: 'Saphir', Stibnite: 'Stibnite', Quicksilver: 'Vif-argent',
 };
+// Plusieurs stats partagent ce texte anglais ; à ce rang, EE2 donne celui des cartes (« trouvés »). Le jeu écrit « cédés » sur l'équipement.
+en['#% increased Rarity of Items found'] = "#% d'Augmentation de la Rareté des Objets cédés";
 let fixed = 0;
 for (const k of Object.keys(en)) {
   if (craftable.has(k)) continue;
@@ -177,8 +180,21 @@ for (const k of Object.keys(en)) {
   if (fr && fr !== en[k]) { en[k] = fr; fixed++; }
 }
 console.log(`fr.json : ${fixed} textes corrigés d'après les fichiers du jeu`);
+// Bases de craft sans nom français dans EE2 : celui des fichiers du jeu. Un nom déjà pris par une autre base (« Arc de protecteur »)
+// reste à celle d'EE2 : toutes ces paires sont de la même classe, donc les mêmes mods.
+const [basesEn, basesFr] = [await repoe('base_items.json'), await repoe('French/base_items.json')];
+const craftList = (JSON.parse(await readFile(new URL('base_items.json', dir), 'utf8')).items as { bases: string[] }[]).flatMap((c) => c.bases);
+const craftBases = new Set(craftList.filter((b) => craftList.indexOf(b) === craftList.lastIndexOf(b))); // « Energy Blade » : dans deux classes, on ne saurait pas laquelle lire
+let basesAdded = 0;
+for (const [id, b] of Object.entries(basesEn)) {
+  const name = basesFr[id]?.name?.replace(/\s+/g, ' ').trim();
+  if (b.release_state !== 'released' || !craftBases.has(b.name) || !name || name === b.name || bases[name] || Object.values(bases).includes(b.name)) continue;
+  bases[name] = b.name;
+  basesAdded++;
+}
+console.log(`fr.json : ${basesAdded} noms de bases ajoutés d'après les fichiers du jeu`);
 const frFile = new URL('fr.json', langDir);
-await writeFile(frFile, JSON.stringify({ ...JSON.parse(await readFile(frFile, 'utf8')), gems, en }));
+await writeFile(frFile, JSON.stringify({ ...JSON.parse(await readFile(frFile, 'utf8')), bases, gems, en }));
 console.log(`fr.json : ${Object.keys(en).length} textes anglais traduits`);
 console.log(`stats_by_text.json : ${Object.keys(byText).length} textes de mods profanés ou d'essence reliés sur ${texts.size}`);
 
@@ -186,7 +202,7 @@ console.log(`stats_by_text.json : ${Object.keys(byText).length} textes de mods p
 // repris de RePoE (export des fichiers du jeu). Bases limitées à celles que le client français peut afficher.
 const known = new Set(Object.values(bases));
 const corrBases: Record<string, { cls: string; tags: string[] }> = {};
-const repoeBases = Object.values(await repoe('base_items.json'));
+const repoeBases = Object.values(basesEn);
 for (const b of repoeBases) {
   if (b.domain === 'item' && b.release_state === 'released' && known.has(b.name)) corrBases[b.name] ??= { cls: b.item_class, tags: b.tags };
 }
