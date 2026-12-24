@@ -14,7 +14,7 @@
     "dist": "electron-vite build && electron-builder --win --publish never && node -e \"require('fs').rmSync('release/win-unpacked',{recursive:true,force:true})\"",
     "fetch-data": "node scripts/fetch-data.ts",
     "check-data": "node scripts/check-repoe.ts",
-    "test": "vitest run src",
+    "test": "vitest run --dir src",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
