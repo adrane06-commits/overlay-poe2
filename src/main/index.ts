@@ -11,7 +11,8 @@ import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, par
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
-import { gemLevel, iconTags, menuOpen, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
+import { gemLevel, iconTags, menuOpen, onlyBest, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
+import { priceLabel } from '../engine/prices.ts';
 import { TRADE_URL, tradeQuery } from '../engine/trade.ts';
 import { listingLines, tooltipReader } from '../engine/tooltip.ts';
 import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
@@ -22,7 +23,7 @@ import { collector } from './collect.ts';
 import { foregroundTitle, foregroundWindow, stopForeground, windowOpen } from './foreground.ts';
 import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
 import { bigIconList, buildBigIcons, buildIcons, cellSize, iconList, iconName, type BigIcon, type IconName } from './icons.ts';
-import { type Asked, type Market, accountSales, exchangeReady, isAccount, findSimilar, marketWait, patient, searchExchange, searchMarket, tradeStatic, typicalPrice } from './market.ts';
+import { type Asked, type Market, accountSales, eachItem, exchangeReady, isAccount, findSimilar, marketWait, patient, searchExchange, searchMarket, tradeStatic, typicalPrice } from './market.ts';
 import { fetchPrices } from './ninja.ts';
 import { tagWindow } from './tagwindow.ts';
 import electronUpdater from 'electron-updater';
@@ -177,7 +178,7 @@ else app.whenReady().then(async () => {
   // Ce que poe.ninja ne cote pas (matériaux de forge, sceaux…) : image et annonces du site d'échange, si le joueur l'a activé. Le prix d'un objet
   // n'est demandé que s'il est vu à l'écran, un à la fois, dans les limites du site, puis gardé 2 h.
   const tradeIds = new Map<string, string>(), asks = new Map<string, { at: number; asked: Asked | null }>();
-  const seenMissing = new Set<string>();
+  const seenMissing = new Set<string>(), ASK_AGAIN = 2 * 3600_000;
   let stock: Awaited<ReturnType<typeof tradeStatic>> | null = null, asking = false;
   const addMissing = async (p: NonNullable<typeof prices>) => {
     if (!settings.market) return;
@@ -191,7 +192,7 @@ else app.whenReady().then(async () => {
     }
   };
   const askMissing = async () => {
-    const p = prices, name = [...seenMissing].find((n) => tradeIds.has(n) && Date.now() - (asks.get(n)?.at ?? 0) > 2 * 60 * 60 * 1000);
+    const p = prices, name = [...seenMissing].find((n) => tradeIds.has(n) && Date.now() - (asks.get(n)?.at ?? 0) > ASK_AGAIN);
     if (!p || !name || asking || !settings.market || !inGame || !exchangeReady()) return;
     asking = true;
     try {
@@ -199,7 +200,7 @@ else app.whenReady().then(async () => {
       asks.set(name, { at: Date.now(), asked });
       if (asked && prices) prices.items[name] = { div: asked.low, volume: 0 };
       seenMissing.delete(name);
-    } catch (e) { console.error((e as Error).message); asks.set(name, { at: Date.now() - 119 * 60 * 1000, asked: asks.get(name)?.asked ?? null }); } // nouvel essai dans une minute
+    } catch (e) { console.error((e as Error).message); asks.set(name, { at: Date.now() - ASK_AGAIN + 60_000, asked: asks.get(name)?.asked ?? null }); } // nouvel essai dans une minute
     asking = false;
   };
   setInterval(() => void askMissing(), 11_000); // le site accepte 30 demandes en 5 minutes
@@ -254,10 +255,7 @@ else app.whenReady().then(async () => {
   let hoverError = '';
   let pressed: { x: number; y: number; id: number; t: number } | null = null; // dernier appui, tant que l'objet copié n'est pas arrivé
   let copiedAt: { x: number; y: number; id: number } | null = null; // où était la souris quand la touche a copié l'objet
-  const priceText = (t: PriceTag) => {
-    const p = prices!, v = t.div >= 1 ? t.div : t.div * p.exPerDiv;
-    return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} ${t.div >= 1 ? 'div' : 'ex'}${t.unsure ? ' ?' : ''}`;
-  };
+  const priceText = (t: PriceTag) => `${priceLabel(t.div, prices!.exPerDiv)}${t.unsure ? ' ?' : ''}`;
   // « 2 à 3 ex » : l'unité une seule fois, pour tenir sur la case
   const span = (a: string, b: string) => `${a.replace(/ (ex|div)$/, (u) => (b.includes(u) ? '' : u))} à ${b}`;
   const tags = tagWindow(priceText);
@@ -362,7 +360,7 @@ else app.whenReady().then(async () => {
   // cases recouvertes depuis le début de la lecture en cours : elle les montre encore, leur prix ne doit pas revenir
   let covered: { x: number; y: number; at: number }[] = [];
   const isCovered = (t: PriceTag, since: number) => !!t.onItem && covered.some((c) => c.at >= since && Math.abs(c.x - t.line.x) < 3 && Math.abs(c.y - t.line.y) < 3);
-  let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, readAt = 0, inGame = false, inMenu = false;
+  let mouse = { x: 0, y: 0 }, read = { x: 0, y: 0 }, asked = 0, askedHeight = 1440, readAt = 0, inGame = false, inMenu = false;
   const watchScreen = async () => {
     const off = settings.hover === false || !!hoverError;
     if (!prices || (off && !pinned)) return hideTags();
@@ -385,10 +383,11 @@ else app.whenReady().then(async () => {
     if (reader?.dead() && Date.now() - asked > 30_000) reader = null; // lecteur arrêté : relancé
     reader ??= startScreenReader((lines, seen) => {
       if (!inGame || !prices || settings.hover === false) return hideTags();
-      inMenu = menuOpen(lines, seen.icons.length + seen.uniques.length, (askedModels?.cell ?? 70) * 1440 / 70);
+      inMenu = menuOpen(lines, seen.icons.length + seen.uniques.length, askedHeight, seen.top);
       if (!inMenu) return hideTags(); // sur la carte : rien
       const b = win.isVisible() ? screen.dipToScreenRect(win, win.getBounds()) : null; // pas les noms écrits dans notre propre panneau
       const m = askedModels; // ceux de cette lecture : la liste a pu changer depuis
+      const h = askedHeight, cell = m?.cell ?? cellSize(h); // images pas encore prêtes : l'échelle vient de l'écran
       const objects = m ? iconTags([
         ...seen.icons.flatMap(([n, x, y, bars, side, ...alt]) => {
           let name = iconName(m.names[n!], bars!);
@@ -397,17 +396,19 @@ else app.whenReady().then(async () => {
         }),
         ...seen.uniques.flatMap(([n, x, y, w, h]) => { const u = m.uniques[n]; return u?.name ? [{ name: u.name, x, y, w, h, unsure: u.unsure }] : []; }),
       ], m.cell, prices, (n) => seenMissing.add(n)) : [];
-      const all = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, m?.cell, (n) => seenMissing.add(n))].map((t) => {
+      const all = [...objects, ...seen.pins.flatMap((id) => (kept.has(id) && !(pinned && kept.get(id)!.line.x === pinned.line.x && kept.get(id)!.line.y === pinned.line.y) ? [kept.get(id)!] : [])), ...priceTags(lines.filter((l) => !b || l.x + l.w < b.x || l.x > b.x + b.width || l.y + l.h < b.y || l.y > b.y + b.height), names, prices, cell, (n) => seenMissing.add(n))].map((t) => {
         if (t.name.startsWith('rare:')) return { ...t, text: rares.get(t.name.slice(5))?.text, unsure: false };
         if (t.high) return { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: t.high })) };
-        const asked = asks.get(t.name)?.asked; // demandes très écartées : la fourchette, pas un chiffre faux
+        const ask = asks.get(t.name), asked = ask?.asked;
+        if (ask && Date.now() - ask.at > ASK_AGAIN) seenMissing.add(t.name); // prix demandé trop vieux, objet vu : redemandé, l'ancien reste en attendant
+        // demandes très écartées : la fourchette, pas un chiffre faux
         return asked && !t.text && asked.mid > asked.low * 1.5 ? { ...t, text: span(priceText({ ...t, unsure: false }), priceText({ ...t, div: asked.mid * t.count })) } : t;
       });
-      const tip = tipTag(lines, seen.zone, (m?.cell ?? 70) * 1440 / 70);
+      const tip = tipTag(lines, seen.zone, h);
       if (tip && !all.some((t) => Math.abs(t.line.y - tip.line.y) < 50 && Math.abs(t.line.x - tip.line.x) < 300 && !t.onItem)) all.push(tip); // un prix déjà connu (F2) passe avant
-      const h = (m?.cell ?? 70) * 1440 / 70, heads = all.filter((t) => !t.onItem && t.line.t === t.line.t.toUpperCase()).map((t) => t.line); // noms en capitales : info-bulles
+      const heads = all.filter((t) => !t.onItem && t.line.t === t.line.t.toUpperCase()).map((t) => t.line); // noms en capitales : info-bulles
       if (tipSpot) heads.push(tipSpot.title);
-      const next = uncovered(all, heads, lines, h), s = steady(uncovered(fresh, heads, lines, h), next, lines);
+      const next = onlyBest(uncovered(all, heads, lines, h)), s = steady(uncovered(fresh, heads, lines, h), next, lines);
       fresh = next.filter((t) => !isCovered(t, readAt));
       scanned = s.tags.filter((t) => !isCovered(t, readAt));
       covered = [];
@@ -422,7 +423,7 @@ else app.whenReady().then(async () => {
       draw();
     });
     const using = models;
-    if (reader.ask(at.x, at.y, using ? { ...using, zone: tipSpot?.zone } : undefined)) { asked = readAt = Date.now(); read = p; askedModels = using; }
+    if (reader.ask(at.x, at.y, using ? { ...using, zone: tipSpot?.zone } : undefined)) { asked = readAt = Date.now(); read = p; askedModels = using; askedHeight = display.size.height * display.scaleFactor; }
   };
   setInterval(() => void watchScreen(), 100);
   // Réserve d'annonces (collect.ts) : seulement là où le fichier existe, annonces activées, jeu fermé, et aucune autre recherche en cours.
@@ -438,6 +439,7 @@ else app.whenReady().then(async () => {
     if ((key !== 'hover' && key !== 'market' && key !== 'collect') || typeof on !== 'boolean') return;
     settings[key] = on;
     save();
+    if (key === 'market' && !on) queue.clear(); // sinon ces recherches jamais faites bloqueraient la réserve
     sendPrefs();
     if (key === 'market' && on && prices) { const p = { ...prices }; void addMissing(p).then(() => { prices = p; names = pricedNames(p, lang); for (const [k, r] of rares) names.set(k, r.id); }); }
   });
@@ -464,11 +466,11 @@ else app.whenReady().then(async () => {
     return { tag, text: `${low === middle ? `≈ ${low}` : `${low} à ${middle}`}${r.mods ? ` · ${r.min}/${r.mods} mods` : ''}` };
   };
   /** Retenu pour l'info-bulle de ce rare. */
-  const keepRare = (title: string, text: string, div: number, p: NonNullable<typeof prices>) => {
+  const keepRare = (title: string, text: string, div: number) => {
     const rare = { id: `rare:${title}`, text, price: { div, volume: 1 } };
     rares.set(title, rare);
     names.set(title, rare.id);
-    p.items[rare.id] = rare.price;
+    if (prices) prices.items[rare.id] = rare.price; // la liste en cours : elle a pu être remplacée pendant la recherche
   };
 
   // Prix de tous les objets que le joueur a mis en vente (sa demande, 23/12/2026) : un appui, son nom de compte (écrit par lui dans Réglages)
@@ -486,17 +488,19 @@ else app.whenReady().then(async () => {
     sendSales();
     try {
       const found = await accountSales(account, league, pause);
-      sales = { busy: true, total: found.total, list: found.sales.map(({ query: _q, rare: _r, ...s }) => s) };
+      const list: typeof sales.list = stop() ? [] : found.sales.map(({ query: _q, rare: _r, ...s }) => s); // gardée ici : effacer son compte remplace sales
+      if (!stop()) sales = { busy: true, total: found.total, list };
       sendSales();
-      for (const [k, s] of found.sales.entries()) {
-        if (stop()) break;
+      const error = await eachItem(found.sales, stop, async (s, k) => {
         const cached = markets.has(JSON.stringify([s.query, undefined]));
         const range = rangeOf(await patient(pause, () => marketFor(s.query, league)), prices!);
-        sales.list[k]!.text = range?.text ?? null;
-        if (range && s.rare) keepRare(titleKey(s.name, s.base), range.text, range.tag.div, prices!);
+        if (stop()) return;
+        list[k]!.text = range?.text ?? null;
+        if (range && s.rare) keepRare(titleKey(s.name, s.base), range.text, range.tag.div);
         sendSales();
         if (!cached) await new Promise((r) => setTimeout(r, found.sales.length > 12 ? 12_000 : 3000)); // garde quelques recherches pour F2
-      }
+      }, (_s, k) => { list[k]!.text = 'recherche ratée'; sendSales(); });
+      if (error && !stop()) sales.error = error;
     } catch (e) { sales.error = (e as Error).message; }
     sales.busy = false;
     sendSales();
@@ -505,8 +509,9 @@ else app.whenReady().then(async () => {
   ipcMain.on('account', (_e, name: unknown) => {
     const v = typeof name === 'string' ? name.trim() : '';
     if (v && !isAccount(v)) return sendPrefs();
+    const changed = settings.account !== (v || undefined);
     settings.account = v || undefined;
-    if (!v) sales = { busy: sales.busy, total: 0, list: [] };
+    if (changed) sales = { busy: sales.busy, total: 0, list: [] };
     save();
     markets.clear();
     sendPrefs();
@@ -523,7 +528,7 @@ else app.whenReady().then(async () => {
       if (range) { // posé sur l'équipement et retenu pour son info-bulle
         const { text } = range, tag = { ...range.tag, line: { ...range.tag.line, x: at?.x ?? 0, y: at?.y ?? 0 } };
         const title = titles.get(JSON.stringify(query));
-        if (title) keepRare(title, text, tag.div, p);
+        if (title) keepRare(title, text, tag.div);
         if (at) {
           pinned = { ...tag, text };
           kept.set(at.id, { ...pinned, best: false });

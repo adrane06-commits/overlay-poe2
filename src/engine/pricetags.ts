@@ -107,10 +107,11 @@ export function priceTags(lines: ScreenLine[], names: Map<string, string>, price
 /**
  * Un menu est ouvert (demande du joueur, 23/12/2026 : aucun prix pendant qu'il joue). Manette : barre de boutons tout en bas, absente sur la
  * carte ; souris : titre du menu, ou au moins 3 objets reconnus dans des cases. « RÉSERVE » n'en est pas un : c'est aussi le nom du coffre au sol.
+ * h : hauteur de l'écran du jeu ; top : son haut (pas 0 s'il est placé au-dessus ou au-dessous de l'écran principal).
  */
-export function menuOpen(lines: ScreenLine[], objects: number, h: number): boolean {
-  return objects >= 3 || lines.some((l) => (l.y < h * 0.25 && /^(INVENTAIRE|MARCHEDECHANGE)$/.test(key(l.t))) // plus bas : une réponse proposée par un personnage
-    || (l.y > h * 0.955 && /RAMASSER|SELECTIONNER|EDITERLARECHERCHE|EFFACERLARECHERCHE|CRAFTINGMENU|VERIFICATIONDEPRIX|BFERMER|COLLECTER/.test(key(l.t))));
+export function menuOpen(lines: ScreenLine[], objects: number, h: number, top = 0): boolean {
+  return objects >= 3 || lines.some((l) => (l.y - top < h * 0.25 && /^(INVENTAIRE|MARCHEDECHANGE)$/.test(key(l.t))) // plus bas : une réponse proposée par un personnage
+    || (l.y - top > h * 0.955 && /RAMASSER|SELECTIONNER|EDITERLARECHERCHE|EFFACERLARECHERCHE|CRAFTINGMENU|VERIFICATIONDEPRIX|BFERMER|COLLECTER/.test(key(l.t))));
 }
 
 /** Niveau d'une gemme brute dans l'onglet Gemmes : « NIVEAU : 16 » au-dessus de sa rangée ; null si l'onglet est trié autrement. */
@@ -173,6 +174,12 @@ export function uncovered(tags: PriceTag[], titles: ScreenLine[], lines: ScreenL
     return { x: mid(title) - half - 20 * u, r: mid(title) + half + 20 * u, y: title.y - 15 * u, b: bottom + 15 * u };
   });
   return tags.filter((t) => !t.onItem || !boxes.some((o) => t.line.x < o.r && t.line.x + t.line.w > o.x && t.line.y < o.b && t.line.y + t.line.h > o.y));
+}
+
+/** Une seule étiquette en évidence sur tout l'écran : objets reconnus à l'image et noms lus sont comparés chacun de leur côté avant. div 0 : prix écrit en toutes lettres. */
+export function onlyBest(tags: PriceTag[]): PriceTag[] {
+  const priced = tags.filter((t) => t.div > 0), top = priced.length > 1 ? priced.reduce((a, b) => (b.div > a.div ? b : a)) : null;
+  return tags.map((t) => ({ ...t, best: t === top }));
 }
 
 function markBest(tags: PriceTag[]): PriceTag[] {

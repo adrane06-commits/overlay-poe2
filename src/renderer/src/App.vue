@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { chanceOf, fractureChances, modChances, modWeight, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
 import { fillRanges, rangesOf, type ParsedItem, type Rolled, type Stack, type UniqueItem } from '../../engine/parseItem.ts';
-import { itemCost, stepsCost, type Prices } from '../../engine/prices.ts';
+import { itemCost, priceLabel, stepsCost, type Prices } from '../../engine/prices.ts';
 import { TRADE_URL } from '../../engine/trade.ts';
 import type { Tier } from '../../engine/types.ts';
 import { higherChance, vaalRange, type VaalOutcome } from '../../engine/vaal.ts';
@@ -489,10 +489,7 @@ function omenText(orb: Orb, omen?: Omen) {
   return omen === 'greater' ? ` + omen : ${verb} 2 mods` : ` + omen : ${verb} un ${omen === 'sinistral' ? 'préfixe' : 'suffixe'}`;
 }
 // Prix en divines affiché en exaltées, ou en divines au-delà d'une divine.
-function money(div: number) {
-  const [n, unit] = div >= 1 ? [div, 'div'] : [div * prices.value!.exPerDiv, 'ex'];
-  return `${n.toLocaleString('fr-FR', { maximumFractionDigits: n < 1 ? 2 : n < 10 ? 1 : 0 })} ${unit}`;
-}
+const money = (div: number) => priceLabel(div, prices.value!.exPerDiv);
 const costText = (cost: ReturnType<typeof costOf>) => (cost ? money(cost.div) + (cost.unsure ? ' ?' : '') : 'prix inconnu');
 const crystalText = (omen?: Crystal) => (omen ? ` + omen : retire un ${omen === 'sinistral' ? 'préfixe' : 'suffixe'}` : '');
 const pct = (p: number) => `${(p * 100).toFixed(2).replace('.', ',')}\u00a0%`;

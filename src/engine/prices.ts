@@ -25,6 +25,13 @@ export function stepItems(step: Step): string[] {
   return step.omen ? [orb, `Omen of ${cap(step.omen)} ${OMEN_EN[step.orb]}`] : [orb];
 }
 
+/** Prix en divines, écrit en exaltées en dessous d'une divine. */
+export function priceLabel(div: number, exPerDiv: number): string {
+  const [v, unit] = div >= 1 ? [div, 'div'] : [div * exPerDiv, 'ex'];
+  if (v > 0 && v < 0.01) return `< 0,01 ${unit}`; // « 0 ex » ferait croire qu'il ne vaut rien
+  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} ${unit}`;
+}
+
 /** Prix d'un objet en divines ; null si poe.ninja ne l'a pas. */
 export function itemCost(prices: Prices, name: string): { div: number; unsure: boolean } | null {
   const p = prices.items[name];

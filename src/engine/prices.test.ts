@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepItems, stepsCost, type Prices } from './prices.ts';
+import { priceLabel, stepItems, stepsCost, type Prices } from './prices.ts';
 
 const prices: Prices = {
   league: 'Test', at: 0, exPerDiv: 660, ids: {}, images: {},
@@ -19,6 +19,10 @@ describe('prix poe.ninja', () => {
     expect(stepItems({ kind: 'orb', orb: 'chaos', strength: 'base', omen: 'sinistral' })).toEqual(['Chaos Orb', 'Omen of Sinistral Erasure']);
     expect(stepItems({ kind: 'orb', orb: 'chaos', strength: 'greater', omen: 'whittling' })).toEqual(['Greater Chaos Orb', 'Omen of Whittling']);
     expect(stepItems({ kind: 'essence', name: 'Perfect Essence of the Body', omen: 'dextral' })).toEqual(['Perfect Essence of the Body', 'Omen of Dextral Crystallisation']);
+  });
+
+  it('prix écrit : jamais « 0 ex » pour un objet qui vaut quelque chose', () => {
+    expect([2, 0.5, 0.0015, 0.001 / 660, 0].map((d) => priceLabel(d, 660))).toEqual(['2 div', '330 ex', '0,99 ex', '< 0,01 ex', '0 ex']);
   });
 
   it('coût : somme des prix, null si un prix manque, « peu fiable » si peu d’échanges', () => {

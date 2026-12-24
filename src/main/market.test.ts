@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountSales, askedPrice, cooldown, findSimilar, isAccount, marketWait, readOffers, readSale, searchMarket, totalWait, typicalPrice } from './market.ts';
+import { accountSales, askedPrice, cooldown, eachItem, findSimilar, isAccount, marketWait, readOffers, readSale, searchMarket, totalWait, typicalPrice } from './market.ts';
 
 const limits = (state: string, extra: Record<string, string> = {}) => new Headers({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '5:10:60,30:300:1800', 'x-rate-limit-ip-state': state, ...extra });
 describe('limites du site d\'échange', () => {
@@ -98,6 +98,16 @@ describe('objets mis en vente par le joueur', () => {
     expect(r.sales).toHaveLength(1);
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+  it('un objet refusé par le site n\'arrête pas les suivants ; trois de suite, oui ; arrêt demandé en route', async () => {
+    const run = async (bad: number[], stopAt = 99) => {
+      const seen: number[] = [], failed: number[] = [];
+      const error = await eachItem([0, 1, 2, 3, 4, 5], () => seen.length >= stopAt, async (n) => { seen.push(n); if (bad.includes(n)) throw new Error('refus'); }, (n) => failed.push(n));
+      return [seen, failed, error];
+    };
+    expect(await run([1, 2, 4])).toEqual([[0, 1, 2, 3, 4, 5], [1, 2, 4], undefined]);
+    expect(await run([1, 2, 3])).toEqual([[0, 1, 2, 3], [1, 2, 3], 'refus']);
+    expect(await run([], 2)).toEqual([[0, 1], [], undefined]);
   });
   it('nom de compte', () => {
     expect(['Moi#1234', 'Moi', '#1234', 'a#b#1234', ''].map(isAccount)).toEqual([true, false, false, false, false]);

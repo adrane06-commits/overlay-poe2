@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadLang } from './loadPatch.ts';
-import { gemLevel, iconTags, menuOpen, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey, uncovered } from './pricetags.ts';
+import { gemLevel, iconTags, menuOpen, onlyBest, priceTags, pricedNames, steady, type PriceTag, type ScreenLine, titleKey, uncovered } from './pricetags.ts';
 import type { Prices } from './prices.ts';
 
 const lang = loadLang('fr');
@@ -108,6 +108,10 @@ describe('menu ouvert', () => {
     expect([at('L Editer la recherche', 1397), at('B Fermer', 1397), at('INVENTAIRE', 117), at("MARCHÉ D'ÉCHANGE", 151)].map((l) => menuOpen(l, 0, 1440))).toEqual([true, true, true, true]);
     expect([at('RÉSERVE', 277), at("Marché d'échange", 905), at('Ramasser', 700), at('Orbe royal', 700), []].map((l) => menuOpen(l, 0, 1440))).toEqual([false, false, false, false, false]);
     expect(menuOpen([], 3, 1440)).toBe(true);
+    // écran du jeu placé plus bas ou plus haut qu'un autre : les hauteurs lues partent du haut de l'écran principal
+    expect([1440, -1440].map((top) => menuOpen(at('INVENTAIRE', top + 117), 0, 1440, top))).toEqual([true, true]);
+    expect([1440, -1440].map((top) => menuOpen(at('Ramasser', top + 700), 0, 1440, top))).toEqual([false, false]);
+    expect(menuOpen(at('INVENTAIRE', -1440 + 900), 0, 1440, -1440)).toBe(false);
   });
 });
 describe('onglets Gemmes et Essence', () => {
@@ -136,5 +140,14 @@ describe('info-bulle par-dessus des objets', () => {
     const tags = [tag('sous le texte', 720, 215), tag('sous le bord', 1290, 120), tag('à côté', 1330, 120), tag('plus bas', 960, 400), tag('SERRES', 950, 100, false)];
     expect(uncovered(tags, [title], lines, 1440).map((t) => t.name)).toEqual(['à côté', 'plus bas', 'SERRES']);
     expect(uncovered(tags, [], lines, 1440)).toHaveLength(5);
+  });
+});
+
+describe('le plus cher', () => {
+  const tag = (name: string, div: number, best = false): PriceTag => ({ name, count: 1, div, unsure: false, best, line: line(name) });
+  it('un seul en évidence, même entre objets reconnus à l\'image et noms lus', () => {
+    expect(onlyBest([tag('a', 1), tag('b', 2, true), tag('c', 5, true)]).map((t) => t.best)).toEqual([false, false, true]);
+    expect(onlyBest([tag('a', 1, true)]).map((t) => t.best)).toEqual([false]);
+    expect(onlyBest([tag('lu:x', 0), tag('a', 1, true)]).map((t) => t.best)).toEqual([false, false]); // prix écrit en toutes lettres : pas comparable
   });
 });

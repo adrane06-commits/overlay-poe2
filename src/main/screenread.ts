@@ -142,8 +142,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 
 /** Modèles d'images à chercher : le fichier de buildIcons et le côté d'une case. */
 export interface IconFile { file: string; cell: number; big?: string; zone?: number[] }
-/** Reconnus à l'image : objets d'une case [numéro, x, y, barres, côté, autres numéros à égalité…], uniques [numéro, x, y, largeur, hauteur], objets retenus (leur numéro). zone : l'info-bulle demandée, relue en grand. */
-export interface Seen { icons: number[][]; uniques: [number, number, number, number, number][]; pins: number[]; zone?: ScreenLine[] | null }
+/** Reconnus à l'image : objets d'une case [numéro, x, y, barres, côté, autres numéros à égalité…], uniques [numéro, x, y, largeur, hauteur], objets retenus (leur numéro). zone : l'info-bulle demandée, relue en grand. top : haut de l'écran lu. */
+export interface Seen { icons: number[][]; uniques: [number, number, number, number, number][]; pins: number[]; zone?: ScreenLine[] | null; top: number }
 
 /** Lance le lecteur ; `ask(x, y)` demande une lecture de l'écran où est ce point, `onLines` reçoit les lignes lues et les images reconnues. `onGone` : coins des cases qui viennent d'être recouvertes. `remember` : retient l'objet à cet endroit. */
 export function startScreenReader(onLines: (lines: ScreenLine[], seen: Seen) => void, onMissing: () => void = () => {}, onGone: (cells: [number, number][]) => void = () => {}): { ask: (x: number, y: number, icons?: IconFile) => boolean; remember: (id: number, x: number, y: number) => void; dead: () => boolean; stop: () => void } {
@@ -158,7 +158,7 @@ export function startScreenReader(onLines: (lines: ScreenLine[], seen: Seen) => 
       const line = buf.slice(0, k);
       if (line.startsWith('{"gone"')) { onGone(JSON.parse(line).gone); continue; } // pas une réponse à ask
       busy = false;
-      try { const v = JSON.parse(line); if (v === 'langue') { ps.kill(); onMissing(); return; } const move = ([n, x, y, ...size]: number[]) => [n!, x! + v.x, y! + v.y, ...size]; onLines(v.l, { icons: v.i.map(move), uniques: v.u.map(move), pins: v.k, zone: v.z }); } catch { /* ligne d'erreur : ignorée */ }
+      try { const v = JSON.parse(line); if (v === 'langue') { ps.kill(); onMissing(); return; } const move = ([n, x, y, ...size]: number[]) => [n!, x! + v.x, y! + v.y, ...size]; onLines(v.l, { icons: v.i.map(move), uniques: v.u.map(move), pins: v.k, zone: v.z, top: v.y }); } catch { /* ligne d'erreur : ignorée */ }
     }
   });
   ps.stderr.on('data', (e) => console.error(String(e)));

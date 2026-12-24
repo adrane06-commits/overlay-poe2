@@ -151,6 +151,19 @@ export async function patient<T>(pause: () => Promise<void>, ask: () => Promise<
   }
 }
 
+/** Un objet après l'autre : un refus du site pour l'un (recherche trop compliquée, par exemple) n'arrête pas les suivants. Trois échecs de suite : on arrête, et on rend l'erreur. */
+export async function eachItem<T>(items: T[], stop: () => boolean, one: (item: T, k: number) => Promise<void>, failed: (item: T, k: number) => void): Promise<string | undefined> {
+  let row = 0;
+  for (const [k, item] of items.entries()) {
+    if (stop()) return undefined;
+    try { await one(item, k); row = 0; } catch (e) {
+      failed(item, k);
+      if (++row === 3) return (e as Error).message;
+    }
+  }
+  return undefined;
+}
+
 /** Nom de compte complet, comme sur le site : « Nom#1234 ». */
 export const isAccount = (v: unknown): v is string => typeof v === 'string' && /^[^#\s][^#]{0,40}#\d{4,5}$/.test(v);
 
