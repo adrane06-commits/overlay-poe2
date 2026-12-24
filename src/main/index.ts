@@ -20,6 +20,7 @@ import { enchantsFor, vaalOutcomes } from '../engine/vaal.ts';
 import type { Item, Mod } from '../engine/types.ts';
 import { importBuild, readCapped, readClipboardBuild, readPlannerFiles, stageFiles, writeBuildFiles, writtenFor, type StoredBuild, type Written } from './builds.ts';
 import { writeWhole } from './files.ts';
+import { cleanBuilds, cleanSettings, type Builds, type Settings } from './saved.ts';
 import { collector } from './collect.ts';
 import { foregroundTitle, foregroundWindow, stopForeground, windowOpen } from './foreground.ts';
 import { DEFAULT_HOTKEY, SALES_KEY, hotkeyLabel, onePerPress, usableHotkey } from './hotkey.ts';
@@ -136,8 +137,8 @@ else app.whenReady().then(async () => {
   const settingsFile = join(app.getPath('userData'), 'settings.json');
   // hover : prix au survol (oui par défaut) ; market : annonces du site d'échange dans l'overlay (non tant que le joueur ne l'active pas).
   // buildFiles : fichiers .build écrits par l'overlay dans le dossier du planificateur du jeu, avec leur empreinte.
-  let settings: { hotkey: string; position?: { x: number; y: number }; buildFiles?: Written; hover?: boolean; market?: boolean; collect?: boolean; account?: string } = { hotkey: DEFAULT_HOTKEY };
-  try { settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) }; } catch { /* premier lancement */ }
+  let settings: Settings = { hotkey: DEFAULT_HOTKEY };
+  try { settings = cleanSettings(settings, JSON.parse(readFileSync(settingsFile, 'utf8'))); } catch { /* premier lancement */ }
   if (!usableHotkey(settings.hotkey)) settings.hotkey = DEFAULT_HOTKEY; // choisie avec une version d'avant
   const save = () => writeWhole(settingsFile, JSON.stringify(settings));
   let hotkey = settings.hotkey;
@@ -601,8 +602,8 @@ else app.whenReady().then(async () => {
   // relu à chaque lancement), et leurs fichiers .build dans le dossier du planificateur du jeu (Documents, peut-être sur OneDrive).
   const buildsFile = join(app.getPath('userData'), 'builds.json');
   // fileStages : étape choisie pour chaque fichier .build d'un site (clé « file:<nom> »), ces fichiers n'étant pas gardés ici.
-  let stored: { builds: StoredBuild[]; current?: string; fileStages?: Record<string, number> } = { builds: [] };
-  try { stored = { ...stored, ...JSON.parse(readFileSync(buildsFile, 'utf8')) }; } catch { /* aucun build encore */ }
+  let stored: Builds = { builds: [] };
+  try { stored = cleanBuilds(JSON.parse(readFileSync(buildsFile, 'utf8'))); } catch { /* aucun build encore */ }
   const saveBuilds = () => writeWhole(buildsFile, JSON.stringify(stored));
   const plannerDir = join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'BuildPlanner');
   const writeFiles = (files: Record<string, string>, remove: string[] = []) => {

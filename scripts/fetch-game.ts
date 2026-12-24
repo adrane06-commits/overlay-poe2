@@ -53,7 +53,8 @@ const add = (e: Omit<GameEntry, 'lines'> & { pairs: Pair[] }, roles: boolean) =>
   const { pairs, ...rest } = e, { plainEn, ...t } = text(pairs);
   const r = roles ? readRoles(plainEn).map((x) => { const weapons = rest.kind === 'rune' && runeLine.get(plainEn[x.line]!); const on = rest.kind === 'rune' && runeOn.get(plainEn[x.line]!); return { ...x, ...(weapons ? { weapons } : {}), ...(on ? { on } : {}) }; }) : [];
   plainOf.push(plainEn);
-  entries.push({ ...rest, name: clean(rest.name), en: clean(rest.en), ...t, ...(r.length || rest.roles ? { roles: [...(rest.roles ?? []), ...r] } : {}) });
+  t.lines = t.lines.map((l) => l.replace(/\{\d\}/g, '#')); // nombre que les fichiers ne donnent pas (« Tuez {0} monstres »)
+  entries.push({ ...rest, name: clean(rest.name).replace(/\s*:\s*\{0\}$/, ''), en: clean(rest.en), ...t, ...(r.length || rest.roles ? { roles: [...(rest.roles ?? []), ...r] } : {}) });
 };
 
 // ---- Gemmes : compétences, esprit, soutiens. Niveau 20 pour les valeurs.

@@ -125,6 +125,9 @@ describe('textes des fiches (game.json)', () => {
     expect(threads.roles).toBeUndefined(); // une seule option est prise : Théorie ne compte dessus pour aucune
     expect(entries.find((e) => e.en === 'Weapon Master')!.lines).toEqual(["100 points de passif deviennent des points d'Ensemble d'armes"]);
   });
+  it('pas de « {0} » à l’écran, ni dans un nom ni dans un texte', () => {
+    expect(entries.filter((e) => /\{\d\}/.test([e.name, ...e.lines].join())).map((e) => e.name)).toEqual([]);
+  });
   it('ni colonne de tableau « @20% », ni antislash, ni double espace', () => {
     expect(entries.flatMap((e) => e.lines).filter((l) => /@[+-]?\d|\\|\S {2,}\S/.test(l))).toEqual([]);
   });
