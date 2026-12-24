@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLang, loadPatch } from './loadPatch.ts';
-import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierChance, tierShares, type Result } from './orbs.ts';
+import { addDraw, allDesecrations, allEssences, allFluxes, allOrbs, applyFlux, applyOrb, applySteps, bestPairs, chanceOf, desecrationOmen, essencePalier, essenceSteps, estimatedWeight, fractureChances, modChances, modWeight, orbSteps, tierChance, tierShares, type Result, checkedStep, drain, playSuite, type Step, type Orb } from './orbs.ts';
 import { parseItem } from './parseItem.ts';
 import type { Item } from './types.ts';
 
@@ -596,5 +596,55 @@ describe('mod retiré puis revenu', () => {
     expect(allEssences(data, once.results[0]!.item).some((u) => u.name === 'Essence of Hysteria')).toBe(false);
     const hysteria = { kind: 'essence' as const, name: 'Essence of Hysteria' };
     for (const p of modChances(applySteps(data, shield, [hysteria, hysteria])).values()) expect(p).toBeLessThanOrEqual(1 + 1e-9);
+  });
+});
+
+// Relecture du simulateur, 24/12/2026.
+describe('simulateur : longues suites et objets normaux (1.0)', () => {
+  const d10 = loadPatch('1.0.0');
+  const normal = (cls: string): Item => ({ classId: cls, ilvl: 82, rarity: 'normal', corrupted: false, modIds: [] } as unknown as Item);
+  const orb = (o: Orb): Step => ({ kind: 'orb', orb: o, strength: 'base' });
+
+  it('anneau normal : enchaînements trouvés vite (avant : plus d\'une minute, overlay figé), et justes à 2 points près', () => {
+    const ring = normal('Rings'), life = d10.classes.find((c) => c.id === 'Rings')!.pools.normal.prefixes.find((id) => id.endsWith('/IncreasedLife'))!;
+    const t = performance.now();
+    const pairs = bestPairs(d10, ring, [life], { top: Infinity });
+    expect(performance.now() - t).toBeLessThan(15_000); // 1 à 2 s mesurées ; marge pour une machine chargée
+    const p = pairs.find((x) => JSON.stringify(x.steps.map((s) => s.kind === 'orb' && [s.orb, s.strength, s.omen])) === JSON.stringify([['alchemy', 'base', undefined], ['exalted', 'base', undefined]]))!;
+    expect(p.approx).toBe(true);
+    expect(Math.abs(p.p - chanceOf(applySteps(d10, ring, [orb('alchemy'), orb('exalted')]), [life]))).toBeLessThan(0.02);
+    expect(pairs.find((x) => x.steps[0]!.kind === 'orb' && x.steps[0]!.orb === 'transmutation')!.approx).toBe(false);
+  }, 60_000);
+
+  it('une 2e étape qui ne sert jamais ne fait jamais mieux que la première seule, même en calcul approché', () => {
+    const ring = normal('Rings'), id = d10.classes.find((c) => c.id === 'Rings')!.pools.normal.prefixes[0]!;
+    const one = chanceOf(applyOrb(d10, ring, 'alchemy'), [id]);
+    const useless = bestPairs(d10, ring, [id], { top: Infinity }).filter((x) => x.steps.every((s) => s.kind === 'orb') && (x.steps[0] as { orb: Orb }).orb === 'alchemy' && ['transmutation', 'regal', 'augmentation'].includes((x.steps[1] as { orb: Orb }).orb));
+    expect(useless.length).toBeGreaterThan(0);
+    for (const x of useless) expect(x.p).toBeCloseTo(one, 12);
+  }, 60_000);
+
+  it('suite trop grande : échantillon régulier, somme 1, à 1 point près du calcul exact (limite du panneau, 10 000)', () => {
+    const wand = normal('Wands'), steps = [orb('alchemy'), orb('exalted')]; // l'alchimie donne 22 439 objets
+    const exact = modChances(applySteps(d10, wand, steps)), r = drain(playSuite(d10, wand, steps, 10_000));
+    expect(r.approx).toBe(true);
+    expect(r.results.reduce((a, x) => a + x.p, 0)).toBeCloseTo(1, 9);
+    const near = modChances(r.results);
+    for (const [id, p] of exact) expect(Math.abs((near.get(id) ?? 0) - p), id).toBeLessThan(0.01);
+    expect(drain(playSuite(d10, wand, [orb('transmutation')], 10_000)).approx).toBe(false);
+  }, 60_000);
+
+  it('part des objets où chaque étape est sautée : 100 % pour une essence d\'un autre type d\'objet', () => {
+    const boots = normal('Boots_dex');
+    const r = drain(playSuite(d10, boots, [orb('transmutation'), { kind: 'essence', name: 'Essence of Nulle Part' }, orb('augmentation'), orb('exalted')]));
+    expect(r.skipped).toHaveLength(4);
+    r.skipped.forEach((x, k) => expect(x).toBeCloseTo(k % 2, 9));
+  });
+
+  it('étapes recoupées ou non : alliage, Infinite, Breach et Flux restent « non vérifié » dans une suite', () => {
+    expect(checkedStep(orb('chaos'))).toBe(true);
+    expect(checkedStep({ kind: 'essence', name: 'Greater Essence of the Body' })).toBe(true);
+    expect(checkedStep({ kind: 'flux', flux: 'fire' })).toBe(false);
+    for (const name of ["The Runebinder's Alloy", 'Lesser Essence of the Infinite', 'Essence of the Breach']) expect(checkedStep({ kind: 'essence', name }), name).toBe(false);
   });
 });

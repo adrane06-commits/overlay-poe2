@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { chanceOf, fractureChances, maxPerSide as sideLimit, modChances, modWeight, tierChance, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import { chanceOf, checkedStep, fractureChances, maxPerSide as sideLimit, modChances, modWeight, tierChance, tierShares, type Desecration, type DesecrationOmen, type EssenceUse, type Flux, type Omen, type Orb, type OrbUse, type Result, type Step, type Strength } from '../../engine/orbs.ts';
 import { fillRanges, rangesOf, type ParsedItem, type Rolled, type Stack, type UniqueItem } from '../../engine/parseItem.ts';
 import { itemCost, priceLabel, stepsCost, type Prices } from '../../engine/prices.ts';
 import { TRADE_URL } from '../../engine/trade.ts';
@@ -32,7 +32,7 @@ type View =
 type Crystal = 'sinistral' | 'dextral';
 /** floor : niveau minimum des paliers (null pour une suite d'orbes : il change à chaque étape) ; palier : celui d'une essence. */
 type Choice = {
-  i: number; group: 'orb' | 'essence' | 'suite'; text: string; steps: Step[]; results: Result[]; floor: number | null; verified: boolean; palier?: number;
+  i: number; group: 'orb' | 'essence' | 'suite'; text: string; steps: Step[]; results: Result[]; floor: number | null; verified: boolean; palier?: number; approx?: boolean;
 };
 type StepOption = { group: 'orb' | 'essence'; step: Step; text: string };
 
@@ -51,7 +51,9 @@ const desList = (d: { mods: string[]; omens: Record<DesecrationOmen, string[] | 
 const history = ref<ItemView[]>([]); // 10 derniers objets lus, le plus récent en premier
 const steps = ref<StepOption[]>([]); // suite du simulateur, gardée d'un objet à l'autre
 const stepPick = ref(0);
-const suite = ref<{ text: string; steps: Step[]; results: Result[] } | null>(null); // résultat de la suite pour l'objet affiché
+type Suite = { text: string; steps: Step[]; results: Result[]; skipped: number[]; approx: boolean };
+const suite = shallowRef<Suite | null>(null); // résultat de la suite pour l'objet affiché ; shallowRef : jusqu'à 70 000 objets
+const simBusy = ref(false);
 const simError = ref('');
 const itemKey = ({ item: i }: ItemView) => [i.classId, i.ilvl, i.rarity, i.corrupted, ...i.modIds, ...(i.fractured ?? [])].join('|');
 // Mods voulus et palier voulu retenus par type d'objet (« Boots ») : choisis une fois, retrouvés à chaque objet de ce type.
@@ -78,6 +80,7 @@ function show(v: View) {
   desOmen.value = '';
   suite.value = null;
   simError.value = '';
+  simBusy.value = false;
   // mods voulus retenus pour ce type d'objet, seulement ceux qu'il a ou peut obtenir
   const goal = 'item' in v ? loadGoals()[v.itemClass] : undefined;
   const known = new Set('item' in v ? [...v.item.modIds.map((id) => v.mods[id]!.label), ...reachable.value.map((m) => m.label)] : []);
@@ -270,14 +273,14 @@ const choices = computed<Choice[]>(() => {
   // alliages : même calcul qu'une essence parfaite, mais pas recoupés (Craft of Exile ne les calcule pas, R6) ;
   // Infinite : quel attribut elle donne (Force, Dextérité ou Intelligence) n'est publié nulle part (D3)
   const essences = ok.value.essences.map((e) => ({
-    group: 'essence' as const, text: e.name + crystalText(e.omen), results: e.results, floor: 0, verified: !e.en.includes('Alloy') && !e.en.includes('the Infinite') && !e.en.includes('the Breach'), palier: e.palier,
+    group: 'essence' as const, text: e.name + crystalText(e.omen), results: e.results, floor: 0, verified: checkedStep({ kind: 'essence', name: e.en }), palier: e.palier,
     steps: [{ kind: 'essence' as const, name: e.en, omen: e.omen }],
   }));
   // Flux : règle des fichiers du jeu 1.0, mais aucun outil de référence ne la calcule encore (D7) ; palier d'arrivée non calculé (floor null)
   const fluxes = ok.value.fluxes.map((f) => ({
     group: 'orb' as const, text: FLUX[f.flux], results: f.results, floor: null, verified: false, steps: [{ kind: 'flux' as const, flux: f.flux }],
   }));
-  const sim = suite.value ? [{ group: 'suite' as const, text: suite.value.text, steps: suite.value.steps, results: suite.value.results, floor: null, verified: known }] : [];
+  const sim = suite.value ? [{ group: 'suite' as const, text: suite.value.text, steps: suite.value.steps, results: suite.value.results, floor: null, verified: known && suite.value.steps.every(checkedStep), approx: suite.value.approx }] : [];
   return [...orbs, ...fluxes, ...essences, ...sim].map((c, i) => ({ ...c, i }));
 });
 
@@ -411,31 +414,42 @@ const stepOptions = computed<StepOption[]>(() => !ok.value ? [] : [
 ]);
 watch(stepOptions, (o) => { if (stepPick.value >= o.length) stepPick.value = 0; }); // moins d'étapes sur ce type d'objet : sinon « Ajouter » mettait une étape vide
 const MAX_STEPS = 8;
+let simAsk = 0;
 async function simulate() {
   const v = ok.value!;
   const plain = <T,>(x: T): T => JSON.parse(JSON.stringify(x)); // l'IPC ne copie pas les objets réactifs de Vue
+  const asked = steps.value.map((s) => s.step); // la liste peut changer pendant le calcul
   const text = 'Suite : ' + steps.value.map((s) => s.text).join(' → ');
-  const r = (await window.overlay.simulate(plain(v.item), plain(steps.value.map((s) => s.step)))) as { results: Result[]; mods: Record<string, ModInfo> } | { error: string };
-  if (ok.value !== v) return; // un autre objet est arrivé pendant le calcul
+  const ask = ++simAsk;
+  simError.value = '';
+  simBusy.value = true;
+  const r = (await window.overlay.simulate(plain(v.item), plain(asked))) as { results: Result[]; skipped: number[]; approx: boolean; mods: Record<string, ModInfo> } | { error: string };
+  if (ok.value !== v || ask !== simAsk) return; // un autre objet, ou une autre suite, est arrivé pendant le calcul
+  simBusy.value = false;
   if ('error' in r) return void (simError.value = r.error);
   Object.assign(v.mods, r.mods);
-  suite.value = { text, steps: steps.value.map((s) => s.step), results: r.results };
+  suite.value = { text, steps: asked, results: r.results, skipped: r.skipped, approx: r.approx };
   selected.value = choices.value.length - 1;
   open.value = null;
 }
 
 // Enchaînements de deux étapes pour les mods voulus, cherchés par le processus principal (bestPairs) dès que les mods voulus changent.
 // Gardés seulement s'ils font mieux que la meilleure étape seule ; sans palier voulu (chaque étape a son propre niveau minimum).
-const pairs = ref<{ steps: Step[]; p: number }[] | null>(null);
+type Pair = { steps: Step[]; p: number; approx: boolean };
+const pairs = shallowRef<Pair[] | null>(null);
+const pairError = ref('');
 let pairAsk = 0;
 // sources légères : la liste des mods voulus en texte, « tous », l'objet affiché (pas de suivi profond de ses milliers de résultats)
-watch([() => wanted.value.join('\n'), rankAll, ok], async () => {
+// maxPalier : change les mods voulus déjà acquis (held)
+watch([() => wanted.value.join('\n'), rankAll, ok, maxPalier], async () => {
   pairs.value = null;
+  pairError.value = '';
   const v = ok.value;
   const ask = ++pairAsk; // avant la sortie : une réponse en route pour l'ancien choix ne compte plus
-  if (!v || !wanted.value.length) return;
-  const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...target(rankAll.value)], rankAll.value)) as { pairs: { steps: Step[]; p: number }[] } | { error: string };
-  if (ask === pairAsk && 'pairs' in r) pairs.value = r.pairs; // sinon une demande plus récente est partie
+  if (!v || !wanted.value.length || maxPalier.value) return;
+  const r = (await window.overlay.plan(JSON.parse(JSON.stringify(v.item)), [...target(rankAll.value)], rankAll.value)) as { pairs: Pair[] } | { error: string };
+  if (ask !== pairAsk) return; // une demande plus récente est partie
+  if ('pairs' in r) pairs.value = r.pairs; else pairError.value = r.error;
 });
 const stepText = (s: Step) => s.kind === 'orb' ? ORB[s.orb] + STRENGTH[s.strength] + omenText(s.orb, s.omen) : s.kind === 'flux' ? FLUX[s.flux]
   : (ok.value!.steps.essences.find((e) => e.name === s.name)?.label ?? s.name) + crystalText(s.omen);
@@ -445,8 +459,8 @@ const pairRanking = computed(() => {
   const single = Math.max(0, ...choices.value.filter((c) => c.group !== 'suite').map((c) => chanceOf(c.results, target(rankAll.value), rankAll.value, () => 1, (id) => mods[id]!.label)));
   const byCost = (a: { avg: number }, b: { avg: number }) => (a.avg === b.avg ? 0 : a.avg - b.avg);
   return pairs.value.filter((x) => x.p > single + 1e-9)
-    .map((x) => { const cost = prices.value ? stepsCost(prices.value, x.steps) : null; return { ...x, cost, avg: cost ? cost.div / x.p : Infinity }; })
-    .sort((a, b) => (rankBy.value === 'cost' ? byCost(a, b) : 0) || b.p - a.p).slice(0, 5);
+    .map((x) => { const cost = prices.value ? stepsCost(prices.value, x.steps) : null; return { ...x, cost, avg: cost ? cost.div / x.p : Infinity, verified: !ok.value!.item.classId.startsWith('Tablets') && x.steps.every(checkedStep) }; })
+    .sort((a, b) => (rankBy.value === 'cost' ? byCost(a, b) : 0) || b.p - a.p || byCost(a, b)).slice(0, 5);
 });
 // Un enchaînement choisi : mis dans le simulateur et calculé, affiché dans « Choix » comme une suite.
 function usePair(x: { steps: Step[] }) {
@@ -666,6 +680,7 @@ const choiceText = (c: Choice) => {
           </select>
         </label>
         <p v-if="use && !use.verified" class="badge">non vérifié</p>
+        <p v-if="use?.approx" class="meta">Trop d'objets possibles : chances approchées (≈).</p>
         <p v-if="use && prices" class="meta">Prix d'un essai : {{ costText(costOf(use)) }}</p>
 
         <table>
@@ -735,19 +750,21 @@ const choiceText = (c: Choice) => {
           </p>
           <ul v-if="ranking.length" class="rank">
             <li v-for="x in ranking.slice(0, 5)" :key="x.c.i">
-              <button class="link" @click="pick(x.c.i)">{{ x.c.text }}</button><b class="pc">{{ pct(x.p) }}</b><span v-if="!x.c.verified" class="nv">non vérifié</span>
+              <button class="link" @click="pick(x.c.i)">{{ x.c.text }}</button><b class="pc">{{ x.c.approx ? '≈ ' : '' }}{{ pct(x.p) }}</b><span v-if="!x.c.verified" class="nv">non vérifié</span>
             </li>
           </ul>
           <p v-else class="meta">Aucun choix ne donne ces mods en une fois.</p>
           <p class="rank-title">Enchaînements de 2 étapes qui font mieux :</p>
           <p v-if="maxPalier" class="meta small">Pas calculés avec un palier voulu : choisis « tous les paliers ».</p>
+          <p v-else-if="pairError" class="error">Recherche impossible : {{ pairError }}</p>
           <p v-else-if="!pairs" class="meta">Recherche…</p>
           <ul v-else-if="pairRanking.length" class="rank">
             <li v-for="(x, k) in pairRanking.slice(0, 5)" :key="k">
-              <button class="link" @click="usePair(x)">{{ x.steps.map(stepText).join(' → ') }}</button><b class="pc">{{ pct(x.p) }}</b>
+              <button class="link" @click="usePair(x)">{{ x.steps.map(stepText).join(' → ') }}</button><b class="pc">{{ x.approx ? '≈ ' : '' }}{{ pct(x.p) }}</b><span v-if="!x.verified" class="nv">non vérifié</span>
             </li>
           </ul>
           <p v-else class="meta">Aucun enchaînement de 2 étapes ne fait mieux qu'une seule.</p>
+          <p v-if="pairRanking.some((x) => x.approx)" class="meta small">≈ : trop d'objets possibles après l'alchimie, chance mesurée sur 300 d'entre eux. Clique l'enchaînement pour un calcul plus précis.</p>
           <p v-if="pairRanking.length" class="meta small">Les autres mods de l'objet peuvent changer en route : coche aussi ceux à garder, avec « tous ».</p>
           <p v-if="maxPalier" class="meta small">
             Avec un palier voulu, les suites d'étapes ne sont pas classées, et une essence dont le palier n'est pas connu (parfaite, par exemple) est écartée.
@@ -790,10 +807,16 @@ const choiceText = (c: Choice) => {
           <button :disabled="steps.length >= MAX_STEPS" @click="steps.push(stepOptions[stepPick]!)">Ajouter</button>
         </label>
         <p>
-          <button :disabled="!steps.length" @click="simulate">Calculer la suite</button>
+          <button :disabled="!steps.length || simBusy" @click="simulate">{{ simBusy ? 'Calcul en cours…' : 'Calculer la suite' }}</button>
           <button v-if="steps.length" class="small" @click="steps = []">Vider</button>
         </p>
         <p v-if="suite" class="meta">Résultat affiché plus haut, dans « Choix » : {{ suite.text }}.</p>
+        <p v-if="suite?.approx" class="meta">Trop d'objets possibles : chances approchées, sur 10 000 objets par étape (0,6 point d'écart au plus dans nos essais).</p>
+        <template v-if="suite">
+          <p v-for="(q, k) in suite.skipped.map((x, n) => ({ x, n })).filter((s) => s.x > 1e-9)" :key="k" :class="q.x > 1 - 1e-9 ? 'warn' : 'meta'">
+            Étape {{ q.n + 1 }} : {{ q.x > 1 - 1e-9 ? 'ne sert jamais ici, elle est ignorée' : `sautée dans ${pct(q.x)} des cas` }}.
+          </p>
+        </template>
         <p v-if="simError" class="error">Calcul impossible : {{ simError }}</p>
       </details>
 

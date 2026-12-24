@@ -107,14 +107,16 @@ export function tierShares(tiers: Tier[], ilvl: number, minIlvl = 0): { palier: 
 /** Regroupe les résultats identiques (stateKey) et trie du plus probable au moins probable. */
 function merge(results: Result[]): Result[] {
   const byKey = new Map<string, Result>();
-  for (const r of results) {
-    const key = stateKey(r.item);
-    const prev = byKey.get(key);
-    if (prev) prev.p += r.p;
-    else byKey.set(key, { item: r.item, p: r.p });
-  }
-  return [...byKey.values()].sort((a, b) => b.p - a.p);
+  for (const r of results) gather(byKey, r.item, r.p);
+  return sorted(byKey);
 }
+function gather(byKey: Map<string, Result>, item: Item, p: number) {
+  const key = stateKey(item);
+  const prev = byKey.get(key);
+  if (prev) prev.p += p;
+  else byKey.set(key, { item, p });
+}
+const sorted = (byKey: Map<string, Result>) => [...byKey.values()].sort((a, b) => b.p - a.p);
 
 /** Ajoute un mod par entrée de `sides` (undefined = n'importe quel côté). Rien d'ajoutable dès le 1er tirage → orbe inutilisable. */
 function add(data: PatchData, start: Result[], minIlvl: number, sides: (Side | undefined)[]): Result[] {
@@ -260,8 +262,8 @@ export function essenceSteps(data: PatchData, classId: string): { name: string; 
     level === 'PERFECT' && !alloy ? [{ name }, { name, omen: 'sinistral' as const }, { name, omen: 'dextral' as const }] : [{ name }]);
 }
 
-/** Toutes les essences utilisables sur cet objet (nom anglais de l'essence), avec Crystallisation sénestre/dextre pour les Perfect. */
-export function allEssences(data: PatchData, item: Item): EssenceUse[] {
+/** Toutes les essences utilisables sur cet objet (nom anglais de l'essence), avec Crystallisation sénestre/dextre pour les Perfect ; `only` : cette essence seulement. */
+export function allEssences(data: PatchData, item: Item, only?: string): EssenceUse[] {
   if (frozen(item)) return [];
   const uses: EssenceUse[] = [];
   const countSide = (side: Side) => item.modIds.filter((id) => getMod(data, id).type === side).length;
@@ -269,6 +271,7 @@ export function allEssences(data: PatchData, item: Item): EssenceUse[] {
   // mod d'artisanat n'est pas écrit, il n'est pas proposé (R21).
   const hasCrafted = !!item.crafted?.some((id) => item.modIds.includes(id));
   for (const { name, level, mod, mods, alloy } of classEssences(data, item.classId)) {
+    if (only !== undefined && name !== only) continue;
     // 1.0.0 : « augments a Rare item with a new guaranteed Fractured Crafted modifier » (fichiers du jeu, RePoE) : fissuré et d'artisanat
     const breach = name === 'Essence of the Breach';
     const palier = essencePalier(data, item.classId, name, mod);
@@ -281,15 +284,15 @@ export function allEssences(data: PatchData, item: Item): EssenceUse[] {
     if (mods.some((m) => item.modIds.includes(m))) continue; // l'objet a déjà ce mod : deux fois le même est impossible (R6)
     // Crystallisation : « Perfect or Corrupted Essence » seulement, pas les alliages
     for (const omen of alloy ? [undefined] : [undefined, 'sinistral', 'dextral'] as const) {
-      const only: Side | undefined = omen === 'sinistral' ? 'prefix' : omen === 'dextral' ? 'suffix' : undefined;
+      const from: Side | undefined = omen === 'sinistral' ? 'prefix' : omen === 'dextral' ? 'suffix' : undefined;
       const results: Result[] = [];
       let possible = true;
       for (const m of mods) {
         const side = getMod(data, m).type;
         const full = countSide(side) >= 3;
-        if (full && only && only !== side) { possible = false; break; } // le côté du mod garanti resterait plein
+        if (full && from && from !== side) { possible = false; break; } // le côté du mod garanti resterait plein
         // Côté du mod garanti déjà plein : on suppose que le mod retiré est de ce côté (R6).
-        const removed = remove(data, [{ item, p: 1 }], only ?? (full ? side : undefined), 1);
+        const removed = remove(data, [{ item, p: 1 }], from ?? (full ? side : undefined), 1);
         if (!removed.length) { possible = false; break; }
         // le mod d'un alliage est un mod d'artisanat (« new crafted modifiers ») : noté, pour qu'un second alliage ne soit pas proposé
         const add = (it: Item): Item => ({
@@ -355,58 +358,105 @@ export type Step =
   | { kind: 'essence'; name: string; omen?: 'sinistral' | 'dextral' }
   | { kind: 'flux'; flux: Flux };
 
-/**
- * Applique les étapes l'une après l'autre sur tous les objets possibles.
- * Une étape impossible sur un des objets obtenus (plus de place, mauvaise rareté…) le laisse tel quel : le joueur la saute.
- */
-export function applySteps(data: PatchData, item: Item, steps: Step[]): Result[] {
-  let results: Result[] = [{ item, p: 1 }];
-  for (const step of steps) {
-    results = merge(results.flatMap(({ item: it, p }) => {
-      const next = step.kind === 'orb' ? applyOrb(data, it, step.orb, step)
-        : step.kind === 'flux' ? applyFlux(data, it, step.flux)
-        : allEssences(data, it).find((u) => u.name === step.name && u.omen === step.omen)?.results ?? [];
-      return next.length ? next.map((r) => ({ item: r.item, p: p * r.p })) : [{ item: it, p }];
-    }));
-  }
-  return results;
+/** Étape dont le calcul a été recoupé (Craft of Exile, tirages au hasard) ; pas les Flux (D7), les alliages (R6), Infinite (D3) ni Breach. */
+export const checkedStep = (s: Step) => s.kind === 'orb' || (s.kind === 'essence' && !/Alloy|the Infinite|the Breach/.test(s.name));
+
+/** Va au bout d'un calcul découpé en morceaux (playSuite, pairSearch), d'une traite. */
+export function drain<T>(work: Generator<void, T>): T {
+  for (;;) { const r = work.next(); if (r.done) return r.value; }
 }
 
 /**
- * Enchaînements de deux étapes (orbe, omen ou essence, puis une autre) classés par chance d'avoir les mods voulus (clé : `key`),
- * calculée exactement comme applySteps : une 2e étape impossible sur un des objets obtenus le laisse tel quel.
- * Recherche complète, chaque objet intermédiaire calculé une fois : 0,2 s sur le bouclier réel (mesuré le 12/11/2026).
+ * Au plus n objets, pris à intervalle régulier dans les probabilités cumulées (un objet probable est pris à coup sûr, plusieurs
+ * fois s'il le faut). Une Orbe d'alchimie sur un anneau donne 27 690 objets : essayer la suite sur chacun prenait plus d'une minute.
  */
-export function bestPairs(
+function thin(results: Result[], n: number): Result[] {
+  if (results.length <= n) return results;
+  const gap = results.reduce((s, r) => s + r.p, 0) / n;
+  let at = gap / 2, sum = 0;
+  return results.flatMap((r) => {
+    sum += r.p;
+    let k = 0;
+    while (at < sum && k < n) { at += gap; k++; }
+    return k ? [{ item: r.item, p: k * gap }] : [];
+  });
+}
+
+/** skipped : pour chaque étape, part des objets où elle ne sert pas ; approx : chances approchées (trop d'objets possibles, thin). */
+export interface Suite { results: Result[]; skipped: number[]; approx: boolean }
+
+/**
+ * Applique les étapes l'une après l'autre sur tous les objets possibles, `limit` au plus avant chaque étape.
+ * Une étape impossible sur un des objets obtenus (plus de place, mauvaise rareté…) le laisse tel quel : le joueur la saute.
+ * Rend la main après chaque objet : le processus principal peut faire autre chose entre deux.
+ */
+export function* playSuite(data: PatchData, item: Item, steps: Step[], limit = Infinity): Generator<void, Suite> {
+  let results: Result[] = [{ item, p: 1 }], approx = false;
+  const skipped: number[] = [];
+  for (const step of steps) {
+    approx ||= results.length > limit;
+    const out = new Map<string, Result>(); // regroupés au fur et à mesure : jusqu'à un million de résultats, sinon tous gardés puis triés d'un bloc
+    let skip = 0;
+    for (const { item: it, p } of thin(results, limit)) {
+      const next = step.kind === 'orb' ? applyOrb(data, it, step.orb, step)
+        : step.kind === 'flux' ? applyFlux(data, it, step.flux)
+        : allEssences(data, it, step.name).find((u) => u.omen === step.omen)?.results ?? [];
+      if (!next.length) { skip += p; gather(out, it, p); }
+      for (const r of next) gather(out, r.item, p * r.p);
+      yield;
+    }
+    skipped.push(skip);
+    results = sorted(out);
+  }
+  return { results, skipped, approx };
+}
+
+/** Résultat exact d'une suite (playSuite sans limite). */
+export const applySteps = (data: PatchData, item: Item, steps: Step[]): Result[] => drain(playSuite(data, item, steps)).results;
+
+const PAIR_SAMPLE = 300; // objets gardés après une 1re étape qui en donne plus de PAIR_LIMIT (alchimie)
+const PAIR_LIMIT = 1000;
+
+/**
+ * Enchaînements de deux étapes (orbe, omen ou essence, puis une autre) classés par chance d'avoir les mods voulus (clé : `key`),
+ * calculée comme applySteps : une 2e étape impossible sur un des objets obtenus le laisse tel quel.
+ * approx : après une Orbe d'alchimie, trop d'objets possibles : la chance de la 1re étape est exacte, ce que la 2e y change est
+ * mesuré sur PAIR_SAMPLE objets. Rend la main après chaque objet intermédiaire, comme playSuite.
+ */
+export function* pairSearch(
   data: PatchData, item: Item, wanted: string[], opts: { all?: boolean; key?: (id: string) => string; top?: number } = {},
-): { steps: Step[]; p: number }[] {
+): Generator<void, { steps: Step[]; p: number; approx: boolean }[]> {
   const chance = (rs: Result[]) => chanceOf(rs, wanted, opts.all, () => 1, opts.key);
   const sKey = (s: Step) => JSON.stringify([s.kind, s.kind === 'orb' ? [s.orb, s.strength] : s.kind === 'flux' ? s.flux : s.name, s.kind === 'flux' ? null : s.omen ?? null]);
   const uses = (it: Item) => [
     ...allOrbs(data, it).map((u) => ({ step: { kind: 'orb', orb: u.orb, strength: u.strength, omen: u.omen } as Step, results: u.results })),
     ...allEssences(data, it).map((e) => ({ step: { kind: 'essence', name: e.name, omen: e.omen } as Step, results: e.results })),
   ];
-  const second: Step[] = [
+  const second: { step: Step; key: string }[] = [
     ...orbSteps().map((s) => ({ kind: 'orb' as const, ...s })),
     ...essenceSteps(data, item.classId).map((e) => ({ kind: 'essence' as const, ...e })),
-  ];
-  const cache = new Map<string, { self: number; by: Map<string, number> }>(); // objet intermédiaire → chance de chaque 2e étape
-  const after = (it: Item) => {
-    const k = stateKey(it);
-    let c = cache.get(k);
-    if (!c) cache.set(k, (c = { self: chance([{ item: it, p: 1 }]), by: new Map(uses(it).map((u) => [sKey(u.step), chance(u.results)])) }));
-    return c;
-  };
-  const pairs: { steps: Step[]; p: number }[] = [];
+  ].map((step) => ({ step, key: sKey(step) }));
+  const cache = new Map<string, Map<string, number>>(); // objet intermédiaire → ce que chaque 2e étape change à la chance
+  const pairs: { steps: Step[]; p: number; approx: boolean }[] = [];
   for (const first of uses(item)) {
-    for (const s of second) {
-      let p = 0;
-      for (const r of first.results) { const c = after(r.item); p += r.p * (c.by.get(sKey(s)) ?? c.self); }
-      pairs.push({ steps: [first.step, s], p });
+    const approx = first.results.length > PAIR_LIMIT;
+    const gain = new Map<string, number>();
+    for (const r of approx ? thin(first.results, PAIR_SAMPLE) : first.results) {
+      const k = stateKey(r.item);
+      let by = cache.get(k);
+      if (!by) {
+        const self = chance([{ item: r.item, p: 1 }]);
+        cache.set(k, (by = new Map(uses(r.item).map((u) => [sKey(u.step), chance(u.results) - self]))));
+        yield;
+      }
+      for (const [s, g] of by) gain.set(s, (gain.get(s) ?? 0) + r.p * g);
     }
+    const self = chance(first.results);
+    for (const { step, key } of second) pairs.push({ steps: [first.step, step], p: Math.min(1, Math.max(0, self + (gain.get(key) ?? 0))), approx: approx && gain.has(key) });
   }
   return pairs.sort((a, b) => b.p - a.p).slice(0, opts.top ?? 30);
 }
+export const bestPairs = (...args: Parameters<typeof pairSearch>) => drain(pairSearch(...args));
 
 // --- Désécration : textes du jeu sur poe2db.tw/us/Desecrated_Modifiers (10/11/2026) ---
 // Un os ajoute un mod profané non révélé, puis le Puits des âmes le révèle. Poids et nombre de choix non publiés :

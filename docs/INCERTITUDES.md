@@ -171,6 +171,11 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 - Chaque étape s'applique à tous les objets possibles après la précédente. Si une étape ne peut pas servir sur l'un d'eux (plus de place, mauvaise rareté), il reste tel quel : on suppose que le joueur la saute. Le coût de la suite compte pourtant toutes les étapes.
 - Pas de détail par palier pour une suite (le niveau minimum change à chaque étape).
 - Recoupé le 11/11/2026 (0.0.25, `src/engine/suites.test.ts`) : CoE ne calcule qu'une méthode à la fois, donc chaque suite est jouée 40 000 fois au hasard par un code séparé (effet de chaque orbe réécrit d'après les textes du jeu ; seuls le tirage d'un mod et le résultat d'une essence, déjà recoupés avec CoE, viennent du moteur). Cinq suites (ceinture, bouclier, arc, bottes du joueur avec rune et mod fissuré ; Transmutation à Chaos, Alchimie, omens, forces, essences, étape impossible sautée) : plus grand écart 2,5 erreurs-types (ex. 28,89 % calculé, 29,46 % tiré), le bruit normal. Un calcul exact faussé exprès (étape oubliée) est bien détecté. Le panneau ne marque plus les suites « non vérifié » ; l'hypothèse « étape impossible = sautée » reste écrite sous le simulateur.
+- Relecture du 24/12/2026 (663 490 étapes jouées au hasard sur toutes les classes 1.0 : somme des chances toujours 1, jamais trop de mods d'un côté) :
+  - Une suite avec un alliage, une Essence of the Infinite ou of the Breach reste « non vérifié » (l'étape seule l'était déjà : R6, D3). Elle s'affichait comme vérifiée.
+  - Le panneau dit dans quelle part des cas chaque étape est sautée, et si elle ne sert jamais (essence d'un autre type d'objet, restée dans la liste).
+  - Plus de 10 000 objets possibles avant une étape (après une Orbe d'alchimie) : 10 000 pris à intervalle régulier dans les chances cumulées, chances marquées « ≈ ». Écart maximal avec le calcul exact, mesuré sur 6 suites de 2 à 4 étapes : 0,56 point. Au-delà de 4 étapes : non mesuré (calcul exact trop long).
+  - Le coût d'une suite compte toujours toutes ses étapes, même celles qui sont sautées.
 
 ### P1. Prix poe.ninja (10/11/2026)
 - Source : `https://poe.ninja/poe2/api/economy/exchange/current/overview` (types Currency, Ritual pour les omens, Essences), l'API qu'utilise le site ; non documentée, elle peut changer. Valeurs en divines, converties en exaltées avec le taux du même relevé.
@@ -258,6 +263,8 @@ Sources : fichiers du jeu 0.5.5.9 et 1.0.0.2.8 comparés (RePoE 1bd177d5 et 5fd5
 
 ### R22. Aides au craft (12/11/2026, 0.0.38 et 0.0.39)
 - Enchaînements de deux étapes (bestPairs) : chance exacte, égale à celle du simulateur sur ces deux étapes (test), donc aussi juste que lui (R11). Les autres mods de l'objet peuvent changer en route ; pas calculé avec un palier voulu.
+  - 24/12/2026 : sur un objet normal, une Orbe d'alchimie donne jusqu'à 27 690 objets (anneau) et la recherche figeait l'overlay. Après elle, la chance de la 1re étape est exacte, l'effet de la 2e est mesuré sur 300 objets : « ≈ », écart maximal 1,30 point sur 40 enchaînements comparés au calcul exact (anneau et bottes). Les autres enchaînements restent exacts.
+  - Classement par coût : toutes les paires sont comparées (avant : seulement les 30 plus probables, une paire bien moins chère pouvait manquer).
 - Coût moyen (prix d'un essai ÷ chance), utilisé pour le classement « par coût moyen » : juste seulement si chaque essai repart du même objet (essence, ou orbe sur une copie identique). Les lignes de prix sous chaque choix (« l'essai · en moyenne », « 90 % de réussite : n essais ») ont été enlevées le 16/11/2026 à la demande du joueur.
 - Suivi de craft : « même objet » = même classe, base et niveau d'objet (deux objets identiques sur ces trois points seraient confondus). L'overlay ne sait pas quelle orbe le joueur a utilisée : la chance et le coût ne sont donnés que si le nouvel objet fait partie des résultats du choix affiché juste avant, en supposant que c'est lui. Coût cumulé remis à zéro quand un autre objet est copié.
 - Mods voulus retenus par type d'objet (« Boots ») sur ce PC ; seuls ceux que l'objet a ou peut obtenir sont repris.

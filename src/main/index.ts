@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
-import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
+import { allDesecrations, allEssences, allFluxes, allOrbs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, pairSearch, playSuite, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
 import { gemLevel, iconTags, menuOpen, onlyBest, steady, pricedNames, priceTags, titleKey, uncovered, type PriceTag, type ScreenLine } from '../engine/pricetags.ts';
 import { priceLabel } from '../engine/prices.ts';
@@ -547,18 +547,35 @@ else app.whenReady().then(async () => {
   ipcMain.on('hide', () => win.hide());
   ipcMain.on('quit', () => app.quit());
   ipcMain.on('capture-hotkey', () => { capturing = true; });
-  ipcMain.handle('simulate', (_e, item: Item, steps: Step[]) => {
+  // Longs calculs par tranches de 15 ms : F2, les prix au survol et le panneau continuent de répondre. undefined : plus demandé.
+  async function inSlices<T>(work: Generator<void, T>, wanted: () => boolean): Promise<T | undefined> {
+    for (;;) {
+      for (const end = performance.now() + 15; performance.now() < end;) { const r = work.next(); if (r.done) return r.value; }
+      await new Promise((r) => setImmediate(r));
+      if (!wanted()) return undefined;
+    }
+  }
+  let simAsk = 0, planAsk = 0;
+  ipcMain.handle('simulate', async (_e, item: Item, steps: Step[]) => {
+    const ask = ++simAsk;
     try {
-      const results = applySteps(data, item, steps);
-      return { results, mods: modInfo(results.flatMap((r) => r.item.modIds)) };
+      const r = await inSlices(playSuite(data, item, steps, 10_000), () => ask === simAsk);
+      if (!r) return { error: 'remplacé par un calcul plus récent' };
+      const ids = new Set<string>();
+      for (const x of r.results) for (const id of x.item.modIds) ids.add(id);
+      // le panneau ne lit que les mods de chaque objet : jusqu'à 170 000 objets, envoyés allégés
+      return { ...r, results: r.results.map((x) => ({ item: { modIds: x.item.modIds }, p: x.p })), mods: modInfo(ids) };
     } catch (e) {
       return { error: (e as Error).message };
     }
   });
   // Enchaînements de deux étapes pour les mods voulus (textes avec « # », comme le panneau) ; « all » : tous les mods voulus.
-  ipcMain.handle('plan', (_e, item: Item, wanted: string[], all: boolean) => {
+  ipcMain.handle('plan', async (_e, item: Item, wanted: string[], all: boolean) => {
+    const ask = ++planAsk;
     try {
-      return { pairs: bestPairs(data, item, wanted, { all, key: keyOf }) };
+      // toutes les paires : le panneau les classe aussi par coût, la moins chère peut être loin derrière en chance
+      const pairs = await inSlices(pairSearch(data, item, wanted, { all, key: keyOf, top: Infinity }), () => ask === planAsk);
+      return pairs ? { pairs } : { error: 'remplacé par une recherche plus récente' };
     } catch (e) {
       return { error: (e as Error).message };
     }
