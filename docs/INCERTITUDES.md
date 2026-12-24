@@ -387,7 +387,8 @@ Conception : docs/superpowers/specs/2026-11-24-suivi-de-build-design.md.
 - Vérifié le 24/11/2026 par le joueur : le planificateur du jeu (P, icône en haut à gauche) affiche un fichier exporté par Maxroll mis dans ce dossier (sur OneDrive chez lui). Le dossier est donc le bon ; reste le contenu de nos fichiers.
 - Charmes : PoB2 (donc nos fichiers) les met dans `Flask1` aux places 2 à 4 ; un fichier exporté par Maxroll (24/11/2026) les met dans `Trinket1` aux places 2 à 4. L'un des deux est peut-être ignoré par le jeu.
 
-- Pas repris de PoB2 (commit cce19dde), qui les écrit dans ses .build : l'attribut choisi sur un passif (« Allocate Strength »), les notes de l'auteur, le niveau et la qualité des gemmes.
+- Attribut choisi par l'auteur sur un passif d'attribut : écrit depuis le 24/12/2026 dans `additional_text` (« Prendre : Force »), comme PoB2 (« Allocate Strength », `BuildExportPoE2.lua`), et compté dans l'onglet Build. Pas vérifié en jeu : ce texte doit apparaître au survol du passif ; le jeu ne choisit pas l'attribut à la place du joueur.
+- Pas repris de PoB2 (commit cce19dde), qui les écrit dans ses .build : les notes de l'auteur, le niveau et la qualité des gemmes.
 - Un fichier de l'overlay modifié par quelqu'un d'autre n'est toujours pas effacé avec son build ; depuis le 24/12/2026 il est ensuite montré comme un fichier du joueur, au lieu de rester caché.
 - Les fichiers déjà écrits ne sont pas refaits seuls après une mise à jour de l'overlay : recopier le code du build les réécrit et retire ceux aux anciens titres.
 

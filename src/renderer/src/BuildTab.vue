@@ -91,6 +91,7 @@ const linesOf = (i: BuildItemView, kind: (typeof KINDS)[number]) => i.lines.filt
         Arbre : {{ stage.passives }} points → dans le jeu : touche <kbd>P</kbd>, build « {{ entry.file ? entry.name : `${entry.name} - ${stage.title}` }} »
         <span class="nv">non vérifié</span>
       </p>
+      <p v-if="stage.attributes">Attributs à prendre : {{ stage.attributes }} <span class="meta small">(lequel : au survol du passif dans le jeu, non vérifié)</span></p>
       <p v-if="stage.unknownPassives" class="warn">{{ stage.unknownPassives }} passif(s) inconnu(s) de nos données : absents du planificateur.</p>
 
       <h2>Gemmes</h2>

@@ -7,7 +7,7 @@ declare module '*.vue' {
 /** Un build tel que le processus principal l'envoie (src/main/index.ts, buildView) : textes déjà en français. */
 /** icon, w, h : image officielle (serveur d'images de GGG) et taille dans l'inventaire, si l'objet est connu. */
 interface BuildItemView { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; lines: import('../../engine/build.ts').ItemLine[]; icon?: string; w?: number; h?: number }
-interface StageView { title: string; passives: number; unknownPassives: number; skills: import('../../engine/build.ts').BuildSkill[]; items: BuildItemView[] }
+interface StageView { title: string; passives: number; attributes: string; unknownPassives: number; skills: import('../../engine/build.ts').BuildSkill[]; items: BuildItemView[] }
 interface BuildEntry {
   key: string; name: string; site: string; stage: number;
   file: boolean; // fichier .build d'un site, mis par le joueur dans le dossier du planificateur (lu, jamais modifié)

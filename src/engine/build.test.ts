@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { buildModIds, buildName, classOfItem, decodePob, frLine, iconOf, INVENTORY_SLOTS, itemLines, parseBuild, parseBuildFile, parsePobItem, parseXml, toBuildFile } from './build.ts';
+import { attributeCounts, buildModIds, buildName, classOfItem, decodePob, frLine, iconOf, INVENTORY_SLOTS, itemLines, parseBuild, parseBuildFile, parsePobItem, parseXml, toBuildFile } from './build.ts';
 import { loadBuildData, loadIcons, loadLang, loadPatch } from './loadPatch.ts';
 
 const bd = loadBuildData('0.5.0');
@@ -319,5 +319,29 @@ describe('relecture du 24/12/2026', () => {
   it('emplacements récents de PoB2 : charmes 4 à 6 et 3e jeu d\'armes', () => {
     expect(INVENTORY_SLOTS['Charm 6']).toEqual({ id: 'Flask1', slot_x: 7 });
     expect(INVENTORY_SLOTS['Weapon 1 Set 3']).toEqual({ id: 'Weapon3', slot_x: 0 });
+  });
+});
+
+describe("attribut à prendre sur l'arbre", () => {
+  // <AttributeOverride> du vrai build « Act 2 » : dexNodes 48631 et 22616, strNodes 58295, 38323… (PoB2 PassiveSpec.lua)
+  it('fichier .build : écrit sur chaque passif concerné, et sur eux seuls', () => {
+    const b10 = loadBuildData('1.0.0'), b = parseBuild(decodePob(fixture('pob-titan-seisme-leveling.txt')), b10, lang);
+    const passives = toBuildFile(b, b.stages[0]!, 'x', lang).passives;
+    const of = (node: string) => passives.find((p) => p.id === b10.passives[node]);
+    expect(of('58295')).toMatchObject({ additional_text: 'Prendre : Force' });
+    expect(of('48631')).toMatchObject({ additional_text: 'Prendre : Dextérité' });
+    // les 305 passifs « Attribute » du jeu ont un id interne en attributes…, strength…, dexterity… ou intelligence…, sans rapport avec le choix
+    const isAttribute = (p: { id: string }) => /^(attributes|strength|dexterity|intelligence)\d/.test(p.id);
+    expect(passives.filter((p) => p.additional_text)).toHaveLength(13);
+    expect(passives.filter((p) => p.additional_text).every(isAttribute)).toBe(true);
+    expect(passives.filter((p) => !p.additional_text).some(isAttribute)).toBe(false);
+  });
+  it('chaque étape a son propre choix : le même passif peut changer', () => {
+    const at = (k: number) => L.stages[k]!.passives.find((p) => p.id === bd.passives['48631'])?.attribute;
+    expect([at(0), at(1)]).toEqual(['Dextérité', 'Force']);
+  });
+  it('compte par attribut, pour le panneau', () => {
+    expect(attributeCounts(L.stages[0]!)).toBe('11 Force, 2 Dextérité');
+    expect(attributeCounts({ ...L.stages[0]!, passives: [] })).toBe('');
   });
 });

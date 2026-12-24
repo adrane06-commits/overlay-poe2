@@ -13,8 +13,9 @@ export interface BuildSkill { gem: BuildGem; supports: BuildGem[] }
  * « Optional » d'un fichier .build de site (mods souhaités mais pas visés) ; mixed : implicites et runes sont mêlés aux mods.
  */
 export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; mixed?: true }
-/** Une étape du build (un « loadout » de PoB) ; unknownPassives : passifs absents de nos données (arbre plus récent). */
-export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3 }[]; unknownPassives: number; skills: BuildSkill[]; items: BuildItem[] }
+export type Attribute = 'Force' | 'Dextérité' | 'Intelligence';
+/** Une étape du build (un « loadout » de PoB) ; attribute : choix de l'auteur sur un passif d'attribut ; unknownPassives : passifs absents de nos données (arbre plus récent). */
+export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3; attribute?: Attribute }[]; unknownPassives: number; skills: BuildSkill[]; items: BuildItem[] }
 /** source : code PoB, ou fichier .build d'un site (author, link ; level 0 : pas de niveau de personnage). */
 export interface Build {
   source: 'pob' | 'file'; className: string; ascendancy: string; ascendancyId?: string; level: number; mainSkill: string; notes: string;
@@ -213,7 +214,15 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
       if (n) for (const h of split(w.attrs.nodes)) weaponSet.set(h, Number(n) as 1 | 2 | 3);
     }
     const hashes = split(spec.attrs.nodes);
-    const passives = hashes.filter((h) => bd.passives[h]).map((h): Stage['passives'][number] => ({ id: bd.passives[h]!, weaponSet: weaponSet.get(h) ?? 0 }));
+    const choice = kid(kid(spec, 'Overrides'), 'AttributeOverride')?.attrs;
+    const attribute = new Map<string, Attribute>([
+      ...split(choice?.strNodes).map((h) => [h, 'Force'] as const), ...split(choice?.dexNodes).map((h) => [h, 'Dextérité'] as const),
+      ...split(choice?.intNodes).map((h) => [h, 'Intelligence'] as const),
+    ]);
+    const passives = hashes.filter((h) => bd.passives[h]).map((h): Stage['passives'][number] => {
+      const a = attribute.get(h);
+      return { id: bd.passives[h]!, weaponSet: weaponSet.get(h) ?? 0, ...(a ? { attribute: a } : {}) };
+    });
     // Un seul arbre sans titre : le build tel quel, nommé pareil dans le panneau et dans le planificateur du jeu.
     const own = nameOf(spec);
     const t = pairs.length === 1 && own === 'Default' ? 'Build complet' : link && pairs.filter((p) => nameOf(p.spec) === own).length > 1 ? `${own} {${link}}` : own;
@@ -238,6 +247,14 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     notes: plain(kid(root, 'Notes')?.text ?? '').trim(),
     stages,
   };
+}
+
+/** « 11 Force, 2 Dextérité » : attributs à prendre sur l'arbre de cette étape ; vide si l'auteur n'en dit rien. */
+export function attributeCounts(stage: Stage): string {
+  return (['Force', 'Dextérité', 'Intelligence'] as const).flatMap((a) => {
+    const n = stage.passives.filter((p) => p.attribute === a).length;
+    return n ? [`${n} ${a}`] : [];
+  }).join(', ');
 }
 
 /** « Titan Séisme (pobb.in) », puis « … (2) », « … (3) » si ce nom est déjà pris : un code PoB n'a ni nom ni auteur. */
@@ -320,7 +337,7 @@ export const INVENTORY_SLOTS: Record<string, { id: string; slot_x: number }> = {
 export interface BuildFile {
   name: string;
   ascendancy?: string;
-  passives: { id: string; weapon_set: number }[];
+  passives: { id: string; weapon_set: number; additional_text?: string }[];
   skills: { id: string; support_skills?: string[] }[];
   inventory_slots: { inventory_id: string; slot_x: number; additional_text: string }[];
 }
@@ -333,7 +350,7 @@ export function toBuildFile(b: Build, stage: Stage, name: string, lang: Lang): B
   return {
     name,
     ...(b.ascendancyId ? { ascendancy: b.ascendancyId } : {}),
-    passives: stage.passives.map((p) => ({ id: p.id, weapon_set: p.weaponSet })),
+    passives: stage.passives.map((p) => ({ id: p.id, weapon_set: p.weaponSet, ...(p.attribute ? { additional_text: `Prendre : ${p.attribute}` } : {}) })), // texte au survol, comme PoB2
     skills: stage.skills.flatMap((s) => {
       if (!s.gem.id) return [];
       const supports = s.supports.flatMap((g) => (g.id ? [g.id] : []));

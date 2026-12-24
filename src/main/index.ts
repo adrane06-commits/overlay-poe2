@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
-import { buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
+import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
 import { loadBuildData, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, applySteps, bestPairs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
@@ -602,7 +602,7 @@ else app.whenReady().then(async () => {
   // Ce que le panneau affiche d'un build : textes déjà en français, nombre de passifs (l'arbre est dessiné par le jeu).
   const buildView = ({ build: b, ...e }: Entry) => {
     const stages = b.stages.map((st) => ({
-      title: st.title, passives: st.passives.length, unknownPassives: st.unknownPassives, skills: st.skills,
+      title: st.title, passives: st.passives.length, attributes: attributeCounts(st), unknownPassives: st.unknownPassives, skills: st.skills,
       items: st.items.map((i) => ({
         slot: i.slot, rarity: i.rarity,
         name: i.rarity === 'unique' ? lang.uniques?.[i.name] ?? i.name : i.name === i.base ? fr(i.name) : i.name,
