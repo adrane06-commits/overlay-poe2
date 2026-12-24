@@ -76,8 +76,8 @@ export interface Item {
   essencePaliers?: Record<string, number>;
 }
 
-/** Ce qu'une ligne donne ou ce dont elle profite (src/engine/synergy.ts). limits : la ligne ne parle que d'attaques, de sorts… */
-export interface Role { theme: string; dir: 'give' | 'want'; line: number; limits?: string[]; weapons?: string[] }
+/** Ce qu'une ligne donne ou ce dont elle profite (src/engine/synergy.ts). limits : la ligne ne parle que d'attaques, de sorts… ; on : rune, classes d'objets où la ligne agit. */
+export interface Role { theme: string; dir: 'give' | 'want'; line: number; limits?: string[]; weapons?: string[]; on?: string[] }
 /** Une chose du jeu (data/patches/<patch>/game.json). lines : textes français du jeu, mots-clés entre crochets ([Clé|texte]). */
 export interface GameEntry {
   kind: 'gem' | 'support' | 'unique' | 'passive' | 'rune' | 'currency' | 'mod' | 'base';
@@ -94,5 +94,7 @@ export interface GameEntry {
   /** Soutien : types acceptés et refusés ; family : même soutien à un autre niveau. */
   allow?: string[]; exclude?: string[]; family?: string;
   ascendancy?: string; slot?: string;
+  /** Passif : son identifiant dans l'arbre. Objet : sa classe dans le jeu (« Two Hand Mace »). */
+  id?: string; cls?: string;
 }
 export interface GameData { source: string; terms: Record<string, [string, string]>; entries: GameEntry[] }

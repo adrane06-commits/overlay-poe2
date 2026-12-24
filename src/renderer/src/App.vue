@@ -135,6 +135,8 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 // Onglets Chercher et Théorie : fiche à ouvrir, et chose dont partent les idées.
+/** Build suivi et son étape : l'onglet Théorie se refait quand l'un change. */
+const followed = computed(() => { const b = builds.value.builds.find((x) => x.key === builds.value.current); return b ? { key: `${b.key}|${b.stage}`, name: b.name } : null; });
 const openEntry = ref<number | null>(null);
 const theoryStart = shallowRef<{ i: number; name: string } | null>(null);
 const tab = ref<Tab>((() => { try { return TABS.find((t) => t.id === localStorage.getItem('tab'))?.id ?? 'craft'; } catch { return 'craft'; } })());
@@ -941,7 +943,7 @@ const choiceText = (c: Choice) => {
     </template>
 
     <template v-else-if="tab === 'theorie'">
-      <TheoryTab :start="theoryStart" :unique="uniq?.name ?? null" @start="theoryStart = $event" @open="openEntry = $event; tab = 'chercher'" />
+      <TheoryTab :build="followed" :start="theoryStart" :unique="uniq?.name ?? null" @start="theoryStart = $event" @open="openEntry = $event; tab = 'chercher'" />
     </template>
 
     <template v-else-if="tab === 'build'">

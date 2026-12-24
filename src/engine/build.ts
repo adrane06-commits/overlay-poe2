@@ -304,17 +304,21 @@ export function buildModIds(item: BuildItem, data: PatchData): string[] {
 
 /** Ligne d'objet à afficher : en français si le texte est connu, sinon l'anglais (translated: false). */
 export interface ItemLine { text: string; kind: 'implicit' | 'mod' | 'optional' | 'rune'; translated: boolean }
-export function itemLines(item: BuildItem, lang: Lang): ItemLine[] {
-  const line = (kind: ItemLine['kind']) => (text: string): ItemLine => {
-    const fr = frLine(text, lang);
-    return { text: fr ?? text, kind, translated: fr !== null };
-  };
+/** Phrases anglaises de l'objet, telles que le jeu les écrit (parfois sur deux lignes). */
+export function itemPhrases(item: BuildItem, lang: Lang): { en: string; kind: ItemLine['kind'] }[] {
   // une phrase du jeu peut tenir sur deux lignes (« Passives in Radius of X can be Allocated / without being connected… »)
   const phrases = (lines: string[]) => lines.flatMap((l, i) => {
     const two = (k: number) => k >= 0 && k + 1 < lines.length && !frLine(lines[k]!, lang) && !!frLine(`${lines[k]}\n${lines[k + 1]}`, lang);
     return two(i) ? [`${l}\n${lines[i + 1]}`] : two(i - 1) ? [] : [l];
   });
-  return [...phrases(item.implicits).map(line('implicit')), ...phrases(item.mods).map(line('mod')), ...phrases(item.optional).map(line('optional')), ...phrases(item.runes).map(line('rune'))];
+  const all = (kind: ItemLine['kind'], lines: string[]) => phrases(lines).map((en) => ({ en, kind }));
+  return [...all('implicit', item.implicits), ...all('mod', item.mods), ...all('optional', item.optional), ...all('rune', item.runes)];
+}
+export function itemLines(item: BuildItem, lang: Lang): ItemLine[] {
+  return itemPhrases(item, lang).map(({ en, kind }) => {
+    const fr = frLine(en, lang);
+    return { text: fr ?? en, kind, translated: fr !== null };
+  });
 }
 
 /**

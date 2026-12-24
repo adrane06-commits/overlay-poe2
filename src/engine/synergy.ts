@@ -94,7 +94,7 @@ export const skillThemes = (types: string[]) => [...new Set(types.map((t) => SKI
 // Une ligne sur ce que JE subis, ou sur ce qui est empêché, n'est ni un don ni un profit.
 const SELF = /\b(?:on you|on yourself|you are|you're|against you|inflicted on you|you can(?:'|no)t|immune|cannot be|can't be|avoid|reduced (?:effect|duration|magnitude) of|have no|applied to you|cannot|do(?:es)? not contribute|unable to)\b|\bcan(?:'|no)t (?:inflict|gain|Freeze|Shock|Ignite|Chill|Poison|Bleed|Block|Leech)|\bno (?:chance|longer)\b|^(?:\d+% )?reduced\b|^Limit\b|\bradius (?:is|are)\b/i;
 // Un inconvénient qui grandit avec la Rage ou les charges n'est pas « en profiter ».
-const DRAWBACK = (t: string) => /^(?:You )?Take \S+[^.]*\bDamage\b|\bincreased [^.]{0,30}Damage Taken/i.test(t) && !/\b(?:enem|target)/i.test(t);
+const DRAWBACK = (t: string) => /\b(?:slower|reduced) (?:start of |rate of )?Energy Shield Recharge|\breduced Energy Shield Recharge/i.test(t) || /^(?:You )?Take \S+[^.]*\bDamage\b|\bincreased [^.]{0,30}Damage Taken/i.test(t) && !/\b(?:enem|target)/i.test(t);
 const LIMITS: [string, RegExp][] = [
   ['Attack', /\bAttacks?\b/], ['Spell', /\bSpells?\b/], ['Melee', /\bMelee\b/], ['Projectile', /\bProjectiles?\b/], ['Slam', /\bSlams?\b/], ['Warcry', /\bWarcr(?:y|ies)\b/],
   ['Minion', /\bMinions?\b/], ['Totem', /\bTotems?\b/], ['Grenade', /\bGrenades?\b/], ['Channel', /\bChannelling\b/], ['Herald', /\bHeralds?\b/], ['Shapeshift', /\bShapeshift/], ['Trap', /\bTraps?\b/], ['Ally', /(?<!\bYou and )(?<!\byou and )\bAllies\b/], ['Companion', /\bCompanions?\b/],
@@ -110,7 +110,7 @@ export const weaponsIn = (text: string) => [...new Set(WEAPONS.flatMap(([re, w])
 export function readRoles(lines: string[]): Role[] {
   const out: Role[] = [];
   lines.forEach((raw, line) => {
-    const whole = raw.replace(/\s+/g, ' ').trim();
+    const whole = raw.replace(/\bnon-(?:\w+)(?: Skills?)?/gi, '').replace(/\s+/g, ' ').trim(); // « non-Minion Skills » ne parle pas des créatures
     // phrase par phrase ; « Supports Mark Skills, … » dit seulement ce que le soutien accepte
     const text = whole.split(/(?<=[a-z%)]\.) /).filter((p) => !SELF.test(p) && !DRAWBACK(p)).join(' ').replace(/^Supports [^,.]*/, '');
     if (!text) return;
@@ -142,8 +142,10 @@ export function supports(support: GameEntry, skill: GameEntry): boolean {
     return !(support.exclude?.length && typesMatch(support.exclude, types)) && (!support.allow?.length || typesMatch(support.allow, types));
   });
 }
-const isSkill = (e: GameEntry) => e.kind === 'gem' && !!e.types;
+export const isSkill = (e: GameEntry) => e.kind === 'gem' && !!e.types;
 
+/** Emplacement d'une classe d'objet du jeu. */
+export const slotOf = (cls: string) => /Bow|Mace|Warstaff|Dagger|Sword|Axe|Flail|Claw|Spear|Talisman|Wand|Staff|Sceptre/.test(cls) ? 'Arme' : /Shield|Targe|Buckler|Focus|Quiver/.test(cls) ? 'Main gauche' : cls;
 /** Deux choses utilisables ensemble : arme, soutien accepté, une seule ascendance, un seul objet par emplacement. */
 export function compatible(a: GameEntry, b: GameEntry): boolean {
   if (a === b || (a.kind === 'support' && b.kind === 'support' && a.family && a.family === b.family)) return false;
@@ -163,7 +165,7 @@ const TYPE_OF: Record<string, string[]> = { Minion: ['Minion', 'CreatesMinion'],
 // Qui agit, quel genre d'action, sous quelle forme : il faut une réponse dans chaque groupe que la ligne nomme (« Attaques de Projectiles » : les deux).
 const GROUPS = [['Minion', 'Companion', 'Ally', 'Totem', 'Trap'], ['Attack', 'Spell', 'Warcry', 'Herald'], ['Melee', 'Projectile', 'Slam', 'Grenade', 'Channel', 'Shapeshift']];
 /** La ligne s'applique-t-elle à cette compétence ? « Les Attaques… » ne sert à rien à un sort. */
-const fits = (r: Role, other: GameEntry) => (!isSkill(other) || !r.limits || GROUPS.every((g) => { const named = r.limits!.filter((l) => g.includes(l)); return !named.length || named.some((l) => (TYPE_OF[l] ?? [l]).some((t) => other.types!.includes(t))); }))
+export const fits = (r: Role, other: GameEntry) => (!isSkill(other) || !r.limits || GROUPS.every((g) => { const named = r.limits!.filter((l) => g.includes(l)); return !named.length || named.some((l) => (TYPE_OF[l] ?? [l]).some((t) => other.types!.includes(t))); }))
   && (!r.weapons || !other.weapons || r.weapons.some((w) => other.weapons!.includes(w)));
 
 export interface Link { theme: string; from: number; fromLine: number; to: number; toLine: number }
@@ -179,13 +181,16 @@ export function buildIndex(data: GameData): Index {
 }
 /** Liens entre deux choses : l'une donne un thème, l'autre en profite. Un lien par thème et par sens. skill : la compétence jouée, que chaque ligne doit servir. */
 export function linksBetween(ix: Index, a: number, b: number, skill?: GameEntry): Link[] {
-  const ok = (r: Role, other: GameEntry) => fits(r, other) && (!skill || fits(r, skill));
+  return linksIf(ix, a, b, (r, _me, other) => fits(r, other) && (!skill || fits(r, skill)));
+}
+/** Les mêmes liens, avec la règle de l'appelant : cette ligne de « me » compte-t-elle face à « other » ? */
+export function linksIf(ix: Index, a: number, b: number, ok: (r: Role, me: GameEntry, other: GameEntry) => boolean): Link[] {
   const out: Link[] = [];
   for (const [x, y] of [[a, b], [b, a]] as const) {
     const X = ix.data.entries[x]!, Y = ix.data.entries[y]!, done = new Set<string>();
     for (const g of X.roles ?? []) {
-      if (g.dir !== 'give' || done.has(g.theme) || !ok(g, Y)) continue;
-      const w = Y.roles?.find((r) => r.dir === 'want' && r.theme === g.theme && ok(r, X));
+      if (g.dir !== 'give' || done.has(g.theme) || !ok(g, X, Y)) continue;
+      const w = Y.roles?.find((r) => r.dir === 'want' && r.theme === g.theme && ok(r, Y, X));
       if (w) { done.add(g.theme); out.push({ theme: g.theme, from: x, fromLine: g.line, to: y, toLine: w.line }); }
     }
   }

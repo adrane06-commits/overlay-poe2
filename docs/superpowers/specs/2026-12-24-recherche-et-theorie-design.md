@@ -20,3 +20,8 @@
 
 ## Données
 `scripts/fetch-game.ts` écrit `data/patches/1.0.0/game.json` : RePoE (gemmes, passifs, runes, monnaies, mods, textes français) et Path of Building 2 (licence MIT, lignes des uniques, absentes de RePoE).
+
+## À partir du build importé (demande du joueur, 24/12/2026)
+- Départ par défaut quand un build est suivi : la compétence principale de l'étape choisie ; une liste permet d'en prendre une autre. « Au hasard » et « Idées avec ça » restent.
+- Pièces du build : gemmes, objets avec leurs vraies lignes, passifs notables. Écartés : ce que le build a déjà, les autres ascendances, les armes d'une autre classe, les soutiens que la compétence refuse, les runes d'un objet non porté.
+- Un unique dit de quel objet il prendrait la place. « Ce que ton build donne et utilise » montre aussi ce qui ne sert à rien et ce qui manque.

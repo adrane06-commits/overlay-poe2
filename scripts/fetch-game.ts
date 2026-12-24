@@ -3,7 +3,7 @@
 // Sources figées : fichiers du jeu exportés par RePoE (textes anglais et français) ; Path of Building 2 (MIT) pour les lignes des uniques
 // et la liste des gemmes et passifs réellement en jeu (RePoE exporte aussi ce qui n'est pas sorti).
 import { readFile, writeFile } from 'node:fs/promises';
-import { plain, readRoles, skillThemes, weaponsIn } from '../src/engine/synergy.ts';
+import { plain, readRoles, skillThemes, weaponsIn, slotOf } from '../src/engine/synergy.ts';
 import type { GameEntry } from '../src/engine/types.ts';
 
 const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // repoe-fork/poe2, 24/12/2026 (« Export 1.0.1.2.2 »)
@@ -46,17 +46,19 @@ function text(pairs: Pair[]) {
   return { lines: kept.map(([e, f]) => f || e), plainEn, ...(english.length ? { english } : {}) };
 }
 const runeLine = new Map<string, string[]>(); // rune : ligne anglaise → armes qui la portent
+const runeOn = new Map<string, string[]>(); // et toutes les classes d'objets où elle agit
 const plainOf: string[][] = [];
 const add = (e: Omit<GameEntry, 'lines'> & { pairs: Pair[] }, roles: boolean) => {
   const { pairs, ...rest } = e, { plainEn, ...t } = text(pairs);
-  const r = roles ? readRoles(plainEn).map((x) => { const weapons = rest.kind === 'rune' && runeLine.get(plainEn[x.line]!); return weapons ? { ...x, weapons } : x; }) : [];
+  const r = roles ? readRoles(plainEn).map((x) => { const weapons = rest.kind === 'rune' && runeLine.get(plainEn[x.line]!); const on = rest.kind === 'rune' && runeOn.get(plainEn[x.line]!); return { ...x, ...(weapons ? { weapons } : {}), ...(on ? { on } : {}) }; }) : [];
   plainOf.push(plainEn);
   entries.push({ ...rest, name: clean(rest.name), en: clean(rest.en), ...t, ...(r.length || rest.roles ? { roles: [...(rest.roles ?? []), ...r] } : {}) });
 };
 
 // ---- Gemmes : compétences, esprit, soutiens. Niveau 20 pour les valeurs.
 const last = (k: string) => k.split('/').pop()!.toLowerCase();
-const real = new Set([...pobGems.matchAll(/^\s*\["(Metadata\/[^"]+)"\]/gm)].map((m) => last(m[1]!)));
+// gameId : l'identifiant du jeu, que Path of Building change parfois (« SkillGemNightfallShieldThrow » → « SkillGemGlacialClash »)
+const real = new Set([...pobGems.matchAll(/(?:^\s*\[|gameId = )"(Metadata\/[^"]+)"/gm)].map((m) => last(m[1]!)));
 const sold = new Set(ee2.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.namespace === 'GEM').map((x) => x.refName));
 const skillLines = (id: string): Pair[] => {
   const s = skills[id], f = skillsFr[id], out: Pair[] = [];
@@ -173,7 +175,7 @@ for (const [k, p] of Object.entries<any>(tree.passives)) {
   add({
     kind: 'passive', name: treeFr.passives[k].name || p.name, en: p.name,
     sub: house ? `Ascendance ${ascFr[p.ascendancy].name}` : p.is_keystone ? 'Clé de voûte' : 'Passif notable',
-    pairs, ...(house ? { ascendancy: p.ascendancy } : {}), ...(weapons.length ? { weapons } : {}),
+    pairs, id: p.id, ...(house ? { ascendancy: p.ascendancy } : {}), ...(weapons.length ? { weapons } : {}),
   }, true);
 }
 console.log(`passifs : ${checked - wrong.length} textes identiques à Path of Building sur ${checked}`);
@@ -183,7 +185,6 @@ const uniqueInfo = new Map(Object.keys(uniques).map((k) => [uniques[k].name, { c
 const baseNames = new Set(Object.values<any>(bases).map((b) => b.name));
 const FIXED: Record<string, string> = { Corrupted: 'Corrompu', Mirrored: 'Reflété' };
 const FILES = ['amulet', 'belt', 'body', 'boots', 'bow', 'buckler', 'crestshield', 'crossbow', 'dagger', 'flask', 'focus', 'gloves', 'helmet', 'jewel', 'mace', 'quarterstaff', 'quiver', 'ring', 'sceptre', 'spear', 'staff', 'sword', 'talisman', 'targe', 'towershield', 'wand'];
-const WEAPON = /Bow|Crossbow|Mace|Warstaff|Dagger|Sword|Axe|Flail|Claw|Spear|Talisman|Wand|Staff|Sceptre/;
 let found = 0, lost = 0;
 const lostLines: string[] = [], uniqueSeen = new Set<string>();
 for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.lua`)))) for (const [, block] of lua.matchAll(/\[\[\r?\n([\s\S]*?)\r?\n\]\]/g)) {
@@ -221,10 +222,9 @@ for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.
   // la classe vient de la base : RePoE range les uniques sous « Mace » ou « Shield », sans dire à une ou deux mains
   const keys = Object.keys(bases).filter((k) => bases[k].name === base), baseKey = keys.find((k) => bases[k].release_state === 'released') ?? keys[0], cls: string = baseKey ? bases[baseKey].item_class : info.cls;
   if (!baseKey) console.log(`base inconnue : ${en} (${base})`);
-  const slot = WEAPON.test(cls) ? 'Arme' : /Shield|Targe|Buckler|Focus|Quiver/.test(cls) ? 'Main gauche' : cls;
   add({
-    kind: 'unique', name: info.fr || en!, en: en!, sub: `Unique · ${baseKey ? basesFr[baseKey].name : base} · ${className(cls)}`, pairs, slot,
-    ...(WEAPON.test(cls) ? { weapons: [cls] } : {}),
+    kind: 'unique', name: info.fr || en!, en: en!, sub: `Unique · ${baseKey ? basesFr[baseKey].name : base} · ${className(cls)}`, pairs, slot: slotOf(cls), cls,
+    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}),
   }, true);
 }
 console.log(`uniques : ${uniqueSeen.size}, ${found} lignes retrouvées dans les textes du jeu, ${lost} gardées en anglais ; sans texte : ${[...uniqueInfo.keys()].filter((n) => !uniqueSeen.has(n)).length}`);
@@ -233,12 +233,23 @@ if (process.env.VOIR) console.log(lostLines.join('\n'));
 // ---- Runes, noyaux d'âme, idoles : un effet par famille d'objets.
 const RUNE_WEAPON: Record<string, string[]> = { 'Wand or Staff': ['Wand', 'Staff'], 'Caster Weapon': ['Wand', 'Staff'], Bow: ['Bow'], Crossbow: ['Crossbow'], Spear: ['Spear'], Quarterstaff: ['Warstaff'], Dagger: ['Dagger'], Talisman: ['Talisman'], Wand: ['Wand'], Staff: ['Staff'], Sceptre: ['Sceptre'], 'One Hand Mace': ['One Hand Mace'], 'Two Hand Mace': ['Two Hand Mace'], 'One Hand Sword': ['One Hand Sword'], 'Two Hand Sword': ['Two Hand Sword'], 'Crossbow Bow or Spear': ['Crossbow', 'Bow', 'Spear'], 'One Hand Mace or Quarterstaff': ['One Hand Mace', 'Warstaff'], 'Maces or Talisman': ['One Hand Mace', 'Two Hand Mace', 'Talisman'], 'Quarterstaff or Spear': ['Warstaff', 'Spear'], Sword: ['One Hand Sword', 'Two Hand Sword'], Trap: ['TrapTool'] };
 
+const MARTIAL = ['Bow', 'Crossbow', 'Spear', 'Warstaff', 'Dagger', 'Talisman', 'One Hand Mace', 'Two Hand Mace', 'One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe', 'Flail', 'Claw'];
+const SHIELDS = ['TowerShield', 'CrestShield'], PARRY = ['Buckler', 'Targe'], ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', ...SHIELDS, ...PARRY, 'Focus'], CASTER = ['Wand', 'Staff'];
+const RUNE_ON: Record<string, string[]> = {
+  ...RUNE_WEAPON, 'Body Armour': ['Body Armour'], Boots: ['Boots'], Helmet: ['Helmet'], Gloves: ['Gloves'], Focus: ['Focus'], Buckler: ['Buckler'], 'Buckler or Targe': PARRY, 'Non-parrying Shields': SHIELDS, Shield: [...SHIELDS, ...PARRY],
+  Armour: ARMOUR, 'Martial Weapon': MARTIAL, 'Martial Weapon Wand or Staff': [...MARTIAL, ...CASTER], 'Martial Or Caster Weapon': [...MARTIAL, ...CASTER], All: [...ARMOUR, ...MARTIAL, ...CASTER, 'Sceptre'],
+};
+
 const target = (t: string | string[] | null, c: string) => [t ?? c].flat().map(plain).join(', ');
 for (const [k, a] of Object.entries<any>(augments)) {
   const f = augmentsFr[k], b = bases[k];
   if (!b || DNT.test(b.name) || b.release_state !== 'released') continue;
   const cats = Object.keys(a.categories), only = cats.every((c) => RUNE_WEAPON[c]);
-  runeLine.clear();
+  runeLine.clear(); runeOn.clear();
+  for (const c of cats) {
+    if (!RUNE_ON[c]) throw new Error(`famille d'objets inconnue : ${c}`);
+    for (const t of a.categories[c].stat_text ?? []) { const l = plain(clean(t)); runeOn.set(l, [...new Set([...(runeOn.get(l) ?? []), ...RUNE_ON[c]])]); }
+  }
   for (const c of cats) if (RUNE_WEAPON[c]) for (const t of a.categories[c].stat_text ?? []) runeLine.set(plain(clean(t)), RUNE_WEAPON[c]!);
   add({
     kind: 'rune', name: basesFr[k].name || b.name, en: b.name, sub: `${plain(f.type_name)}${a.required_level ? ` · niveau ${a.required_level}` : ''}`,
@@ -267,7 +278,7 @@ for (const [k, b] of Object.entries<any>(bases)) {
   const p = b.properties, val: [string, any][] = [['Armure', p.armour?.max], ["Bouclier d'énergie", p.energy_shield?.max], ['Évasion', p.evasion?.max], ['Sauvegarde runique', p.ward?.max], ['Blocage', p.block && `${p.block} %`],
     ['Dégâts physiques', p.physical_damage_max && `${p.physical_damage_min}-${p.physical_damage_max}`], ['Coup critique', p.critical_strike_chance && `${p.critical_strike_chance / 100} %`], ['Attaques par seconde', p.attack_time && (1000 / p.attack_time).toFixed(2)]];
   const shown = val.filter(([, v]) => v).map(([n, v]) => `${n} : ${v}`).join(' · ');
-  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`,
+  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class,
     pairs: [...(shown ? [[`= ${shown}`, shown] as Pair] : []), ...b.implicits.filter((m: string) => mods[m]?.text).map((m: string): Pair => [mods[m].text, modsFr[m]?.text])] }, false);
 }
 const range = (t: string) => t.replace(/[+-]?\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#');

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
-import { makeGame } from './game.ts';
+import { makeGame, type BuildAsk } from './game.ts';
 import { loadBuildData, loadGame, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, pairSearch, playSuite, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
@@ -690,6 +690,11 @@ else app.whenReady().then(async () => {
     stored.current = key;
     saveBuilds();
     sendBuilds();
+  });
+  // Idées de synergie pour le build suivi, à l'étape choisie (onglet Théorie).
+  ipcMain.handle('game-build', (_e, opt: BuildAsk) => {
+    const b = allBuilds().list.find((x) => x.key === stored.current), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
+    return stage ? theGame().buildIdea(b.name, b.build, stage, bd, lang, opt) : null;
   });
   ipcMain.on('build-delete', (_e, key: unknown) => {
     const s = stored.builds.find((b) => b.key === key);
