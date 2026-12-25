@@ -102,6 +102,7 @@ export interface GameEntry {
   only?: string;
   /** Unique, ou objet du build : chiffres comparables (itemstats.ts), sans les lignes propres à une variante (varies : il y en a). */
   stats?: Record<string, [number, number]>; varies?: true;
+  rest?: string[]; // objet du build importé : ses lignes qui n'entrent dans aucun chiffre
   /** Base d'armure, ou unique posé dessus : défenses de la base (itemstats.ts, Defence). Objet du build : sa qualité ; noDef : pièce d'armure dont la base est inconnue ou a plusieurs valeurs. */
   def?: [number, number, number, number]; quality?: number; noDef?: true;
   /** Arme d'attaque : ce qu'elle frappe sans mods (itemstats.ts, WeaponBase). noDef vaut aussi pour elle. */
