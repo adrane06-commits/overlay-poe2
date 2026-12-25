@@ -41,6 +41,12 @@ describe('solutions de dégâts en phrases', () => {
     const [s] = solutions({ part: 'gem', before: 100, was, list: [{ en: 'Eviscerate', from: 15, to: 18, after: 125, now: { ...was, ReqStr: 130 } }] }, all, () => undefined, plain);
     expect([s!.text, s!.cost, s!.change, s!.loses]).toEqual(['Monte Éviscération au niveau 18', 'niveau 15 aujourd’hui', '100 → 125 dégâts par seconde (+25 %)', ['il te manquerait 10 de Force']]);
   });
+  it('rare : la ligne à chercher et celle qu’elle remplace ; la meilleure se voit avant les uniques', () => {
+    const rare: EnginePart = { part: 'rare', before: 100, was, list: [{ en: 'X', slot: 'Amulet', new: ['+2 to Level of all Melee Skills'], gone: ['11% increased Rarity of Items found'], after: 116, now: was }, { en: 'X', slot: 'Gloves', new: ['a', 'b'], after: 105, now: was }] };
+    const unique: EnginePart = { part: 'unique', before: 100, was, list: [{ en: "Xoph's Blood", slot: 'Amulet', item: 'X', after: 200, now: was }] };
+    expect(ranked([unique, rare].flatMap((p) => solutions(p, all, () => undefined, plain, (l) => l.toUpperCase()))).map((s) => [s.text, s.cost])).toEqual([
+      ['Cherche « +2 TO LEVEL OF ALL MELEE SKILLS » sur ton amulette', 'à la place de « 11% INCREASED RARITY OF ITEMS FOUND »'], ['Porte Sang de Xoph', 'à la place de X (ton amulette)'], ['Cherche « A » et « B » sur tes gants', 'dans une place libre']]);
+  });
   it('plan : chaque pas comparé au précédent, puis le total', () => {
     const steps: EngineStep[] = [{ plan: 0, now: { dps: 100, survive: 4000 } }, { plan: 1, kind: 'support', en: 'Fire Penetration II', now: { dps: 150, survive: 4000 } }, { plan: 2, kind: 'passive', en: 'In Your Face', id: 'x', path: ['1', '2'], now: { dps: 180, survive: 4400 } }];
     expect(planned(steps, all, () => undefined, plain).map((s) => [s.text, s.cost, s.change])).toEqual([

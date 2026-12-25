@@ -7,11 +7,11 @@ export interface EngineGroup { group: number; name: string; gem?: string; dps: n
 export interface EngineLoad { groups: EngineGroup[]; main: number; level: number; boss?: string }
 /** en : nom anglais ; path : passifs à prendre ; old : rune ou soutien remplacé ; cond : ne marche que sous une condition que le calcul suppose remplie. */
 /** also : un second passif d'ascendance, pris avec le premier. */
-/** from, to : niveau de la gemme. */
-export interface EngineFind { en: string; from?: number; to?: number; id?: string; also?: string; alsoEn?: string; path?: string[]; ascendancy?: true; old?: string; slot?: string; item?: string; corrupted?: true; lineage?: true; cond?: true; after: number; now: Stats }
+/** from, to : niveau de la gemme ; new, gone : ligne à chercher sur un rare, et celle qu'elle remplace (anglais). */
+export interface EngineFind { en: string; from?: number; to?: number; new?: string[]; gone?: string[]; id?: string; also?: string; alsoEn?: string; path?: string[]; ascendancy?: true; old?: string; slot?: string; item?: string; corrupted?: true; lineage?: true; cond?: true; after: number; now: Stats }
 /** damage : dégâts ; survive : plus gros coup encaissé, moyenne (géométrique) des cinq types ; plan : les deux. */
 export type Goal = 'damage' | 'survive' | 'plan';
-export interface EnginePart { part: 'passive' | 'gem' | 'support' | 'unique' | 'rune'; goal?: Goal; before: number; was: Stats; list: EngineFind[] }
+export interface EnginePart { part: 'passive' | 'gem' | 'support' | 'unique' | 'rare' | 'rune'; goal?: Goal; before: number; was: Stats; list: EngineFind[] }
 /** Un pas du plan, mesuré avec les précédents en place ; plan 0 : le build tel qu'il est. */
 export interface EngineStep extends Partial<Omit<EngineFind, 'after' | 'now'>> { plan: number; kind?: EnginePart['part']; now: Stats }
 export interface DamageSolution { kind: string; i?: number; text: string; cost: string; change: string; gain: number; loses: string[]; wins: string[]; test?: string; lines: string[] }
@@ -54,10 +54,10 @@ export function side(was: Stats, now: Stats, goal: Goal = 'damage'): { loses: st
 }
 
 const SLOT: Record<string, string> = { 'Weapon 1': 'ton arme', 'Weapon 2': 'ta main gauche', Helmet: 'ton casque', 'Body Armour': 'ton armure', Gloves: 'tes gants', Boots: 'tes bottes', Amulet: 'ton amulette', 'Ring 1': 'ta bague 1', 'Ring 2': 'ta bague 2', 'Ring 3': 'ta bague 3', Belt: 'ta ceinture' };
-const KINDS: Record<EnginePart['part'], string[]> = { passive: ['passive', 'small'], gem: ['gem'], support: ['support'], unique: ['unique'], rune: ['rune'] };
+const KINDS: Record<EnginePart['part'], string[]> = { passive: ['passive', 'small'], gem: ['gem'], support: ['support'], unique: ['unique'], rare: [], rune: ['rune'] };
 
 /** find : la fiche d'un passif par son numéro (selon la classe) ; plain : le texte du jeu sans ses marques. */
-export function solutions(p: EnginePart, all: GameEntry[], find: (id: string) => number | undefined, plain: (s: string) => string): DamageSolution[] {
+export function solutions(p: EnginePart, all: GameEntry[], find: (id: string) => number | undefined, plain: (s: string) => string, fr: (line: string) => string = (l) => l): DamageSolution[] {
   const entry = (en: string, kinds: string[]) => { const i = all.findIndex((e) => e.en === en && kinds.includes(e.kind)); return i < 0 ? undefined : i; };
   const nameOf = (en: string, kinds: string[]) => { const i = entry(en, kinds); return plain(i === undefined ? en : all[i]!.name); };
   return p.list.map((f): DamageSolution => {
@@ -66,6 +66,7 @@ export function solutions(p: EnginePart, all: GameEntry[], find: (id: string) =>
     const { loses, wins } = side(p.was, f.now, goal), where = SLOT[f.slot ?? ''] ?? '', worn = f.item ? nameOf(f.item, ['unique', 'base']) : '';
     const old = f.old && f.old !== 'None' ? f.old : '', oldIndex = old ? entry(old, KINDS[p.part]) : undefined;
     if (p.part === 'support' && old) loses.push(`l’effet de ${nameOf(old, KINDS.support)}`); // il peut servir à autre chose que ces chiffres
+    const quote = (l: string[]) => l.map((x) => `« ${fr(x)} »`).join(' et ');
     const test = [
       f.cond ? 'Ce soutien demande une condition, t’enlève un effet ou change ta façon de jouer : le chiffre suppose la condition toujours remplie et ne compte pas l’effet perdu. Lis son texte.' : '',
       f.lineage ? 'Soutien de lignée : rare, regarde son prix.' : '', p.part === 'unique' ? 'Calculé avec des valeurs moyennes.' : '',
@@ -74,8 +75,8 @@ export function solutions(p: EnginePart, all: GameEntry[], find: (id: string) =>
     ].filter(Boolean).join(' ');
     return {
       kind: p.part, ...(i === undefined ? {} : { i }), gain: f.after - p.before, change: goal === 'plan' ? both(p.was, f.now) : `${nice(p.before)} → ${nice(f.after)} ${goal === 'survive' ? 'de coup encaissé' : 'dégâts par seconde'} (+${nice((f.after / p.before - 1) * 100)} %)`,
-      text: p.part === 'passive' ? `Prends « ${name} »${pair ? ` et « ${pair} »` : ''}` : p.part === 'gem' ? `Monte ${name} au niveau ${f.to}` : p.part === 'support' ? `Mets ${name}` : p.part === 'unique' ? `Porte ${name}` : `Pose ${name} sur ${where || worn}`,
-      cost: p.part === 'gem' ? `niveau ${f.from} aujourd’hui` : p.part === 'passive' ? `${n} point${n > 1 ? 's' : ''} ${f.ascendancy ? 'd’ascendance' : 'de passif'}` : p.part === 'unique' ? `à la place de ${worn}${where ? ` (${where})` : ''}` : old ? `à la place de ${nameOf(old, KINDS[p.part])}` : p.part === 'rune' ? 'dans une châsse vide' : 'dans une place libre',
+      text: p.part === 'rare' ? `Cherche ${quote(f.new!)} sur ${where || f.en}` : p.part === 'passive' ? `Prends « ${name} »${pair ? ` et « ${pair} »` : ''}` : p.part === 'gem' ? `Monte ${name} au niveau ${f.to}` : p.part === 'support' ? `Mets ${name}` : p.part === 'unique' ? `Porte ${name}` : `Pose ${name} sur ${where || worn}`,
+      cost: p.part === 'rare' ? (f.gone ? `à la place de ${quote(f.gone)}` : 'dans une place libre') : p.part === 'gem' ? `niveau ${f.from} aujourd’hui` : p.part === 'passive' ? `${n} point${n > 1 ? 's' : ''} ${f.ascendancy ? 'd’ascendance' : 'de passif'}` : p.part === 'unique' ? `à la place de ${worn}${where ? ` (${where})` : ''}` : old ? `à la place de ${nameOf(old, KINDS[p.part])}` : p.part === 'rune' ? 'dans une châsse vide' : 'dans une place libre',
       loses, wins, ...(test ? { test } : {}), // un soutien enlevé peut servir à autre chose que les dégâts : son texte est montré aussi
       lines: [...(e?.lines ?? []).slice(0, 6), ...(second === undefined ? [] : all[second]!.lines.slice(0, 6)), ...(p.part === 'support' && oldIndex !== undefined ? [`${all[oldIndex]!.name}, enlevé : ${all[oldIndex]!.lines[0] ?? ''}`] : [])].map(plain),
     };
@@ -98,8 +99,9 @@ export function total(steps: EngineStep[]): string {
 
 /** Le sûr d'abord, ce qui demande une condition ensuite, un changement d'objet en dernier ; la meilleure de chaque sorte passe avant les autres (un seul soutien prend la place enlevée). */
 export const ranked = (l: DamageSolution[]) => {
-  const tier = (s: DamageSolution) => (s.kind === 'unique' ? 2 : s.test?.startsWith('Ce soutien') ? 1 : 0);
-  const sorted = [...l].sort((a, b) => b.gain - a.gain), first = new Set(['gem', 'passive', 'support', 'rune'].map((k) => sorted.find((s) => s.kind === k && !tier(s))));
+  const rare = l.filter((s) => s.kind === 'rare').sort((a, b) => b.gain - a.gain)[0]; // la meilleure ligne à chercher se voit d'emblée
+  const tier = (s: DamageSolution) => (s === rare ? 0 : s.kind === 'unique' || s.kind === 'rare' ? 2 : s.test?.startsWith('Ce soutien') ? 1 : 0);
+  const sorted = [...l].sort((a, b) => b.gain - a.gain), first = new Set(['gem', 'passive', 'support', 'rune', 'rare'].map((k) => sorted.find((s) => s.kind === k && !tier(s))));
   return sorted.sort((a, b) => tier(a) - tier(b) || Number(first.has(b)) - Number(first.has(a)) || b.gain - a.gain);
 };
 

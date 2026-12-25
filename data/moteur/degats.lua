@@ -111,6 +111,18 @@ local function taken(add, group)
 	return o
 end
 
+-- Un changement acceptable : au plus 2 % de dégâts ou de survie perdus, 10 % sur un seul type de coup, et ni Esprit ni attribut qui manque
+local function legal(was, o)
+	if dps(o) < dps(was) * 0.98 or survive(o) < survive(was) * 0.98 then return false end
+	for _, t in ipairs(TYPES) do if num(o[t .. "MaximumHitTaken"]) < num(was[t .. "MaximumHitTaken"]) * 0.9 then return false end end
+	if num(o.SpiritUnreserved) < 0 and num(o.SpiritUnreserved) < num(was.SpiritUnreserved) then return false end
+	for _, a in ipairs({ "Str", "Dex", "Int" }) do
+		local lack = num(o["Req" .. a]) - num(o[a])
+		if lack > 0 and lack > num(was["Req" .. a]) - num(was[a]) then return false end
+	end
+	return true
+end
+
 --- Paires de passifs d'ascendance que les points restants permettent ; ascendGain (solve) : ce que chacun donne seul.
 function ascendancy_pairs(spec, asc)
 	local list, out = {}, {}
@@ -124,6 +136,108 @@ function ascendancy_pairs(spec, asc)
 		if asc + #ids <= 8 then out[#out + 1] = { a = a, b = b, add = add, ids = ids } end
 	end end
 	return out
+end
+
+--- Texte d'une ligne sans ses valeurs : « +(5-8) to Strength » et « +7 to Strength » donnent la même clé.
+local function shape(line) return (line:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("[%d%.]+", "#"):gsub("[+-]#", "#")) end
+
+--- Une ligne de plus, à la place de la moins utile du même côté (préfixe ou suffixe), sur chaque rare porté.
+-- Valeur choisie : l'avant-dernier palier que le personnage peut porter, au milieu ; PoB ne dit pas la rareté du mod.
+local function rares(q, base, score, fast, full, found)
+	local items = build.itemsTab
+	for name, slot in pairs(items.slots) do
+		local item = slot.selItemId and items.items[slot.selItemId]
+		if item and item.rarity == "RARE" and item.affixes and slot.nodeId == nil and not name:find("Swap") then
+			-- le même objet en simple texte, dont on peut changer une ligne
+			local raw = {}
+			for l in item:BuildRaw():gmatch("[^\n]+") do if not l:find("^Crafted: ") and not l:find("^Prefix: ") and not l:find("^Suffix: ") then raw[#raw + 1] = l end end
+			local function remade(without, with)
+				local out, left = {}, {}
+				for _, l in ipairs(without or {}) do left[l] = (left[l] or 0) + 1 end
+				for _, l in ipairs(raw) do local text = l:gsub("{.-}", "") if (left[text] or 0) > 0 then left[text] = left[text] - 1 else out[#out + 1] = l end end
+				for _, l in ipairs(with or {}) do out[#out + 1] = l end
+				local n = new("Item"):Item(table.concat(out, "\n"))
+				n.runes = copyTable(item.runes, true)
+				return { repSlotName = name, repItem = n }
+			end
+			-- ce qui peut sortir sur cette base, par sorte de ligne, du plus bas palier au plus haut
+			local sorts, known = {}, {}
+			for id, mod in pairs(item.affixes) do
+				if (mod.type == "Prefix" or mod.type == "Suffix") and mod[1] and item:GetModSpawnWeight(mod) > 0 then
+					local text = {}
+					for i, l in ipairs(mod) do text[i] = shape(l) end
+					local key = mod.type .. mod.group .. table.concat(text, "|")
+					sorts[key] = sorts[key] or { key = key, type = mod.type, group = mod.group, tiers = {} }
+					table.insert(sorts[key].tiers, mod)
+					if not mod[2] then local k = known[text[1]] if k == nil then known[text[1]] = { type = mod.type, group = mod.group } elseif k and k.type ~= mod.type then known[text[1]] = false end end
+				end
+			end
+			-- les mods de l'objet : écrits dans le code, sinon retrouvés par leur texte quand il n'y a pas de doute
+			local units, free, lines = {}, {}, {}
+			for _, m in ipairs(item.explicitModLines) do lines[m.line] = (lines[m.line] or 0) + 1 end
+			if item.crafted then
+				for type, list in pairs({ Prefix = item.prefixes, Suffix = item.suffixes }) do
+					local count, custom = 0, 0
+					for _, m in ipairs(item.explicitModLines) do if m.custom then custom = custom + 1 end end
+					for i = 1, list.limit or item.affixLimit / 2 do
+						local mod = list[i] and item.affixes[list[i].modId]
+						if mod then
+							local u, whole = { type = type, group = mod.group, lines = {}, stuck = list[i].fractured }, true
+							for k, l in ipairs(mod) do u.lines[k] = l if not lines[l] then whole = false end end
+							u.stuck = u.stuck or not whole
+							units[#units + 1] = u
+						else count = count + 1 end
+					end
+					free[type] = count > 0 and custom == 0
+				end
+			else
+				-- une ligne qui peut être la moitié d'un mod double présent en entier : on ne sait pas laquelle, elle reste
+				local shapes = {}
+				for l in pairs(lines) do shapes[shape(l)] = true end
+				for _, s in pairs(sorts) do
+					local whole = s.tiers[1][2] ~= nil
+					for _, l in ipairs(s.tiers[1]) do whole = whole and shapes[shape(l)] end
+					if whole then for _, l in ipairs(s.tiers[1]) do known[shape(l)] = false end end
+				end
+				for _, m in ipairs(item.explicitModLines) do local k = known[shape(m.line)] if k then units[#units + 1] = { type = k.type, group = k.group, lines = { m.line }, stuck = m.fractured } end end
+			end
+			-- l'objet recopié doit redonner les mêmes chiffres, sinon rien n'est proposé pour lui
+			if #units > 0 and math.abs(GOAL.plan(full(remade())) - GOAL.plan(base)) <= GOAL.plan(base) * 1e-6 then
+				local weak = {}
+				for _, u in ipairs(units) do
+					if not u.stuck then
+						local o = full(remade(u.lines))
+						local v = GOAL.plan(o)
+						if legal(base, o) and (not weak[u.type] or v > weak[u.type].v) then weak[u.type] = { u = u, v = v } end
+					end
+				end
+				for key, s in pairs(sorts) do
+					table.sort(s.tiers, function(a, b) return a.level < b.level end)
+					local able = {}
+					for _, m in ipairs(s.tiers) do if math.floor(m.level * 0.8) <= build.characterLevel then able[#able + 1] = m end end
+					local mod, same = able[math.max(1, #able - 1)], nil
+					for _, u in ipairs(units) do if u.group == s.group then same = u end end
+					local out = same or not free[s.type] and weak[s.type] and weak[s.type].u
+					if mod and (out and not out.stuck or not same and free[s.type]) then
+						local with = {}
+						for i, l in ipairs(mod) do with[i] = itemLib.applyRange(l, 0.5) end
+						local over = remade(out and out.lines, with)
+						local gain = fast(over) - score(base)
+						if gain > score(base) * 0.005 then
+							local old = {}
+							for i, l in ipairs(out and out.lines or {}) do old[i] = l for _, m in ipairs(item.explicitModLines) do if m.line == l then old[i] = itemLib.applyRange(l, m.range or 0.5) end end end
+							found[#found + 1] = { key = name .. key, rate = gain, over = over, sort = name:gsub("%d", "") .. key, send = { en = item.title or item.baseName, slot = name, new = with, gone = out and old or nil } }
+						end
+					end
+				end
+			else io.stderr:write("copie infidele ", name, "\n") end
+		end
+	end
+	-- deux idées au plus par objet, et pas deux fois la même pour les deux bagues
+	table.sort(found, function(a, b) if a.rate ~= b.rate then return a.rate > b.rate end return a.key < b.key end)
+	local kept, count, had = {}, {}, {}
+	for _, f in ipairs(found) do local n = f.send.slot if not had[f.sort] then had[f.sort] = true count[n] = (count[n] or 0) + 1 if count[n] <= 2 then kept[#kept + 1] = f end end end
+	return kept
 end
 
 --- Les solutions testées une par une : {gain, …}. « full » refait le calcul complet pour montrer ce qui change à côté.
@@ -264,6 +378,7 @@ local function solve(id, q, pool)
 		end
 	end
 	report("unique", found, 5)
+	report("rare", rares(q, base, score, fast, full, {}), 8)
 	end
 
 	-- 5. runes : chacune à la place de chaque rune posée, ou dans une châsse vide
@@ -316,16 +431,6 @@ local function plan(id, q)
 	q.goal = "plan"
 	solve(id, q, pool)
 	local gems, spent, fixed, used = build.skillsTab.socketGroupList[q.group].gemList, 0, {}, {}
-	local function legal(was, o)
-		if dps(o) < dps(was) * 0.98 or survive(o) < survive(was) * 0.98 then return false end
-		for _, t in ipairs(TYPES) do if num(o[t .. "MaximumHitTaken"]) < num(was[t .. "MaximumHitTaken"]) * 0.9 then return false end end
-		if num(o.SpiritUnreserved) < 0 and num(o.SpiritUnreserved) < num(was.SpiritUnreserved) then return false end
-		for _, a in ipairs({ "Str", "Dex", "Int" }) do
-			local lack = num(o["Req" .. a]) - num(o[a])
-			if lack > 0 and lack > num(was["Req" .. a]) - num(was[a]) then return false end
-		end
-		return true
-	end
 	for step = 0, STEPS do
 		use(q.group)
 		local calc, base = build.calcsTab:GetMiscCalculator()

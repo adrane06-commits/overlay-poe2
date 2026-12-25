@@ -3,7 +3,7 @@ import { THEMES, bestIdea, buildIndex, isStyle, makeSearch, partners, plain, typ
 import { advice, flows, lost, ownedOf, pickAdvice, type Advice } from '../engine/mybuild.ts';
 import { compareStats, DEFENCES, isArmour, isAttackWeapon, showDiff, withQuality } from '../engine/itemstats.ts';
 import { copiedStats, type Copied } from '../engine/copied.ts';
-import type { Build, Stage } from '../engine/build.ts';
+import { frLine, type Build, type Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import { slotOf } from '../engine/synergy.ts';
 import { CLASSES, makeAsk, type Asked } from '../engine/question.ts';
@@ -151,9 +151,9 @@ export function makeGame(data: GameData, tree: Tree) {
     },
     /** ownedOf donne les fiches des passifs de cette classe ; les numéros de l'arbre passent par bd.passives. */
     boost(build: Build, stage: Stage, bd: BuildData, lang: Lang, parts: EnginePart[], steps?: EngineStep[]): Pick<BoostView, 'head' | 'list'> {
-      const o = ownedOf(ix, build, stage, bd, lang), find = (id: string) => o.at.get(bd.passives[id] ?? '');
+      const o = ownedOf(ix, build, stage, bd, lang), find = (id: string) => o.at.get(bd.passives[id] ?? ''), fr = (l: string) => { const t = plain(frLine(l, lang) ?? l); return l.startsWith('+') && !t.startsWith('+') ? `+${t}` : t; };
       if (steps) return { head: total(steps), list: planned(steps, all, find, plain) };
-      return { head: parts[0]?.goal === 'survive' ? hits(parts[0].was) : '', list: ranked(parts.flatMap((p) => solutions(p, all, find, plain))) };
+      return { head: parts[0]?.goal === 'survive' ? hits(parts[0].was) : '', list: ranked(parts.flatMap((p) => solutions(p, all, find, plain, fr))) };
     },
     buildIdea(name: string, build: Build, stage: Stage, bd: BuildData, lang: Lang, opt: BuildAsk): BuildIdea | null {
       const o = ownedOf(ix, build, stage, bd, lang), own = o.ix.data.entries;

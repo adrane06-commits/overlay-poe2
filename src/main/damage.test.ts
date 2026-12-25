@@ -38,11 +38,11 @@ describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
     expect(game.damage('a', 'x', stage, load).warn[0]).toMatch(/autre version de Path of Building/);
     const parts: EnginePart[] = [];
     await engine.solve(load.main, 'damage', (p) => parts.push(p));
-    expect(parts.map((p) => p.part)).toEqual(['passive', 'gem', 'support', 'unique', 'rune']);
+    expect(parts.map((p) => p.part)).toEqual(['passive', 'gem', 'support', 'unique', 'rare', 'rune']);
     for (const p of parts) { expect(p.before).toBeCloseTo(quake.dps, 3); expect(p.list.length).toBeGreaterThan(0); for (const f of p.list) expect(f.after).toBeGreaterThan(p.before); }
     const list = game.boost(b, stage, bd, lang, parts).list;
     expect(list.length).toBe(parts.reduce((n, p) => n + p.list.length, 0));
-    expect(list.filter((s) => s.i === undefined).map((s) => s.text)).toEqual([]); // tout a sa fiche en français
+    expect(list.filter((s) => s.i === undefined && s.kind !== 'rare').map((s) => s.text)).toEqual([]); // tout a sa fiche en français, sauf une ligne à chercher
     expect(list.every((s) => /^\d.* → \d.* dégâts par seconde \(\+/.test(s.change))).toBe(true);
     expect(game.damage('a', 'x', stage, load)).toMatchObject({ skills: expect.arrayContaining([expect.objectContaining({ group: load.main, i: expect.any(Number) })]) });
   });

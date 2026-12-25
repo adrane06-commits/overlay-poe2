@@ -737,7 +737,7 @@ else app.whenReady().then(async () => {
       await damage.load(x.key, decodePob(x.s.code), x.stage.sets ?? {});
       const parts: EnginePart[] = [], steps: EngineStep[] = [], view = (left: number): BoostView => ({ key: x.key, group: group as number, goal, left, ...theGame().boost(x.b.build, x.stage, bd, lang, parts, goal === 'plan' ? steps : undefined) });
       if (goal === 'plan') await damage.plan(group as number, (s) => { steps.push(s); win.webContents.send('boost', view(1)); });
-      else await damage.solve(group as number, goal, (p) => { parts.push(p); win.webContents.send('boost', view((goal === 'survive' ? 4 : 5) - parts.length)); });
+      else await damage.solve(group as number, goal, (p) => { parts.push(p); win.webContents.send('boost', view((goal === 'survive' ? 5 : 6) - parts.length)); });
       boosts.set(id, view(0));
       return boosts.get(id)!;
     } catch (e) { return boosting === id ? { error: `Solutions non calculées : ${(e as Error).message}` } : null; } finally { if (boosting === id) boosting = ''; }

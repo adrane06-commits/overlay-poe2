@@ -41,9 +41,26 @@ describe.skipIf(!ready)('encaisser plus et plan complet', () => {
     expect(again.groups.find((g) => g.group === again.main)!.dps).toBeCloseTo(gems[0]!.after, 3);
   });
 
+  it('rare : une ligne changée, même côté, même chiffre qu’un build dont l’objet a cette ligne', { timeout: 100_000 }, async () => {
+    const xml = witchhunter().replace('200% increased Armour', '+20 to Strength'), { parts } = await survive(other, xml), rare = parts.find((p) => p.part === 'rare')!.list, arm = rare.filter((f) => f.slot === 'Body Armour');
+    expect(arm.length).toBeGreaterThan(0);
+    expect(arm.length).toBeLessThanOrEqual(2);
+    // la Vie est un préfixe, la Force un suffixe comme les résistances
+    for (const f of arm) { expect(f.gone).toHaveLength(1); expect(f.new!.join()).not.toMatch(f.gone![0] === '+20 to Strength' ? /maximum Life|Armour/ : /Resistance|Strength/); }
+    const best = arm[0]!, line = best.gone![0]!;
+    expect(xml).toContain(`\n${line}\n`);
+    const again = await survive(other, xml.replace(`\n${line}\n`, `\n${best.new!.join('\n')}\n`));
+    expect(again.parts[0]!.before).toBeCloseTo(best.after, 3);
+  });
+
+  it('rare : deux lignes qui peuvent être un seul mod double ne sont pas remplacées', { timeout: 100_000 }, async () => {
+    const { parts } = await survive(other, witchhunter());
+    expect(parts.find((p) => p.part === 'rare')!.list.filter((f) => f.slot === 'Body Armour')).toEqual([]);
+  });
+
   it('chaque chiffre annoncé est celui du build refait, et le plan laisse le build intact', { timeout: 100_000 }, async () => {
     const { parts, main } = await survive(engine, witchhunter()), was = parts[0]!.was, steps: EngineStep[] = [];
-    expect(parts.map((p) => p.part)).toEqual(['passive', 'gem', 'unique', 'rune']);
+    expect(parts.map((p) => p.part)).toEqual(['passive', 'gem', 'unique', 'rare', 'rune']);
     expect(parts[0]!.before).toBeCloseTo((was.PhysicalMaximumHitTaken! * was.FireMaximumHitTaken! * was.ColdMaximumHitTaken! * was.LightningMaximumHitTaken! * was.ChaosMaximumHitTaken!) ** 0.2, 3);
     // un passif qui donne une compétence (barrière d'Égide magique) compte, avec celui qui l'étend au physique et au chaos
     const ward = parts[0]!.list.find((f) => f.also)!;
