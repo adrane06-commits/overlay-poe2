@@ -62,6 +62,7 @@ describe('code PoB', () => {
     expect(items.find((i) => i.slot === 'Amulet')).toEqual({
       slot: 'Amulet', rarity: 'rare', name: 'Rage Heart', base: 'Stellar Amulet',
       implicits: ['+5 to all Attributes'], mods: ['+13 to maximum Life', '+34 to maximum Mana', '+18 to Strength'], optional: [], runes: [],
+      exact: ['+5 to all Attributes', '+13 to maximum Life', '+34 to maximum Mana', '+18 to Strength'],
     });
     const gloves = items.find((i) => i.slot === 'Gloves')!;
     expect(gloves.runes.some((l) => l.startsWith('Bonded:'))).toBe(true);

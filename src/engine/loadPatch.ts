@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import type { BaseClass, BuildData, Essence, GameData, Icons, Mod, PatchData } from './types.ts';
+import type { BaseClass, BuildData, Essence, GameData, Icons, Mod, PatchData, Tree } from './types.ts';
 import type { Lang } from './parseItem.ts';
 
 // data/ est à deux dossiers du code, que ce soit src/engine (tests) ou out/main (overlay compilé).
@@ -44,6 +44,11 @@ export function loadBuildData(patch: string): BuildData {
 /** Tout le jeu, pour les onglets Chercher et Théorie (scripts/fetch-game.ts). 3 Mo : lu à la première demande. */
 export function loadGame(patch: string): GameData {
   return JSON.parse(readFileSync(new URL(`../../data/patches/${patch}/game.json`, import.meta.url), 'utf8'));
+}
+
+/** Les passifs qui se touchent sur l'arbre, par paires d'identifiants, et les premiers points de chaque classe. */
+export function loadTree(patch: string): Tree {
+  return JSON.parse(readFileSync(new URL(`../../data/patches/${patch}/tree.json`, import.meta.url), 'utf8'));
 }
 
 export function loadIcons(patch: string): Icons {

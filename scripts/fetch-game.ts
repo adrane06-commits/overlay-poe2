@@ -4,6 +4,7 @@
 // et la liste des gemmes et passifs réellement en jeu (RePoE exporte aussi ce qui n'est pas sorti).
 import { readFile, writeFile } from 'node:fs/promises';
 import { plain, readRoles, skillThemes, weaponsIn, slotOf } from '../src/engine/synergy.ts';
+import { readCosts, readEffects, readGuard } from '../src/engine/effects.ts';
 import { isArmour, isAttackWeapon, itemStats, type Defence, type Piece, type WeaponBase } from '../src/engine/itemstats.ts';
 import type { GameEntry } from '../src/engine/types.ts';
 
@@ -49,12 +50,17 @@ function text(pairs: Pair[]) {
 const runeLine = new Map<string, string[]>(); // rune : ligne anglaise → armes qui la portent
 const runeOn = new Map<string, string[]>(); // et toutes les classes d'objets où elle agit
 const plainOf: string[][] = [];
+const guards = new Map<string, NonNullable<ReturnType<typeof readGuard>>>(); // compétence → barrière, pour le passif qui la donne
 const add = (e: Omit<GameEntry, 'lines'> & { pairs: Pair[] }, roles: boolean) => {
   const { pairs, ...rest } = e, { plainEn, ...t } = text(pairs);
   const r = roles ? readRoles(plainEn).map((x) => { const weapons = rest.kind === 'rune' && runeLine.get(plainEn[x.line]!); const on = rest.kind === 'rune' && runeOn.get(plainEn[x.line]!); return { ...x, ...(weapons ? { weapons } : {}), ...(on ? { on } : {}) }; }) : [];
   plainOf.push(plainEn);
+  // rune : « Gloves: +2% … » ; la ligne se lit sans le nom de l'emplacement, gardé dans « on »
+  const kept = /^(passive|small|rune|unique)$/.test(rest.kind) ? readEffects(plainEn.map((l) => (rest.kind === 'rune' ? l.replace(/^[^:+\d]+: /, '') : l))).flatMap((x) => { const on = runeOn.get(plainEn[x.line]!); return rest.kind !== 'rune' ? [x] : on ? [{ ...x, on }] : []; }) : [];
+  const cost = /^(gem|support)$/.test(rest.kind) ? readCosts(plainEn) : [], guard = rest.kind === 'gem' ? readGuard(plainEn) : rest.kind === 'passive' ? guards.get(plainEn.map((l) => l.match(/^Grants Skill: (.+)$/)?.[1]).find(Boolean) ?? '') : undefined;
+  if (guard && rest.kind === 'gem') guards.set(rest.en, guard);
   t.lines = t.lines.map((l) => l.replace(/\{\d\}/g, '#')); // nombre que les fichiers ne donnent pas (« Tuez {0} monstres »)
-  entries.push({ ...rest, name: clean(rest.name).replace(/\s*:\s*\{0\}$/, ''), en: clean(rest.en), ...t, ...(r.length || rest.roles ? { roles: [...(rest.roles ?? []), ...r] } : {}) });
+  entries.push({ ...rest, name: clean(rest.name).replace(/\s*:\s*\{0\}$/, ''), en: clean(rest.en), ...t, ...(cost.length ? { costs: cost } : {}), ...(guard ? { guard } : {}), ...(kept.length ? { effects: kept } : {}), ...(r.length || rest.roles ? { roles: [...(rest.roles ?? []), ...r] } : {}) });
 };
 
 // ---- Gemmes : compétences, esprit, soutiens. Niveau 20 pour les valeurs.
@@ -72,6 +78,7 @@ const skillLines = (id: string): Pair[] => {
 };
 const rank = new Map<string, number>();
 const gemKeys = Object.keys(gems).filter((k) => !DNT.test(gems[k].base_item.display_name) && (real.has(last(k)) || sold.has(gems[k].base_item.display_name)) && gems[k].grants_skills.length);
+const asks = (g: any) => ([['strength', 'r'], ['dexterity', 'g'], ['intelligence', 'b']] as const).filter(([k]) => g.requirement_weights?.[k]).map(([, c]) => c).join('');
 const twins = new Set<string>();
 for (const k of gemKeys) {
   const g = gems[k], f = gemsFr[k], main = skills[g.grants_skills[0]], a = main.active_skill, isSupport = g.gem_type === 'support';
@@ -89,7 +96,7 @@ for (const k of gemKeys) {
   const sup = g.grants_skills.map((x: string) => skills[x].support_gem).find(Boolean);
   rank.set(k, entries.length);
   add({
-    kind: isSupport ? 'support' : 'gem', name: f.base_item.display_name || en, en,
+    kind: isSupport ? 'support' : 'gem', name: f.base_item.display_name || en, en, ...(isSupport ? (/^[rgb]$/.test(g.color ?? '') ? { color: g.color } : {}) : asks(g) ? { color: asks(g) } : {}),
     sub: isSupport ? 'Gemme de soutien' : `${granted ? 'Compétence donnée par un objet ou une ascendance' : g.gem_type === 'spirit' ? "Gemme d'esprit" : 'Gemme de compétence'}${types.includes('Attack') ? ' · attaque' : types.includes('Spell') ? ' · sort' : ''}`,
     pairs,
     ...(granted ? { granted: true as const } : {}),
@@ -413,6 +420,14 @@ const json = JSON.stringify({
   terms, entries,
 });
 await writeFile(new URL('game.json', dir), json);
+// Arbre : quels passifs se touchent, pour compter les points jusqu'à l'un d'eux. Sans les départs de classe, qu'on ne traverse pas.
+const treeNodes = pobTree.nodes as Record<string, any>, start = (n: any) => n.classesStart || n.classStartIndex !== undefined;
+const treeLinks = Object.values(treeNodes).flatMap((n) => (n.stringId && !start(n) ? (n.connections ?? []).flatMap((c: any) => { const to = treeNodes[c.id]; return to?.stringId && !start(to) ? [[n.stringId, to.stringId]] : []; }) : []));
+await writeFile(new URL('tree.json', dir), JSON.stringify({ source: `https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/${POB_COMMIT}/src/TreeData/1_0/tree.json (MIT)`, links: treeLinks,
+  // par classe : les premiers points que l'on peut prendre
+  starts: Object.fromEntries(Object.values(treeNodes).filter(start).flatMap((n) => (n.classesStart ?? []).map((c: string) => [c, Object.values(treeNodes).filter((x) => x.stringId && !start(x) && !x.ascendancyName && ((n.connections ?? []).some((y: any) => treeNodes[y.id] === x) || (x.connections ?? []).some((y: any) => treeNodes[y.id] === n))).map((x) => x.stringId)]))),
+}));
+console.log(`tree.json : ${treeLinks.length} liens ; départs : ${Object.values(treeNodes).filter(start).map((n) => n.name).join(', ')}`);
 if (process.env.ANGLAIS) await writeFile(process.env.ANGLAIS, JSON.stringify(plainOf)); // textes anglais, pour relire les rôles
 await writeFile(new URL('LICENSE-PathOfBuilding.txt', dir), await pob('LICENSE.md'));
 const kinds: Record<string, number> = {};

@@ -16,10 +16,14 @@ export interface BuildSkill { gem: BuildGem; supports: BuildGem[] }
  * « Optional » d'un fichier .build de site (mods souhaités mais pas visés) ; mixed : implicites et runes sont mêlés aux mods ;
  * note : mot de l'auteur sur cet emplacement.
  */
-export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; quality?: number; mixed?: true; note?: string }
+export interface BuildItem { slot: string; rarity: 'normal' | 'magic' | 'rare' | 'unique'; name: string; base?: string; implicits: string[]; mods: string[]; optional: string[]; runes: string[]; quality?: number; mixed?: true; note?: string; /** Lignes (sans « Bonded ») avec la valeur exacte de l'auteur, quand PoB écrit une fourchette et sa position ({range:0.3}). */ exact?: string[]; /** Runes posées (noms anglais). */ sockets?: string[]; /** Châsses vides. */ free?: number; corrupted?: true }
 export type Attribute = 'Force' | 'Dextérité' | 'Intelligence';
 /** Une étape du build (un « loadout » de PoB) ; attribute : choix de l'auteur sur un passif d'attribut ; unknownPassives : passifs absents de nos données (arbre d'une autre version) ; tree : version de l'arbre dans PoB (« 0.5 »). */
-export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3; attribute?: Attribute; note?: string }[]; unknownPassives: number; tree?: string; skills: BuildSkill[]; items: BuildItem[] }
+export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1 | 2 | 3; attribute?: Attribute; note?: string }[]; unknownPassives: number; tree?: string; skills: BuildSkill[]; items: BuildItem[];
+  /** Compétences qu'un objet donne (Foulée infernale), avec les soutiens que l'auteur y a mis : pas des gemmes à prendre. */
+  granted?: BuildSkill[];
+  /** Totaux écrits par Path of Building dans le code (Life, Armour, FireResist…), pour l'arbre et les jeux actifs seulement. */
+  numbers?: Record<string, number> }
 /** source : code PoB, ou fichier .build d'un site (author, link ; level 0 : pas de niveau de personnage). */
 export interface Build {
   source: 'pob' | 'file'; className: string; ascendancy: string; ascendancyId?: string; level: number; mainSkill: string; notes: string;
@@ -118,16 +122,22 @@ export function parsePobItem(text: string, slot: string): BuildItem {
   if (start < 0) return item;
   const quality = lines.slice(0, start).map((l) => l.match(/^Quality:\s*\+?(\d+)/)?.[1]).find(Boolean);
   if (Number(quality)) item.quality = Number(quality);
+  const sockets = lines.slice(0, start).flatMap((l) => l.match(/^Rune: (.+)$/)?.[1] ?? []).filter((r) => r !== 'None'), holes = lines.slice(0, start).map((l) => l.match(/^Sockets: ([S ]+)$/)?.[1]?.replace(/ /g, '').length).find(Boolean) ?? 0;
+  if (sockets.length) item.sockets = sockets;
+  if (holes > sockets.length) item.free = holes - sockets.length;
+  if (lines.some((l) => /^(Twice )?Corrupted$/.test(l))) item.corrupted = true;
   const implicitCount = Number(lines[start]!.match(/\d+/)![0]);
-  const times = lineCounter(lines.slice(0, start));
+  const times = lineCounter(lines.slice(0, start)), exact: string[] = [];
   lines.slice(start + 1).forEach((line, k) => {
     if (/^((Twice )?Corrupted|Mirrored|Sanctified|Historic)$/.test(line)) return;
     const marks = line.match(/^(?:\{[^}]*\})+/)?.[0] ?? '';
     const clean = line.slice(marks.length);
     // les runes et enchantements comptent parmi les « Implicits » de PoB : à part, ce ne sont pas des mods de craft
     const list = /\{(rune|enchant)\}/.test(marks) ? item.runes : k < implicitCount ? item.implicits : item.mods;
-    for (let n = times(marks); n > 0; n--) list.push(clean);
+    const at = marks.match(/\{range:([\d.]+)\}/)?.[1], whole = at === undefined ? clean : clean.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, (_, a: string, b: string) => { const v = Number(a) + Number(at) * (Number(b) - Number(a)); return String(/\./.test(a + b) ? Math.round(v * 100) / 100 : Math.round(v)); });
+    for (let n = times(marks); n > 0; n--) { list.push(clean); if (!/^Bonded:/.test(clean)) exact.push(whole); }
   });
+  if (exact.length) item.exact = exact;
   return item;
 }
 
@@ -216,6 +226,7 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
   };
   // Sans les compétences qu'un objet ou PoB ajoute lui-même (attribut source : « Item:6:… », « Explode ») : pas de gemme à prendre.
   const skillsOf = (set?: El) => kids(set, 'Skill').filter((s) => s.attrs.enabled !== 'false' && !s.attrs.source && s.attrs.removed !== 'true').flatMap(skill);
+  const grantedOf = (set?: El) => kids(set, 'Skill').filter((s) => s.attrs.enabled !== 'false' && s.attrs.source?.startsWith('Item:') && s.attrs.removed !== 'true').flatMap(skill).filter((s) => s.gem.id);
   const itemsOf = (set?: El) => kids(set, 'Slot').flatMap((s) => {
     const text = s.attrs.itemId && s.attrs.itemId !== '0' ? itemText.get(s.attrs.itemId) : undefined;
     return text ? [{ ...parsePobItem(text, s.attrs.name ?? ''), ...noteOf(s.attrs.note) }] : [];
@@ -259,7 +270,10 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     let unique = t;
     for (let i = 2; taken.has(unique.toLowerCase()); i++) unique = `${t} (${i})`;
     taken.add(unique.toLowerCase());
-    return { title: unique, passives, unknownPassives: hashes.length - passives.length, ...(spec.attrs.treeVersion ? { tree: spec.attrs.treeVersion.replace('_', '.') } : {}), skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)] };
+    const live = specs.length === 1 || spec === specs[Number(tree?.attrs.activeSpec) - 1], active = live && skills === byId(skillSets, skillsEl?.attrs.activeSkillSet) && items === byId(itemSets, itemsEl?.attrs.activeItemSet);
+    const numbers = active ? Object.fromEntries(kids(b, 'PlayerStat').flatMap((s) => (Number.isFinite(Number(s.attrs.value)) ? [[s.attrs.stat ?? '', Number(s.attrs.value)]] : []))) : {};
+    const granted = grantedOf(skills);
+    return { title: unique, passives, unknownPassives: hashes.length - passives.length, ...(spec.attrs.treeVersion ? { tree: spec.attrs.treeVersion.replace('_', '.') } : {}), skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)], ...(granted.length ? { granted } : {}), ...(numbers.Life ? { numbers } : {}) };
   });
 
   // Compétence principale : le groupe n° mainSocketGroup (à partir de 1) du jeu de gemmes actif de PoB.

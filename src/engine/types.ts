@@ -1,4 +1,6 @@
 // Formes des données de patch (data/patches/<patch>/), telles que publiées par POE2_HTC.
+import type { Cost, Effect } from './effects.ts';
+
 export interface Tier {
   name: string;
   ilvl: number;
@@ -89,6 +91,12 @@ export interface GameEntry {
   types?: string[]; weapons?: string[]; advised?: number[];
   /** Types des autres compétences que donne la même gemme. */
   more?: string[][];
+  /** Passif ou rune : ce qui change la survie et se calcule (effects.ts). */
+  effects?: Effect[];
+  /** Compétence ou soutien : ce qu'il coûte en Vie. Passif ou compétence : barrière qu'il donne. */
+  costs?: Cost[]; guard?: { pct: number; max: number; seconds: number };
+  /** Soutien : sa couleur ; compétence : les attributs qu'elle demande (r Force, g Dextérité, b Intelligence ; « rg » : deux). */
+  color?: string;
   /** Donnée par un objet ou une ascendance, pas une gemme à trouver. */
   granted?: true;
   /** Soutien : types acceptés et refusés ; family : même soutien à un autre niveau. */
@@ -110,4 +118,5 @@ export interface GameEntry {
   /** Arme d'attaque : ce qu'elle frappe sans mods (itemstats.ts, WeaponBase). noDef vaut aussi pour elle. */
   arm?: { ms: number; crit: number; dmg: Partial<Record<'Physical' | 'Fire' | 'Cold' | 'Lightning' | 'Chaos', [number, number]>> };
 }
+export interface Tree { links: [string, string][]; starts: Record<string, string[]> }
 export interface GameData { source: string; terms: Record<string, [string, string]>; entries: GameEntry[] }

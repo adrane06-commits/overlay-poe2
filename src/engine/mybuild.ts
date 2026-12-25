@@ -2,13 +2,15 @@
 // Mêmes règles que synergy.ts (deux textes du jeu par lien, force non calculée), avec en plus ce que le build porte vraiment :
 // l'arme, l'ascendance, les passifs déjà pris, les soutiens acceptés par la compétence choisie.
 import { itemPhrases, frLine, type Build, type BuildGem, type Stage } from './build.ts';
+import { readEffects } from './effects.ts';
 import { isArmour, isAttackWeapon, itemStats, uncounted } from './itemstats.ts';
 import type { Lang } from './parseItem.ts';
 import { compatible, fits, isSkill, isStyle, linksIf, random, readRoles, slotOf, supports, type Index, type Link } from './synergy.ts';
 import type { BuildData, GameEntry, Role } from './types.ts';
 
 /** ix : les fiches du jeu, puis les objets du build ; skills : groupes de gemmes reconnus ; unknown : gemmes absentes des fiches ; grants : objet → compétences du build qu'il donne. */
-export interface Owned { ix: Index; skills: { gem: number; supports: number[] }[]; items: number[]; passives: number[]; /** Passifs que cette classe n'a pas. */ other: Set<GameEntry>; worn: Set<string>; main: number; ascendancy?: string; unknown: string[]; grants: Map<number, number[]> }
+export interface Owned { ix: Index; skills: { gem: number; supports: number[] }[]; items: number[]; passives: number[]; /** Passifs que cette classe n'a pas. */ other: Set<GameEntry>; worn: Set<string>; main: number; ascendancy?: string; unknown: string[]; grants: Map<number, number[]>;
+  /** Passif de l'arbre (identifiant) → sa fiche, pour cette classe. */ at: Map<string, number> }
 
 export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, lang: Lang): Owned {
   const entries = [...ix.data.entries], all = ix.data.entries;
@@ -20,7 +22,7 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     return i;
   };
   const some = (i: number | undefined): i is number => i !== undefined;
-  const skills = stage.skills.flatMap((s) => { const i = gem(s.gem); return some(i) && isSkill(all[i]!) ? [{ gem: i, supports: s.supports.map(gem).filter(some) }] : []; });
+  const skills = [...stage.skills, ...(stage.granted ?? [])].flatMap((s) => { const i = gem(s.gem); return some(i) && isSkill(all[i]!) ? [{ gem: i, supports: s.supports.map(gem).filter(some) }] : []; });
   const main = Math.max(0, stage.skills.some((s) => s.gem.name === build.mainSkill)
     ? skills.findIndex((s) => all[s.gem]!.name === build.mainSkill)
     : skills.reduce((best, s, k) => (s.supports.length > (skills[best]?.supports.length ?? -1) ? k : best), 0));
@@ -42,7 +44,7 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     const stats = itemStats(mods, opt), idle = uncounted(mods, opt), rest = mods.filter((_, i) => idle[i]).map((l) => frLine(l, lang) ?? l);
     const own = isArmour(cls) || isAttackWeapon(cls) ? (def || arm ? { quality: item.quality ?? 0 } : { noDef: true as const }) : {};
     const name = item.rarity === 'unique' ? known?.name ?? lang.uniques?.[item.name] ?? item.name : base && (item.name === item.base || !item.base) ? base.name : item.name;
-    entries.push({ kind: item.rarity === 'unique' ? 'unique' : 'base', name, en: item.name, sub: item.slot, cls, ...(cls ? { slot: slotOf(cls) } : {}), lines: lines.map((l) => frLine(l, lang) ?? l), roles: readRoles(lines), stats, rest, ...own });
+    entries.push({ kind: item.rarity === 'unique' ? 'unique' : 'base', name, en: item.name, sub: item.slot, cls, ...(cls ? { slot: slotOf(cls) } : {}), lines: lines.map((l) => frLine(l, lang) ?? l), roles: readRoles(lines), stats, rest, ...own, effects: readEffects(item.exact ?? lines) });
     const given = item.implicits.concat(item.mods, item.runes).flatMap((l) => l.match(/^Grants Skill: (?:Level \S+ )?(.+)$/)?.[1] ?? []);
     const used = skills.map((s) => s.gem).filter((g) => given.includes(all[g]!.en));
     if (used.length) grants.set(entries.length - 1, used);
@@ -56,9 +58,10 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
   const here = (e: GameEntry) => mine(e) && (e.only ? e.ids ?? [] : [...(e.id ? [e.id] : []), ...(e.ids ?? [])].filter((x) => !replaced.has(x)));
   const passives = all.flatMap((e, i) => { const at = here(e); return at && at.some((x) => ids.has(x)) ? [i] : []; });
   const other = new Set(all.filter((e) => { const at = here(e); return (e.kind === 'passive' || e.kind === 'small') && !(at && at.length); }));
+  const at = new Map(all.flatMap((e, i) => (e.kind === 'passive' || e.kind === 'small' ? (here(e) || []).map((x): [string, number] => [x, i]) : [])));
   // l'ascendance vient des passifs pris ; sinon de celle du build
   const ascendancy = passives.map((i) => all[i]!.ascendancy).find(Boolean) ?? build.ascendancyId;
-  return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, other, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown, grants };
+  return { ix: { ...ix, data: { ...ix.data, entries } }, skills, items, passives, other, worn, main, ...(ascendancy ? { ascendancy } : {}), unknown, grants, at };
 }
 
 const WEAPON = (c: string) => slotOf(c) === 'Arme';
