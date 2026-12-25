@@ -119,7 +119,7 @@ Le joueur a ouvert l'accès à quatre sites, dont les règles (robots.txt) accep
 |---|---|---|---|---|
 | Deadeye | Ice Shot | 138 000 | 2 255 + 773 | 3 100 |
 | Amazon | Lightning Spear | 123 000 | 1 586 + 0 | 1 600 |
-| Master at Arms | Eviscerate | 99 000 | 2 537 + 0 | 2 900 |
+| Master at Arms | Eviscerate | 105 000 | 2 537 + 0 | 2 900 |
 | Deadeye | Lightning Arrow | 80 000 | 1 810 + 0 | 1 900 |
 | Stormweaver | Snap (sur ennemi gelé) | 75 000 par utilisation | 1 648 + 5 466 | 7 100 |
 | Lich | Essence Drain | 58 000 | 1 336 + 7 604 | 11 500 |
