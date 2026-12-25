@@ -67,6 +67,14 @@ describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
     expect(list.find((s) => s.loses.some((l) => /d’Esprit pour tes compétences actives/.test(l)))?.kind).toBe('unique');
   });
 
+  it('un soutien qui empêche de geler ou qui prend de la Vie est signalé', { timeout: 60_000 }, async () => {
+    const xml = witch().replace(/nameSpec="Skeletal Sniper" gemId="[^"]*"/, `nameSpec="Ice Nova" gemId="${Object.keys(bd.gems).find((k) => bd.gems[k]!.en === 'Ice Nova')}"`);
+    const load = await engine.load('n', xml, {}), parts: EnginePart[] = [];
+    await engine.solve(load.main, (p) => parts.push(p));
+    const l = parts.find((p) => p.part === 'support')!.list;
+    for (const en of ['Elemental Focus', 'Extraction']) expect(l.find((s) => s.en === en)?.cond, en).toBe(true);
+  });
+
   it('un build que Path of Building ne lit pas en entier ne donne aucun chiffre', { timeout: 60_000 }, async () => {
     await expect(engine.load('x', witch('classId="1"'), {})).rejects.toThrow('ne lit pas ce build en entier');
   });

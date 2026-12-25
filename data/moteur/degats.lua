@@ -32,7 +32,9 @@ local function dps(o) return num(o.CombinedDPS) + num(o.Minion and o.Minion.Comb
 local function pick(o, keys) local t = {} for _, k in ipairs(keys) do t[k] = num(o[k]) end return t end
 
 -- Soutiens qui changent la façon de jouer ou demandent une condition, d'après leur texte : Path of Building la suppose toujours remplie
-local COND = { "requirement", "only be used", "cannot be used", "only takes effect", "consume", "over time", "Ancestral Boost", "maximum Rage", "how close", "depending on", "Empowered", "Runic Ward cost", "Infusion", "Remnant" }
+local COND = { "requirement", "only be used", "cannot be used", "only takes effect", "consume", "over time", "Ancestral Boost", "maximum Rage", "how close", "depending on", "Empowered", "Runic Ward cost", "Infusion", "Remnant",
+	-- ou qui enlèvent un effet dont le build peut vivre (geler, embraser…), ou prennent de la Vie
+	"unable to", "cannot themselves", "themselves", "cannot inflict", "preventing them from", "preventing it from", "Sacrifice" }
 local function conditional(e) for _, w in ipairs(COND) do if (e.description or ""):find(w, 1, true) then return true end end end
 
 local function gemOf(group)

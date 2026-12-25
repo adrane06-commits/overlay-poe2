@@ -109,7 +109,38 @@ Signes d'un build fragile : il ne marche qu'avec un seul objet, il a trois types
 
 Ce tableau est un avis de Claude fondé sur les textes et les résumés ci-dessus, **pas une mesure**.
 
-## 6. Ce qui manque
-- Lire les guides en entier (sites bloqués dans cette session) et les notes de patch officielles.
+## 6. Seize guides lus en entier, huit calculés (25/12/2026)
+
+Le joueur a ouvert l'accès à quatre sites, dont les règles (robots.txt) acceptent les lectures automatiques. Lus : 8 guides de [RaidDex](https://raiddex.com/en/path-of-exile-2/builds) et 8 de [RankedBoost](https://rankedboost.com/path-of-exile-2/builds/). Maxroll interdit la lecture par une IA : aucun de ses guides n'a été ouvert. Les 8 builds de RaidDex, étape de fin de jeu (niveau 90), ont été refaits et calculés par le moteur de Path of Building. Leur contenu n'est pas dans ce dépôt.
+
+**À lire comme des ordres de grandeur, pas comme un classement** : objets d'exemple du guide, sans qualité, réglages par défaut de Path of Building, une seule cible, quelques gemmes et runes non reprises. Les récompenses de campagne (Esprit, résistances) ne sont pas comptées.
+
+| Build | Compétence | Dégâts/s | Vie + bouclier | Plus gros coup physique encaissé |
+|---|---|---|---|---|
+| Deadeye | Ice Shot | 138 000 | 2 255 + 773 | 3 100 |
+| Amazon | Lightning Spear | 123 000 | 1 586 + 0 | 1 600 |
+| Master at Arms | Eviscerate | 99 000 | 2 537 + 0 | 2 900 |
+| Deadeye | Lightning Arrow | 80 000 | 1 810 + 0 | 1 900 |
+| Stormweaver | Snap (sur ennemi gelé) | 75 000 par utilisation | 1 648 + 5 466 | 7 100 |
+| Lich | Essence Drain | 58 000 | 1 336 + 7 604 | 11 500 |
+| Martial Artist | Falling Thunder | 36 000 | 1 830 + 1 442 | 3 300 |
+| Infernalist | Skeletal Brute (une créature sur sept sortes) | 16 000 | 1 982 + 7 852 | 10 100 |
+
+### Conclusions
+1. **On paie ses dégâts en survie.** Les trois builds les plus forts encaissent un coup physique de 1 600 à 3 100. Les trois builds à bouclier d'énergie encaissent 7 100 à 11 500, avec moins de dégâts affichés.
+2. **L'évasion seule ne protège pas d'un gros coup.** Les archers et l'Amazon ont 7 000 à 10 000 d'évasion et presque rien derrière. Leur vraie défense est de tuer ou de geler avant d'être touchés.
+3. **Le critique n'est plus la base.** Cinq des huit guides calculés s'en passent et le disent ; trois builds restent à 5 % de critique, celui de l'arme. L'Amazon le récupère par la précision.
+4. **Le mana est le défaut le plus cité**, dans une douzaine de guides sur seize. Les compétences principales coûtent 88 à 217 par usage. Réponses communes : drain de mana sur un gant ou une bague, mana à la mort d'un ennemi.
+5. **Chaque bon build a une boucle** : produire, puis dépenser. Engagement puis Éviscération ; geler puis Claquement ; Charges de pouvoir puis Grondement de tonnerre ; Contagion puis Drain d'essence.
+6. **L'arme passe avant tout le reste**, dans les huit guides de RaidDex : dégâts et niveaux de compétence sur l'arme, puis Vie et résistances ailleurs.
+7. **Un unique est rarement obligatoire** : sept des huit guides de RankedBoost n'en demandent aucun. Exceptions : Éviscération (deux Défenseverte) et Exsanguination (deux ou trois uniques précis).
+
+### Ce que cela a appris sur l'overlay
+- Corrigé : un soutien qui enlève un effet (Focalisation élémentaire empêche de geler) ou qui prend de la Vie (Extraction) était conseillé sans avertissement.
+- L'outil ne mesure qu'une cible : il propose d'enlever Ricochet ou Volt, qui servent à tuer les groupes. Le panneau le dit maintenant.
+- Une armée de créatures est comptée sorte par sorte, jamais en entier.
+
+## 7. Ce qui manque
+- Les notes de patch officielles, et un guide complet pour les classes non lues.
 - Comparer de vrais personnages (poe.ninja, bloqué aussi).
-- Calculer les dégâts de builds complets dans Path of Building.
+- Calculer de vrais personnages, avec leurs vrais objets, dans des classes autres que Titan.

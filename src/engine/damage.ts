@@ -58,7 +58,7 @@ export function solutions(p: EnginePart, all: GameEntry[], find: (id: string) =>
     const { loses, wins } = side(p.was, f.now), where = SLOT[f.slot ?? ''] ?? '', worn = f.item ? nameOf(f.item, ['unique', 'base']) : '';
     const old = f.old && f.old !== 'None' ? f.old : '', oldIndex = old ? entry(old, KINDS[p.part]) : undefined;
     const test = [
-      f.cond ? 'Ce soutien demande une condition ou change ta façon de jouer : le chiffre suppose qu’elle est toujours remplie. Lis son texte.' : '',
+      f.cond ? 'Ce soutien demande une condition, t’enlève un effet ou change ta façon de jouer : le chiffre suppose la condition toujours remplie et ne compte pas l’effet perdu. Lis son texte.' : '',
       f.lineage ? 'Soutien de lignée : rare, regarde son prix.' : '', p.part === 'unique' ? 'Calculé avec des valeurs moyennes.' : '',
     ].filter(Boolean).join(' ');
     return {
@@ -85,6 +85,6 @@ export function explain(g: EngineGroup): string {
   if (h.CritChance) out.push(`${nice(h.CritChance)} % de coups critiques (dégâts × ${nice(h.CritMultiplier ?? 0)})`);
   if (h.HitChance && h.HitChance < 100) out.push(`${nice(h.HitChance)} % de chances de toucher`);
   for (const [k, fr] of [['IgniteDPS', 'Embrasement'], ['BleedDPS', 'Saignement'], ['PoisonDPS', 'Poison'], ['CullingDPS', 'Coup de grâce']] as const) if ((h[k] ?? 0) > g.dps * 0.01) out.push(`dont ${fr} ${nice(h[k]!)}`);
-  if (g.minion) out.push('créatures comprises');
+  if (g.minion) out.push('créatures comprises, pour cette compétence seulement');
   return out.join(' ; ');
 }

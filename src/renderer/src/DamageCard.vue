@@ -37,7 +37,7 @@ start();
     <p class="small">Pour ton build <strong>{{ view.name }}</strong> ({{ view.stage }})</p>
     <label class="small">Compétence <select :value="group" @change="solve(Number(($event.target as HTMLSelectElement).value))"><option v-for="s in view.skills" :key="s.group" :value="s.group">{{ s.name }} : {{ s.dps }}</option></select></label>
     <p class="big idea">{{ now.dps }} dégâts par seconde</p>
-    <p class="small">{{ now.detail }}<template v-if="now.detail">. </template>Au niveau {{ view.level }}, contre {{ view.boss }}.</p>
+    <p class="small">{{ now.detail }}<template v-if="now.detail">. </template>Au niveau {{ view.level }}, sur une seule cible : {{ view.boss }}. Tuer un groupe n'est pas mesuré.</p>
     <p v-for="w in view.warn" :key="w" class="small bad">{{ w }}</p>
     <p v-if="skill !== undefined && wanted() === undefined" class="small bad">Cette compétence n'est pas dans ton build, ou n'y fait pas de dégâts.</p>
     <div v-for="s in more ? list : list.slice(0, 4)" :key="s.text + s.cost" class="card piece">
