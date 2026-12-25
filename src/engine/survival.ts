@@ -36,6 +36,8 @@ const pen = (t: Type) => (t === 'Chaos' ? 0 : 3);
 /** Ce que le joueur demande : un type de dégâts, ou la récupération de Vie. */
 export type Topic = Type | 'Physical' | 'recover';
 /** before → after : ce que mesure le problème, plus petit = mieux sauf bigger ; test : ce qui reste à essayer en jeu. */
+/** Runes que le jeu refuse sur un objet corrompu ou sanctifié (CanSocketInCorruptedSanctified = faux dans ses fichiers, relu dans data/moteur/pob/src/Data/ModRunes.lua). */
+export const NOT_ON_CORRUPTED = new Set(['Raven-Touched Shard', "Aldur's Legacy", "Astrid's Creativity", 'Betrayal of Aldur', 'Breath of Aldur', "Cadigan's Epiphany", 'Ire of Aldur', "Katla's Gloom", "Kolr's Hunt", "Medved's Tending", 'Passion of Aldur', "Serle's Triumph", "Thrud's Might", "Uhtred's Sidereus", "Vorana's Carnage"]);
 export interface Solution { kind: 'play' | 'passive' | 'rune' | 'unique'; entry?: number; text: string; cost: string; points?: number; before?: number; after?: number; loses: string[]; test?: string; /** Lignes du jeu qui prouvent l'effet. */ lines?: string[]; instead?: number[] }
 export interface Problem { id: string; title: string; detail: string; unit: string; bigger?: true; sure: boolean; solutions: Solution[]; /** Pas de solution calculable : pourquoi. */ none?: string }
 
@@ -111,12 +113,12 @@ export function survival(o: Owned, build: Build, stage: Stage, links: [string, s
     }
     // une rune prend la place d'une rune posée : ce que l'ancienne donnait est retiré
     for (const { item, e } of worn) if ((item.sockets?.length || item.free) && e.cls) for (const [k, r] of all.entries()) {
-      if (r.kind !== 'rune' || !(useful(live(r.effects, e.cls)) > 0) || (Number(r.sub.match(/niveau (\d+)/)?.[1]) || 0) > build.level) continue;
+      if (r.kind !== 'rune' || !(useful(live(r.effects, e.cls)) > 0) || (Number(r.sub.match(/niveau (\d+)/)?.[1]) || 0) > build.level || (item.corrupted && NOT_ON_CORRUPTED.has(r.en))) continue;
       const tries = item.free ? [{ s: '', old: undefined, after: measure(change(me, live(r.effects, e.cls))) }] : [...new Set(item.sockets)].filter((s) => s !== r.en).map((s) => { const old = all.find((x) => x.kind === 'rune' && x.en === s); return { s, old, after: measure(change(me, live(r.effects, e.cls), live(old?.effects, e.cls))) }; });
       const best = tries.sort((a, b) => gain(b.after) - gain(a.after))[0];
       if (!best || !(gain(best.after) > 1e-6)) continue;
       const loses = item.free ? [] : runeLines(item, best.old), less = armoured && !item.free && item.runes.some((l) => /increased .*Armour/.test(l)); // l'Armure perdue avec l'ancienne rune n'est pas dans le calcul
-      const test = [...(less ? ['Tu perds aussi de l’Armure, qui protège de ces dégâts : le résultat n’est pas calculé.'] : []), ...(item.corrupted ? ['Objet corrompu : vérifie en jeu qu’il accepte encore une rune.'] : [])].join(' ');
+      const test = less ? 'Tu perds aussi de l’Armure, qui protège de ces dégâts : le résultat n’est pas calculé.' : '';
       out.push({ kind: 'rune', entry: k, text: `Pose ${r.name} sur ${e.name}`, cost: item.free ? 'dans une châsse vide' : `à la place de ${best.old?.name ?? best.s}`, ...(less ? {} : { before, after: best.after }), loses, lines: proof(r, useful, e.cls), ...(test ? { test } : {}) });
     }
     // une seule rune par nom et par gain ; un passif plus loin que rien n'améliore ne sert à rien
@@ -194,10 +196,10 @@ export function survival(o: Owned, build: Build, stage: Stage, links: [string, s
     // runes de Drain sur l'arme tenue, la plus forte que ce niveau permet
     const runes = worn.flatMap(({ item, e }): Solution[] => {
       if (!e.cls || !(item.sockets?.length || item.free) || [...item.mods, ...item.implicits].includes('No Physical Damage')) return [];
-      const fit = all.flatMap((r, i) => { const k = r.kind === 'rune' && !((Number(r.sub.match(/niveau (\d+)/)?.[1]) || 0) > build.level) ? r.roles?.find((x) => x.theme === 'leech' && x.dir === 'give' && x.on?.includes(e.cls!) && /Vie/.test(r.lines[x.line] ?? '')) : undefined; return k ? [{ r, i, line: r.lines[k.line]!, v: Number(r.lines[k.line]!.match(/([\d.]+)%/)?.[1]) || 0 }] : []; }).sort((a, b) => b.v - a.v)[0];
+      const fit = all.flatMap((r, i) => { const k = r.kind === 'rune' && !(item.corrupted && NOT_ON_CORRUPTED.has(r.en)) && !((Number(r.sub.match(/niveau (\d+)/)?.[1]) || 0) > build.level) ? r.roles?.find((x) => x.theme === 'leech' && x.dir === 'give' && x.on?.includes(e.cls!) && /Vie/.test(r.lines[x.line] ?? '')) : undefined; return k ? [{ r, i, line: r.lines[k.line]!, v: Number(r.lines[k.line]!.match(/([\d.]+)%/)?.[1]) || 0 }] : []; }).sort((a, b) => b.v - a.v)[0];
       if (!fit) return [];
       const old = item.free ? undefined : all.find((x) => x.kind === 'rune' && x.en === item.sockets!.at(-1));
-      return [{ kind: 'rune', entry: fit.i, text: `Pose ${fit.r.name} sur ${e.name}`, cost: item.free ? 'dans une châsse vide' : `à la place de ${old?.name ?? item.sockets!.at(-1)}`, loses: item.free ? [] : runeLines(item, old), lines: [fit.line], test: `Vie rendue non calculée : elle dépend des dégâts physiques de cette arme.${item.corrupted ? ' Objet corrompu : vérifie en jeu qu’il accepte encore une rune.' : ''}` }];
+      return [{ kind: 'rune', entry: fit.i, text: `Pose ${fit.r.name} sur ${e.name}`, cost: item.free ? 'dans une châsse vide' : `à la place de ${old?.name ?? item.sockets!.at(-1)}`, loses: item.free ? [] : runeLines(item, old), lines: [fit.line], test: `Vie rendue non calculée : elle dépend des dégâts physiques de cette arme.` }];
     });
     out.push({
       id: 'recover', title: 'Frapper ne te rend pas de Vie', unit: '', sure: true, detail: `Drain de Vie : 0. Il ne reste que ta régénération : ${nb(me.regen)} de Vie par seconde, soit ${nb(me.regen / me.life * 100)} % de ta Vie.`,

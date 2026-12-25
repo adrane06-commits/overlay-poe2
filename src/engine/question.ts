@@ -11,7 +11,7 @@ export const CLASSES: Record<string, { fr: string; colors: string; words: string
   Shadow: { fr: 'Ombre', colors: 'gb', words: 'ombre shadow' }, Monk: { fr: 'Moine', colors: 'gb', words: 'moine monk' },
 };
 /** Ce qui est compris. cls : classe ; ascendancy : « Mercenary2 » ; start : fiche citée ; keep : sans changer d'objet. */
-export interface Asked { about: 'survival' | 'idea'; said: string; topic?: Topic; theme?: string; start?: number; cls?: string; ascendancy?: string; keep?: true }
+export interface Asked { about: 'survival' | 'damage' | 'idea'; said: string; topic?: Topic; theme?: string; start?: number; cls?: string; ascendancy?: string; keep?: true }
 
 // « foulées infernal » = « Foulée infernale » : sans accents, sans pluriel ni e final
 const stem = (w: string) => (w.length > 3 ? w.replace(/(?:es|s|e)$/, '') : w);
@@ -43,9 +43,12 @@ export function makeAsk(entries: GameEntry[]): (q: string) => Asked | null {
     const topic = TOPICS.find(([, re]) => re.test(text)), combo = COMBO.test(text), survive = SURVIVE.test(text) || (topic?.[0] === 'recover');
     const keep = /\b(sans|pas)\b.{0,20}\b(chang\w*|objet|stuff|equipement)/.test(text) ? { keep: true as const } : {};
     const about = [start !== undefined ? entries[start]!.name : '', theme && !(survive && !combo) ? theme.fr : '', ascendancy ? label.get(ascendancy) : cls ? CLASSES[cls]!.fr : ''].filter(Boolean).join(', ');
-    if (survive && !combo) return { about: 'survival', said: `Ce qui met ton build en danger${topic ? ` : ${topic[2]}` : ''}${start !== undefined ? ` (${entries[start]!.name})` : ''}`, ...(topic ? { topic: topic[0] } : {}), ...(start !== undefined ? { start } : {}), ...keep };
-    const damage = /\b(degats?|dps|tape\w*)\b/.test(text);
+    // « mes dégâts sont faibles », « faire plus de dégâts » : ceux que l'on fait ; « les dégâts que je prends » : la survie
+    const damage = /\b(degats?|dps|tap\w+|frapp\w*|puissan\w*)\b/.test(text), skill = start !== undefined && entries[start]!.kind === 'gem';
+    const taken = damage && /\b(subi\w*|pren\w*|encaiss\w*|recoi\w*|recu\w*|meur\w*|mour\w*|surv\w*)\b/.test(text), dealt = damage && !taken && (!survive || /\b(mes|mon|plus de|augment\w*|faire|fai[st]|inflig\w*|tap\w+|frapp\w*)\b/.test(text));
+    if (dealt && !combo && !cls && (start === undefined || skill)) return { about: 'damage', said: `Tes dégâts et comment les augmenter${skill ? ` : ${entries[start]!.name}` : ''}`, ...(skill ? { start } : {}), ...keep };
+    if ((survive || (taken && !cls && start === undefined)) && !combo) return { about: 'survival', said: `Ce qui met ton build en danger${topic ? ` : ${topic[2]}` : ''}${start !== undefined ? ` (${entries[start]!.name})` : ''}`, ...(topic ? { topic: topic[0] } : {}), ...(start !== undefined ? { start } : {}), ...keep };
     if (start === undefined && !theme && !cls && !combo && !damage) return null;
-    return { about: 'idea', said: `Synergies${about ? ` : ${about}` : ''}${damage ? '. Tes dégâts totaux ne sont pas calculés ici' : ''}`, ...(start !== undefined ? { start } : {}), ...(theme ? { theme: theme.id } : {}), ...(cls ? { cls } : {}), ...(ascendancy ? { ascendancy } : {}), ...keep };
+    return { about: 'idea', said: `Synergies${about ? ` : ${about}` : ''}`, ...(start !== undefined ? { start } : {}), ...(theme ? { theme: theme.id } : {}), ...(cls ? { cls } : {}), ...(ascendancy ? { ascendancy } : {}), ...keep };
   };
 }

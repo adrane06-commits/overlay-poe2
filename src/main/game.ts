@@ -7,6 +7,7 @@ import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import { slotOf } from '../engine/synergy.ts';
 import { CLASSES, makeAsk, type Asked } from '../engine/question.ts';
+import { explain, nice, ranked, solutions, type DamageSolution, type EngineLoad, type EnginePart } from '../engine/damage.ts';
 import { survival, type Topic } from '../engine/survival.ts';
 import type { BuildData, GameData, GameEntry, Tree } from '../engine/types.ts';
 
@@ -28,8 +29,17 @@ export interface Versus { build: string; stage: string; against: (Pick<Loss, 'na
 /** Un problème du build et ses solutions, prêts à afficher. change : « 180 → 126 de Vie » ; i : fiche à ouvrir. */
 export interface ProblemView { id: string; title: string; detail: string; sure: boolean; none?: string; solutions: { kind: string; i?: number; text: string; cost: string; change?: string; loses: string[]; test?: string; lines: string[]; instead: Pick<Loss, 'name' | 'diff' | 'note'>[] }[] }
 export interface SurvivalView { name: string; stage: string; /** null : ce build n'a pas les totaux de Path of Building. */ problems: ProblemView[] | null }
+/** Dégâts du build suivi, compétence par compétence. i : fiche de la compétence ; warn : pourquoi le chiffre peut étonner. */
+export interface DamageView { key: string; name: string; stage: string; skills: { group: number; i?: number; name: string; dps: string; detail: string }[]; main: number; level: number; boss: string; warn: string[] }
+/** left : sortes de solutions encore en calcul (0 : fini). */
+export interface BoostView { key: string; group: number; list: DamageSolution[]; left: number }
 export interface IdeaOpt { start?: number; theme?: string; cls?: string; ascendancy?: string; seed: number }
 export interface BuildAsk { skill?: number; theme?: string; seed: number }
+
+/** Version des données du moteur de Path of Building (data/moteur). */
+const PATCH_NAME = '1.0';
+/** Dégâts que Path of Building compte à part, sans gemme. */
+const OWN_SKILLS: Record<string, string> = { Thorns: 'Épines' };
 
 export function makeGame(data: GameData, tree: Tree) {
   const near = new Map<string, string[]>();
@@ -126,6 +136,22 @@ export function makeGame(data: GameData, tree: Tree) {
           })),
         })),
       };
+    },
+    damage(key: string, name: string, stage: Stage, load: EngineLoad): DamageView {
+      const BOSS: Record<string, string> = { None: 'un ennemi ordinaire', Boss: 'un boss ordinaire', Pinnacle: 'un boss de fin de jeu', Uber: 'un boss de fin de jeu renforcé' }, warn: string[] = [];
+      const main = load.groups.find((g) => g.group === load.main), both = stage.numbers?.CombinedDPS ? [stage.numbers.CombinedDPS, main?.dps ?? 0] : [stage.numbers?.TotalDPS ?? 0, main?.hit.TotalDPS ?? 0];
+      const written = both[0]!;
+      if (written && main && Math.abs(both[1]! / written - 1) > 0.01) warn.push(`Le code de ton build annonce ${nice(written)} : il vient d’une autre version de Path of Building. Le chiffre ici est recalculé avec les données ${PATCH_NAME}.`);
+      if (stage.tree && stage.tree !== PATCH_NAME) warn.push(`Arbre de la version ${stage.tree} : des passifs ont pu changer depuis.`);
+      return {
+        key, name, stage: stage.title, main: main?.group ?? load.groups[0]?.group ?? 0, level: load.level, boss: BOSS[load.boss ?? 'None'] ?? 'un ennemi ordinaire', warn,
+        skills: load.groups.map((g) => { const i = all.findIndex((e) => e.kind === 'gem' && e.en === g.name); return { group: g.group, ...(i < 0 ? {} : { i }), name: i < 0 ? OWN_SKILLS[g.name] ?? g.name : plain(all[i]!.name), dps: nice(g.dps), detail: explain(g) }; }),
+      };
+    },
+    /** ownedOf donne les fiches des passifs de cette classe ; les numéros de l'arbre passent par bd.passives. */
+    boost(build: Build, stage: Stage, bd: BuildData, lang: Lang, parts: EnginePart[]): DamageSolution[] {
+      const o = ownedOf(ix, build, stage, bd, lang);
+      return ranked(parts.flatMap((p) => solutions(p, all, (id) => o.at.get(bd.passives[id] ?? ''), plain)));
     },
     buildIdea(name: string, build: Build, stage: Stage, bd: BuildData, lang: Lang, opt: BuildAsk): BuildIdea | null {
       const o = ownedOf(ix, build, stage, bd, lang), own = o.ix.data.entries;

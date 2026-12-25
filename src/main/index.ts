@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
-import { makeGame, type BuildAsk, type IdeaOpt } from './game.ts';
+import { makeGame, type BoostView, type BuildAsk, type IdeaOpt } from './game.ts';
+import { makeDamage } from './damage.ts';
+import type { EnginePart } from '../engine/damage.ts';
 import type { Topic } from '../engine/survival.ts';
 import { loadBuildData, loadGame, loadIcons, loadLang, loadPatch, loadTree } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, pairSearch, playSuite, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
@@ -704,6 +706,40 @@ else app.whenReady().then(async () => {
   ipcMain.handle('game-survival', (_e, opt: { topic?: Topic; start?: number }) => {
     const b = allBuilds().list.find((x) => x.key === stored.current), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
     return stage ? theGame().survival(b.name, b.build, stage, bd, lang, opt ?? {}) : null;
+  });
+  // Les dégâts du build suivi, par le vrai moteur de Path of Building (src/main/damage.ts), et ce qui les augmenterait. Gardés tant que l'overlay tourne.
+  const damage = makeDamage(), boosts = new Map<string, BoostView>();
+  app.on('will-quit', () => damage.stop()); // luajit.exe encore ouvert bloquerait une mise à jour
+  let boosting = '';
+  const engineBuild = () => {
+    const s = stored.builds.find((x) => x.key === stored.current), b = s && allBuilds().list.find((x) => x.key === s.key), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
+    return stage ? { s, b, stage, key: `${s.key}|${stage.title}|${s.code.length}` } : null;
+  };
+  ipcMain.handle('game-damage', async () => {
+    const x = engineBuild();
+    if (!x) return stored.current?.startsWith('file:') ? { error: 'Un fichier .build ne donne pas les vraies valeurs des objets : les dégâts ne peuvent pas être calculés. Importe le build par code ou lien Path of Building.' } : null;
+    try {
+      if (boosting && !boosting.startsWith(`${x.key}|`)) damage.cancel();
+      const load = await damage.load(x.key, decodePob(x.s.code), x.stage.sets ?? {});
+      return load.groups.length ? theGame().damage(x.key, x.b.name, x.stage, load) : { error: 'Path of Building ne trouve aucune compétence qui fait des dégâts dans cette étape.' };
+    } catch (e) { return { error: `Dégâts non calculés : ${(e as Error).message}` }; }
+  });
+  ipcMain.handle('game-boost', async (_e, group: unknown) => {
+    const x = engineBuild();
+    if (!x || !Number.isInteger(group)) return null;
+    const id = `${x.key}|${group as number}`, known = boosts.get(id);
+    if (known) return known;
+    try {
+      // une autre compétence choisie : le calcul en cours ne sert plus
+      if (boosting && boosting !== id) damage.cancel();
+      if (boosting === id) return null;
+      boosting = id;
+      await damage.load(x.key, decodePob(x.s.code), x.stage.sets ?? {});
+      const parts: EnginePart[] = [], view = (left: number): BoostView => ({ key: x.key, group: group as number, left, list: theGame().boost(x.b.build, x.stage, bd, lang, parts) });
+      await damage.solve(group as number, (p) => { parts.push(p); win.webContents.send('boost', view(4 - parts.length)); });
+      boosts.set(id, view(0));
+      return boosts.get(id)!;
+    } catch (e) { return boosting === id ? { error: `Solutions non calculées : ${(e as Error).message}` } : null; } finally { if (boosting === id) boosting = ''; }
   });
   // L'objet copié face à celui du build suivi, au même emplacement.
   ipcMain.handle('game-versus', (_e, c: Copied) => {

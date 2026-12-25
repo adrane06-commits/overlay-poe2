@@ -40,4 +40,5 @@ Lancer l'overlay (`npm run build` puis `npm start`), mettre le jeu en plein écr
 - Recoupement, et enchantements de corruption de l'Orbe Vaal : [RePoE](https://repoe-fork.github.io/poe2/) (export des fichiers du jeu, version figée dans `scripts/fetch-data.ts`).
 - Lignes des objets uniques (onglets Chercher et Théorie) : [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT, licence dans `data/patches/1.0.0/LICENSE-PathOfBuilding.txt`).
 - Textes des mods « de Sang » de la ligue de la 1.0 : relevés le 14/12/2026 sur le site d'échange officiel et gardés dans `conquerors.json` ; le script (`scripts/fetch-league.ts`) n'appelle pas ce site.
+- Dégâts du build (onglet Théorie) : moteur de calcul de [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), copié sans modification (MIT, licence dans `data/moteur/pob/LICENSE.md`), lancé par [LuaJIT](https://github.com/LuaJIT/LuaJIT) (MIT, `data/moteur/LICENSE-LuaJIT.txt`).
 - Licence : AGPL-3.0 (voir [LICENSE](LICENSE)).

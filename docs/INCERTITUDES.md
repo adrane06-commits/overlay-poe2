@@ -504,9 +504,21 @@ Corrigé dans la 1.0.23. Vérifié par des tests : menu reconnu quand l'écran d
 Source des formules : Path of Building PoE2 (`src/Modules/CalcDefence.lua`, `CalcSetup.lua`). Les totaux viennent du code du build ; l'overlay ne calcule que l'écart.
 - **Vérifié** : le plus gros coup encaissé (feu, froid, foudre, chaos) retombe sur le chiffre de Path of Building, à 0,5 % près, sur les builds d'essai qui portent ces chiffres. Sinon la carte dit « non vérifié ». Les petits passifs comptent moitié plus avec « Hulking Form » (Titan).
 - **S1. Foulée infernale et barrière d'Égide magique** : la barrière encaisse les dégâts des Touches. Rien dans les textes ne dit si la Vie retirée par la compétence est une Touche. Affiché « à tester ».
-- **S2. Rune sur un objet corrompu** : non vérifié en jeu ; affiché « vérifie en jeu ».
+- **S2. Rune sur un objet corrompu** : réglé le 25/12/2026 par les fichiers du jeu (champ CanSocketInCorruptedSanctified, relu dans les données de Path of Building) : 304 runes sur 319 sont acceptées, les 15 autres ne sont plus proposées.
 - **S3. Rune d'Armure remplacée** : l'Armure perdue n'est pas recalculée ; dans ce cas aucun chiffre « après » n'est montré.
 - **S4. Pénétration** : les coups élémentaires comptent 3 % de pénétration, le réglage de Path of Building pour les boss de fin de jeu.
 - **S5. Points d'ascendance** : comptés sur l'arbre du build, 8 au plus ; l'overlay ne sait pas combien il en reste à gagner.
-- **S6. Pas calculé** : dégâts du personnage, Vie et Armure en plus, blocage, uniques proposés (leur effet est cité, sans « après »), Vie rendue par le Drain.
+- **S6. Pas calculé** dans « Ce qui cloche » : Vie et Armure en plus, blocage, uniques proposés (leur effet est cité, sans « après »), Vie rendue par le Drain.
 - **S7. Barre de questions** : reconnaît des mots, ne raisonne pas. Une phrase inhabituelle peut être mal rangée ; la ligne « J'ai compris » montre toujours ce qui a été retenu.
+
+## Dégâts du build (onglet Théorie, « Mes dégâts », 25/12/2026)
+
+Calculés par le moteur de Path of Building PoE2 lui-même (data/moteur/pob, commit cce19dd du 24/12/2026, aucun fichier modifié), pas par une formule à nous. Contrôle : un build exporté avec la version actuelle retombe sur ses chiffres à la décimale ; luajit.exe (Wine) et la version Linux donnent 747 valeurs identiques sur 747.
+
+- **DG1. Path of Building n'est pas le jeu** : ses erreurs et ses oublis deviennent les nôtres. Un effet qu'il ne connaît pas ne compte pas.
+- **DG2. Réglages** : ceux écrits dans le code du build (charges, ennemi…). Sans réglage, l'ennemi est un boss de fin de jeu.
+- **DG3. Code exporté par une ancienne version** : le chiffre recalculé peut être très différent de celui du code ; le panneau montre les deux.
+- **DG4. Soutiens à condition** (Gloire, distance à parcourir, créature à sacrifier…) : Path of Building suppose la condition toujours remplie. Ils sont repérés par des mots de leur texte anglais et passent après les autres, avec un avertissement ; un soutien dont le texte n'emploie pas ces mots peut manquer.
+- **DG5. Uniques proposés** : valeurs moyennes, sans rune. Ceux dont les lignes sont tirées au hasard dans une longue liste (Loreweave…) ne sont pas proposés.
+- **DG6. Une solution à la fois** : passifs à 5 points au plus, un soutien, un unique ou une rune ; les combinaisons ne sont pas cherchées. Pour les passifs et les soutiens, un premier tri rapide garde les plus prometteurs : un effet qui ne sert qu'avec son voisin peut être manqué.
+- **DG7. Jamais essayé sous un vrai Windows** : luajit.exe a seulement tourné sous Wine.

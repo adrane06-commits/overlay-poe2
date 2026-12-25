@@ -9,7 +9,7 @@ Demande du joueur (25/12/2026) : donner un build et obtenir ce qui cloche et com
 4. Barre de questions : des mots reconnus lancent 2 ou 3. Pas compris : le dire et donner des exemples.
 
 ## Pas dans les buts
-Calculer tous les dégâts (il faudrait refaire Path of Building), créer ou modifier un build, une conversation libre.
+Créer ou modifier un build, une conversation libre.
 
 ## Approches vues
 - IA en ligne : refusée par le joueur (payante). IA sur le PC : lourde, et elle invente.
@@ -24,3 +24,10 @@ Calculer tous les dégâts (il faudrait refaire Path of Building), créer ou mod
 
 ## Cas de référence
 Build de Foulée infernale (Chasseur de sorcières) : 33 / 100 / 180 Vie perdue à 1 / 2 / 3 flammes ; Résilience anormale à 4 points ; barrière d'Égide magique d'environ 2 000.
+
+## Suite : les dégâts (demande du joueur, même jour)
+- Imiter les formules de Path of Building : refusé, plus de 6 000 lignes et une erreur à chaque oubli.
+- **Retenu** : son moteur lui-même, gratuit (licence MIT), dans un programme à part. Rien n'est envoyé sur Internet, rien n'est écrit sur le PC, priorité basse pour laisser le jeu passer devant, arrêt après 5 minutes sans question.
+- « Mes dégâts » : la compétence principale (les autres au choix), son chiffre, puis les changements qui l'augmentent, avec leur coût et ce que l'on perd (Vie, Armure, résistances, coups maximaux, attributs manquants).
+- Un code venu d'une ancienne version : l'écart est affiché. Un fichier .build : pas de vraies valeurs, donc pas de dégâts.
+- Doutes : INCERTITUDES, DG1 à DG7.

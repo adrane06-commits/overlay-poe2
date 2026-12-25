@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Onglet Théorie : idées de synergie, chaque lien prouvé par deux textes du jeu (src/engine/synergy.ts). La force n'est pas calculée.
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import DamageCard from './DamageCard.vue';
 import SurvivalCard from './SurvivalCard.vue';
 import { CLASSES, type Asked } from '../../engine/question.ts';
 import type { BuildIdea, Hit, IdeaView, SurvivalView, Why } from '../../main/game.ts';
@@ -14,10 +15,10 @@ const theme = ref(''), view = shallowRef<IdeaView | null>(null), asked = ref(fal
 // à partir du build suivi, sauf si le joueur a choisi une fiche précise ou « au hasard »
 const free = ref(false), own = shallowRef<BuildIdea | null>(null), skill = ref<number | undefined>();
 // deux réponses possibles sur un build : ce qui cloche (la survie), ou des synergies
-const about = ref<'survival' | 'idea'>('survival'), danger = shallowRef<SurvivalView | null>(null), card = ref<{ next: () => void } | null>(null);
+const about = ref<'survival' | 'damage' | 'idea'>('survival'), danger = shallowRef<SurvivalView | null>(null), card = ref<{ next: () => void } | null>(null);
 const cls = ref(''), question = ref(''), heard = shallowRef<Asked | null>(null), lostMe = ref(false), apart = ref(false), keep = ref(false), texts = ref(false);
 const CLASS = Object.entries(CLASSES).map(([id, c]) => ({ id, fr: c.fr })).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
-const EXAMPLES = ['Pourquoi je meurs ?', 'Comment perdre moins de Vie avec Foulée infernale ?', 'Je veux du drain de Vie', 'Une synergie avec le gel pour le moine'];
+const EXAMPLES = ['Pourquoi je meurs ?', 'Comment faire plus de dégâts ?', 'Comment perdre moins de Vie avec Foulée infernale ?', 'Je veux du drain de Vie', 'Une synergie avec le gel pour le moine'];
 const onBuild = computed(() => !!props.build && !props.start && !free.value);
 const lost = computed(() => own.value?.flows.filter((f) => !f.want.length) ?? []), missing = computed(() => own.value?.flows.filter((f) => !f.give.length) ?? []), used = computed(() => own.value?.flows.filter((f) => f.give.length && f.want.length) ?? []);
 const few = (l: string[]) => l.slice(0, 3).join(', ') + (l.length > 3 ? ` et ${l.length - 3} autre${l.length > 4 ? 's' : ''}` : '');
@@ -29,6 +30,7 @@ async function next(best = false) {
     if (mine === ask) danger.value = s;
     return;
   }
+  if (onBuild.value && about.value === 'damage') return; // la carte s'en charge
   if (onBuild.value) {
     const b = await window.overlay.gameBuild({ seed: best ? 0 : 1 + Math.floor(Math.random() * 2 ** 31), ...(skill.value !== undefined ? { skill: skill.value } : {}), ...(theme.value ? { theme: theme.value } : {}) });
     if (mine !== ask) return;
@@ -50,7 +52,7 @@ async function send(q = question.value) {
   heard.value = a; lostMe.value = !a; apart.value = false;
   if (!a) return;
   keep.value = !!a.keep;
-  if (a.about === 'survival') { free.value = false; about.value = 'survival'; emit('start', null); }
+  if (a.about !== 'idea') { free.value = false; about.value = a.about; emit('start', null); }
   else {
     // une synergie demandée sans nommer de classe ni de pièce part du build, s'il y en a un
     about.value = 'idea'; theme.value = a.theme ?? ''; cls.value = a.cls ?? ''; free.value = !!a.cls;
@@ -78,21 +80,26 @@ async function fromUnique() {
     <input v-model="question" type="text" maxlength="300" placeholder="Pose ta question : survie, synergie, compétence…" aria-label="Question" />
     <button type="submit">Demander</button>
   </form>
-  <p v-if="lostMe" class="hint">Je n'ai pas compris. Je reconnais la survie, les résistances, le drain, les synergies, le nom d'une compétence, d'un objet ou d'une classe. Par exemple :</p>
+  <p v-if="lostMe" class="hint">Je n'ai pas compris. Je reconnais la survie, les dégâts, les résistances, le drain, les synergies, le nom d'une compétence, d'un objet ou d'une classe. Par exemple :</p>
   <p v-if="lostMe" class="examples"><button v-for="e in EXAMPLES" :key="e" class="link small" @click="send(e)">{{ e }}</button></p>
   <p v-else-if="heard" class="small">J'ai compris : <strong>{{ heard.said }}</strong> <button class="small" @click="forget(); next(true)">Effacer</button></p>
   <div v-if="onBuild" class="ask">
     <button :class="{ on: about === 'survival' }" @click="about = 'survival'">Ce qui cloche</button>
+    <button :class="{ on: about === 'damage' }" @click="about = 'damage'">Mes dégâts</button>
     <button :class="{ on: about === 'idea' }" @click="about = 'idea'">Synergies</button>
     <button v-if="about === 'survival'" @click="card?.next()">Autre problème</button>
   </div>
-  <template v-if="onBuild && about === 'survival'">
+  <template v-if="onBuild && about === 'damage'">
+    <p class="ask"><label class="small"><input v-model="keep" type="checkbox" /> Sans changer d'objet</label> <label class="small"><input v-model="texts" type="checkbox" /> Montre les textes du jeu</label></p>
+    <DamageCard :key="build!.key" :keep="keep" :texts="texts" :skill="heard?.about === 'damage' ? heard.start : undefined" @open="emit('open', $event)" />
+  </template>
+  <template v-else-if="onBuild && about === 'survival'">
     <p v-if="danger" class="small">Pour ton build <strong>{{ danger.name }}</strong> ({{ danger.stage }}) <button class="small" @click="free = true">Sans mon build</button></p>
     <p class="ask"><label class="small"><input v-model="keep" type="checkbox" /> Sans changer d'objet</label> <label class="small"><input v-model="texts" type="checkbox" /> Montre les textes du jeu</label></p>
     <SurvivalCard v-if="danger" ref="card" :view="danger" :keep="keep" :texts="texts" @open="emit('open', $event)" />
   </template>
   <template v-else>
-  <p v-if="heard?.about === 'survival' && !build" class="hint">Pour voir ce qui cloche, importe d'abord ton build (onglet Build).</p>
+  <p v-if="heard && heard.about !== 'idea' && !build" class="hint">Pour voir ce qui cloche ou tes dégâts, importe d'abord ton build (onglet Build).</p>
   <p v-if="apart" class="hint">Rien ne se relie à ton build pour cette question. Voici une idée sans lui.</p>
   <div class="ask">
     <select v-if="!onBuild" v-model="cls" aria-label="Classe"><option value="">Toutes les classes</option><option v-for="c in CLASS" :key="c.id" :value="c.id">{{ c.fr }}</option></select>

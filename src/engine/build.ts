@@ -23,7 +23,9 @@ export interface Stage { title: string; passives: { id: string; weaponSet: 0 | 1
   /** Compétences qu'un objet donne (Foulée infernale), avec les soutiens que l'auteur y a mis : pas des gemmes à prendre. */
   granted?: BuildSkill[];
   /** Totaux écrits par Path of Building dans le code (Life, Armour, FireResist…), pour l'arbre et les jeux actifs seulement. */
-  numbers?: Record<string, number> }
+  numbers?: Record<string, number>;
+  /** Jeux de Path of Building de cette étape : n° de l'arbre, puis ids des gemmes et des objets (pour son moteur, src/main/damage.ts). */
+  sets?: { spec: number; skills?: number; items?: number; config?: number } }
 /** source : code PoB, ou fichier .build d'un site (author, link ; level 0 : pas de niveau de personnage). */
 export interface Build {
   source: 'pob' | 'file'; className: string; ascendancy: string; ascendancyId?: string; level: number; mainSkill: string; notes: string;
@@ -245,6 +247,7 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     skills: pick(skillSets, spec, link) ?? byId(skillSets, skillsEl?.attrs.activeSkillSet),
     items: pick(itemSets, spec, link) ?? byId(itemSets, itemsEl?.attrs.activeItemSet),
   })));
+  const configEl = kid(root, 'Config'), configSets = kids(configEl, 'ConfigSet');
   const taken = new Set<string>();
   const stages = pairs.map(({ spec, link, skills, items }): Stage => {
     const weaponSet = new Map<string, 1 | 2 | 3>();
@@ -272,8 +275,9 @@ export function parseBuild(xml: string, bd: BuildData, lang: Lang): Build {
     taken.add(unique.toLowerCase());
     const live = specs.length === 1 || spec === specs[Number(tree?.attrs.activeSpec) - 1], active = live && skills === byId(skillSets, skillsEl?.attrs.activeSkillSet) && items === byId(itemSets, itemsEl?.attrs.activeItemSet);
     const numbers = active ? Object.fromEntries(kids(b, 'PlayerStat').flatMap((s) => (Number.isFinite(Number(s.attrs.value)) ? [[s.attrs.stat ?? '', Number(s.attrs.value)]] : []))) : {};
-    const granted = grantedOf(skills);
-    return { title: unique, passives, unknownPassives: hashes.length - passives.length, ...(spec.attrs.treeVersion ? { tree: spec.attrs.treeVersion.replace('_', '.') } : {}), skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)], ...(granted.length ? { granted } : {}), ...(numbers.Life ? { numbers } : {}) };
+    const granted = grantedOf(skills), config = pick(configSets, spec, link) ?? byId(configSets, configEl?.attrs.activeConfigSet);
+    return { title: unique, passives, unknownPassives: hashes.length - passives.length, ...(spec.attrs.treeVersion ? { tree: spec.attrs.treeVersion.replace('_', '.') } : {}), skills: skillsOf(skills), items: [...itemsOf(items), ...jewelsOf(spec, hashes)], ...(granted.length ? { granted } : {}), ...(numbers.Life ? { numbers } : {}),
+      sets: { spec: specs.indexOf(spec) + 1, ...(Number(skills?.attrs.id) ? { skills: Number(skills!.attrs.id) } : {}), ...(Number(items?.attrs.id) ? { items: Number(items!.attrs.id) } : {}), ...(Number(config?.attrs.id) ? { config: Number(config!.attrs.id) } : {}) } };
   });
 
   // Compétence principale : le groupe n° mainSocketGroup (à partir de 1) du jeu de gemmes actif de PoB.

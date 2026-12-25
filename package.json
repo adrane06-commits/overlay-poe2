@@ -42,7 +42,11 @@
     "files": [
       "out/**",
       "data/patches/1.0.0/**",
-      "data/lang/**"
+      "data/lang/**",
+      "data/moteur/**"
+    ],
+    "asarUnpack": [
+      "data/moteur/**"
     ],
     "win": {
       "target": "nsis"
