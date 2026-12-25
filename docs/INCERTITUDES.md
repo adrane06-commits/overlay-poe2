@@ -499,3 +499,14 @@ Corrigé dans la 1.0.23. Vérifié par des tests : menu reconnu quand l'écran d
 - **« # » dans une fiche** : nombre que les fichiers du jeu ne donnent pas (incubateurs).
 - **Passifs remplacés selon la classe** : Druid, Witch, Huntress, Shadow et Duelist partagent un départ de l'arbre avec une autre classe, mais 95 points n'y ont pas le même passif ; de même pour l'Abyssal Lich et la Lich. RePoE n'exporte que celui de l'autre classe, et l'overlay le comptait à tort dans Théorie. Textes pris dans Path of Building (`options` de tree.json), tous retrouvés en français dans les textes du jeu.
 - **Réglages ou builds abîmés sur le disque** : les valeurs du mauvais type sont ignorées une par une (`src/main/saved.ts`), l'overlay démarre.
+
+## Ce qui cloche dans un build (25/12/2026, sans le jeu)
+Source des formules : Path of Building PoE2 (`src/Modules/CalcDefence.lua`, `CalcSetup.lua`). Les totaux viennent du code du build ; l'overlay ne calcule que l'écart.
+- **Vérifié** : le plus gros coup encaissé (feu, froid, foudre, chaos) retombe sur le chiffre de Path of Building, à 0,5 % près, sur les builds d'essai qui portent ces chiffres. Sinon la carte dit « non vérifié ». Les petits passifs comptent moitié plus avec « Hulking Form » (Titan).
+- **S1. Foulée infernale et barrière d'Égide magique** : la barrière encaisse les dégâts des Touches. Rien dans les textes ne dit si la Vie retirée par la compétence est une Touche. Affiché « à tester ».
+- **S2. Rune sur un objet corrompu** : non vérifié en jeu ; affiché « vérifie en jeu ».
+- **S3. Rune d'Armure remplacée** : l'Armure perdue n'est pas recalculée ; dans ce cas aucun chiffre « après » n'est montré.
+- **S4. Pénétration** : les coups élémentaires comptent 3 % de pénétration, le réglage de Path of Building pour les boss de fin de jeu.
+- **S5. Points d'ascendance** : comptés sur l'arbre du build, 8 au plus ; l'overlay ne sait pas combien il en reste à gagner.
+- **S6. Pas calculé** : dégâts du personnage, Vie et Armure en plus, blocage, uniques proposés (leur effet est cité, sans « après »), Vie rendue par le Drain.
+- **S7. Barre de questions** : reconnaît des mots, ne raisonne pas. Une phrase inhabituelle peut être mal rangée ; la ligne « J'ai compris » montre toujours ce qui a été retenu.

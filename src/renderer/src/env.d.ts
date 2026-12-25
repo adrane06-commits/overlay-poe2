@@ -50,7 +50,9 @@ interface Window {
     market(query: unknown, min?: number): Promise<import('../../main/market.ts').Market | { error: string }>;
     gameSearch(query: string, kind: string): Promise<import('../../main/game.ts').Hits>;
     gameEntry(i: number): Promise<import('../../main/game.ts').Card | null>;
-    gameIdea(opt: { start?: number; theme?: string; seed: number }): Promise<import('../../main/game.ts').IdeaView | null>;
+    gameSurvival(opt: { topic?: import('../../engine/survival.ts').Topic; start?: number }): Promise<import('../../main/game.ts').SurvivalView | null>;
+    gameAsk(q: string): Promise<import('../../engine/question.ts').Asked | null>;
+    gameIdea(opt: import('../../main/game.ts').IdeaOpt): Promise<import('../../main/game.ts').IdeaView | null>;
     gameBuild(opt: import('../../main/game.ts').BuildAsk): Promise<import('../../main/game.ts').BuildIdea | null>;
     gameVersus(copied: import('../../engine/copied.ts').Copied): Promise<import('../../main/game.ts').Versus | null>;
     gamePartners(i: number): Promise<import('../../main/game.ts').Hit[]>;

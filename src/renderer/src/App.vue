@@ -560,6 +560,9 @@ const choiceText = (c: Choice) => {
       <SearchTab :open="openEntry" @opened="openEntry = null" @ideas="(i, name) => { theoryStart = { i, name }; tab = 'theorie'; }" />
     </div>
 
+    <!-- gardé en mémoire : ouvrir une fiche puis revenir ne perd ni la question ni la réponse -->
+    <KeepAlive><TheoryTab v-if="tab === 'theorie'" :build="followed" :start="theoryStart" :unique="uniq?.name ?? null" @start="theoryStart = $event" @open="openEntry = $event; tab = 'chercher'" /></KeepAlive>
+
     <template v-if="tab === 'objet'">
     <label v-if="history.length > 1" class="pick">
       Objets récents
@@ -957,10 +960,6 @@ const choiceText = (c: Choice) => {
           <p v-if="sales.list.length" class="meta small">Prix demandés par les autres vendeurs, pas prix de vente. Orbes et gemmes non comptées.<template v-if="sales.total > 100"> Le site ne donne que 100 de tes {{ sales.total }} objets.</template></p>
         </template>
       </div>
-    </template>
-
-    <template v-else-if="tab === 'theorie'">
-      <TheoryTab :build="followed" :start="theoryStart" :unique="uniq?.name ?? null" @start="theoryStart = $event" @open="openEntry = $event; tab = 'chercher'" />
     </template>
 
     <template v-else-if="tab === 'build'">

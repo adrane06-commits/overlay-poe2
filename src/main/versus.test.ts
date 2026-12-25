@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodePob, parseBuild } from '../engine/build.ts';
 import { readCopied } from '../engine/copied.ts';
-import { loadBuildData, loadGame, loadLang } from '../engine/loadPatch.ts';
+import { loadBuildData, loadGame, loadLang, loadTree } from '../engine/loadPatch.ts';
 import { makeGame } from './game.ts';
 
-const bd = loadBuildData('1.0.0'), fr = loadLang('fr'), game = makeGame(loadGame('1.0.0'));
+const bd = loadBuildData('1.0.0'), fr = loadLang('fr'), game = makeGame(loadGame('1.0.0'), loadTree('1.0.0'));
 const fixture = (f: string) => readFileSync(new URL(`../engine/fixtures/${f}.txt`, import.meta.url), 'utf8');
 const build = parseBuild(decodePob(fixture('pob-titan-midnight').trim()), bd, fr);
 const against = (text: string, base: string, unique = false) => game.versus('Titan', build, build.stages.at(-1)!, bd, fr, readCopied(text, base, 'Objet', unique, fr));

@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { attributeCounts, buildModIds, classOfItem, decodePob, iconOf, itemLines, parseBuild, parseBuildFile, type Build } from '../engine/build.ts';
-import { makeGame, type BuildAsk } from './game.ts';
-import { loadBuildData, loadGame, loadIcons, loadLang, loadPatch } from '../engine/loadPatch.ts';
+import { makeGame, type BuildAsk, type IdeaOpt } from './game.ts';
+import type { Topic } from '../engine/survival.ts';
+import { loadBuildData, loadGame, loadIcons, loadLang, loadPatch, loadTree } from '../engine/loadPatch.ts';
 import { allDesecrations, allEssences, allFluxes, allOrbs, DESECRATION_OMENS, desecrationOmen, essenceSteps, estimatedWeight, orbSteps, pairSearch, playSuite, unknownWeight, type DesecrationOmen, type Step } from '../engine/orbs.ts';
 import { readCopied, type Copied } from '../engine/copied.ts';
 import { fillRanges, labeler, parseItem, parseStack, parseUnique, rangesOf } from '../engine/parseItem.ts';
@@ -592,10 +593,11 @@ else app.whenReady().then(async () => {
 
   // Onglets Chercher et Théorie (docs/superpowers/specs/2026-12-24-recherche-et-theorie-design.md) : tout est sur ce PC, lu à la première demande.
   let game: ReturnType<typeof makeGame> | undefined;
-  const theGame = () => (game ??= makeGame(loadGame(PATCH)));
+  const theGame = () => (game ??= makeGame(loadGame(PATCH), loadTree(PATCH)));
   ipcMain.handle('game-search', (_e, query: string, kind: string) => theGame().search(query, kind));
   ipcMain.handle('game-entry', (_e, i: number) => theGame().card(i));
-  ipcMain.handle('game-idea', (_e, opt: { start?: number; theme?: string; seed: number }) => theGame().idea(opt));
+  ipcMain.handle('game-idea', (_e, opt: IdeaOpt) => theGame().idea(opt));
+  ipcMain.handle('game-ask', (_e, q: unknown) => theGame().ask(String(q).slice(0, 300)));
   ipcMain.handle('game-partners', (_e, i: number) => theGame().partners(i));
   ipcMain.handle('game-find', (_e, name: string) => theGame().find(name));
 
@@ -697,6 +699,11 @@ else app.whenReady().then(async () => {
   ipcMain.handle('game-build', (_e, opt: BuildAsk) => {
     const b = allBuilds().list.find((x) => x.key === stored.current), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
     return stage ? theGame().buildIdea(b.name, b.build, stage, bd, lang, opt) : null;
+  });
+  // Ce qui met le build suivi en danger, et les solutions.
+  ipcMain.handle('game-survival', (_e, opt: { topic?: Topic; start?: number }) => {
+    const b = allBuilds().list.find((x) => x.key === stored.current), stage = b && (b.build.stages[b.stage] ?? b.build.stages[0]);
+    return stage ? theGame().survival(b.name, b.build, stage, bd, lang, opt ?? {}) : null;
   });
   // L'objet copié face à celui du build suivi, au même emplacement.
   ipcMain.handle('game-versus', (_e, c: Copied) => {

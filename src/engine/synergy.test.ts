@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEMES, buildIndex, compatible, idea, isStyle, linksBetween, makeSearch, partners, plain, readRoles, supports, typesMatch } from './synergy.ts';
-import { loadGame } from './loadPatch.ts';
+import { loadGame, loadTree } from './loadPatch.ts';
 import { makeGame } from '../main/game.ts';
 
 const game = loadGame('1.0.0'), ix = buildIndex(game), all = game.entries;
@@ -104,7 +104,7 @@ describe('recherche', () => {
     for (const e of all) for (const t of [plain(e.name), e.sub, ...e.lines.map(plain)]) expect(t, e.en).not.toMatch(/undefined|\bDNT\b|\[object|\bNaN\b/);
   });
   it('vues du panneau', () => {
-    const g = makeGame(game), quake = at('Earthquake', 'gem'), card = g.card(quake)!;
+    const g = makeGame(game, loadTree('1.0.0')), quake = at('Earthquake', 'gem'), card = g.card(quake)!;
     expect(card).toMatchObject({ name: 'Séisme', en: 'Earthquake', kind: 'gem', linked: true });
     expect(card.advised.length).toBeGreaterThan(5);
     expect(card.terms.some((t) => t.name === 'Fracas') || card.terms.length > 0).toBe(true);

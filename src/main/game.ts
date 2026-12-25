@@ -1,19 +1,22 @@
 // Vues des onglets Chercher et Théorie : ce que le panneau reçoit, à partir de game.json (src/engine/synergy.ts).
-import { THEMES, buildIndex, idea, makeSearch, partners, plain, type Link } from '../engine/synergy.ts';
+import { THEMES, bestIdea, buildIndex, isStyle, makeSearch, partners, plain, type Link } from '../engine/synergy.ts';
 import { advice, flows, lost, ownedOf, pickAdvice, type Advice } from '../engine/mybuild.ts';
 import { compareStats, DEFENCES, isArmour, isAttackWeapon, showDiff, withQuality } from '../engine/itemstats.ts';
 import { copiedStats, type Copied } from '../engine/copied.ts';
 import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import { slotOf } from '../engine/synergy.ts';
-import type { BuildData, GameData, GameEntry } from '../engine/types.ts';
+import { CLASSES, makeAsk, type Asked } from '../engine/question.ts';
+import { survival, type Topic } from '../engine/survival.ts';
+import type { BuildData, GameData, GameEntry, Tree } from '../engine/types.ts';
 
 export interface Hit { i: number; name: string; sub: string; kind: string; why?: Why }
 export interface Hits { total: number; list: Hit[] }
 export interface Card { i: number; name: string; en: string; sub: string; kind: string; lines: { text: string; english: boolean }[]; terms: { name: string; text: string }[]; advised: Hit[]; linked: boolean }
 /** Pourquoi : « from » donne le thème, « to » en profite, avec la ligne du jeu de chaque côté (vide : c'est le type même de la compétence). */
 export interface Why { theme: string; from: string; fromText: string; to: string; toText: string }
-export interface IdeaView { themes: string[]; pieces: (Hit & { text: string[]; reasons: Why[]; instead?: Loss[] })[] }
+/** need : ce qu'une pièce demande (points, arme) ; missing : thèmes dont la compétence profite et que rien ne donne dans l'idée. */
+export interface IdeaView { themes: string[]; missing?: string[]; pieces: (Hit & { need?: string; text: string[]; reasons: Why[]; instead?: Loss[] })[] }
 /** Lignes d'arme qui changent les dégâts sans être dans les dégâts affichés sur l'arme. */
 export const EXTRA = /Rajoute|avec les Attaques|avec cette Arme (?:ont|Rajoutent)|Attaques? Améliorées? inflige|(?:Augmentation|Perte|Davantage) de(?:s| la)? ?Dégâts(?! Physiques$)|au Niveau de toutes les Aptitudes|N'inflige pas/i;
 /** Objet à enlever pour faire la place : ses lignes, l'écart des chiffres comparables (sign : perte, incertain, gain ; note : pourquoi il est incomplet), les compétences du build qu'il donne, et les thèmes dont il était la seule source dans le build. */
@@ -22,9 +25,29 @@ export interface Loss { name: string; lines: string[]; only: { theme: string; wa
 export interface BuildIdea { name: string; stage: string; skills: string[]; skill: number; idea: IdeaView; around: Hit[]; flows: { theme: string; give: string[]; want: string[] }[]; unknown: string[] }
 /** Objet copié face à celui (ou ceux : deux bagues) du build suivi, au même emplacement. */
 export interface Versus { build: string; stage: string; against: (Pick<Loss, 'name' | 'diff' | 'note'> & { rest: string[] })[]; rest: string[] } // rest : lignes que les chiffres ne comptent pas
+/** Un problème du build et ses solutions, prêts à afficher. change : « 180 → 126 de Vie » ; i : fiche à ouvrir. */
+export interface ProblemView { id: string; title: string; detail: string; sure: boolean; none?: string; solutions: { kind: string; i?: number; text: string; cost: string; change?: string; loses: string[]; test?: string; lines: string[]; instead: Pick<Loss, 'name' | 'diff' | 'note'>[] }[] }
+export interface SurvivalView { name: string; stage: string; /** null : ce build n'a pas les totaux de Path of Building. */ problems: ProblemView[] | null }
+export interface IdeaOpt { start?: number; theme?: string; cls?: string; ascendancy?: string; seed: number }
 export interface BuildAsk { skill?: number; theme?: string; seed: number }
 
-export function makeGame(data: GameData) {
+export function makeGame(data: GameData, tree: Tree) {
+  const near = new Map<string, string[]>();
+  for (const [a, b] of tree.links) for (const [x, y] of [[a, b], [b, a]] as const) near.set(x, [...(near.get(x) ?? []), y]);
+  /** Points à prendre depuis le départ de la classe, passif par passif (sans les ascendances). */
+  const walks = new Map<string, Map<string, number>>();
+  const walk = (cls: string) => {
+    let far = walks.get(cls);
+    if (!far) {
+      walks.set(cls, far = new Map((tree.starts[cls] ?? []).map((id) => [id, 1])));
+      const todo = [...far.keys()];
+      for (let id = todo.shift(); id; id = todo.shift()) for (const to of near.get(id) ?? []) if (!far.has(to) && !to.startsWith('Ascendancy')) { far.set(to, far.get(id)! + 1); todo.push(to); }
+    }
+    return far;
+  };
+  let arms: Map<string, string> | undefined;
+  const armNames = () => (arms ??= new Map(all.flatMap((e): [string, string][] => (e.kind === 'base' && e.cls ? [[e.cls, e.sub.split(' · ')[0]!.trim()]] : []))));
+  let asker: ReturnType<typeof makeAsk> | undefined;
   const search = makeSearch(data), ix = buildIndex(data), all = data.entries;
   const hit = (i: number): Hit => { const e = all[i]!; return { i, name: plain(e.name), sub: e.sub, kind: e.kind }; };
   const say = (i: number, l: number, from = all) => (l < 0 ? '' : plain(from[i]!.lines[l]!).replace(/\s+/g, ' '));
@@ -65,16 +88,43 @@ export function makeGame(data: GameData) {
       const same = search(name).filter((i) => all[i]!.name === name || all[i]!.en === name);
       return same.find((i) => all[i]!.kind === 'unique') ?? same[0] ?? null;
     },
-    idea(opt: { start?: number; theme?: string; seed: number }): IdeaView | null {
-      const x = idea(ix, opt);
+    ask(q: string): Asked | null { return (asker ??= makeAsk(all))(q); },
+    idea(opt: IdeaOpt): IdeaView | null {
+      const { cls, ascendancy, ...rest } = opt, known = cls && CLASSES[cls] ? cls : undefined, far = known ? walk(known) : undefined;
+      const points = (e: GameEntry) => far && (e.kind === 'passive' || e.kind === 'small') && !e.ascendancy ? Math.min(...[...(e.id ? [e.id] : []), ...(e.ids ?? [])].map((id) => far.get(id) ?? Infinity)) : undefined;
+      const x = bestIdea(ix, { ...rest, ...(known ? {
+        ok: (i) => { const e = all[i]!, n = points(e); return (!e.only || e.only === known || e.only === ascendancy) && (!e.ascendancy || (ascendancy ? e.ascendancy === ascendancy : e.ascendancy.replace(/\d.*$/, '') === known)) && (n === undefined || n <= 40) && (e.kind !== 'gem' || !e.color || [...e.color].every((c) => CLASSES[known]!.colors.includes(c))); },
+        weigh: (i) => 1 / (1 + (points(all[i]!) ?? 0) / 15),
+      } : {}) });
       if (!x) return null;
+      const skill = all[x.pieces[0]!]!, fed = new Set(x.links.filter((l) => l.to === x.pieces[0]).map((l) => l.theme));
+      const need = (e: GameEntry) => { const n = points(e); return n ? `${n} points depuis le départ (${CLASSES[known!]!.fr})` : e.kind === 'gem' && e.weapons?.length ? `une arme parmi : ${[...new Set(e.weapons.map((w) => armNames().get(w)).filter(Boolean))].join(', ')}` : undefined; };
       return {
+        missing: [...new Set((skill.roles ?? []).filter((r) => r.dir === 'want' && !isStyle(r.theme) && !fed.has(r.theme)).map((r) => THEMES[r.theme]!.fr))],
         themes: x.themes.map((t) => THEMES[t]!.fr),
         pieces: x.pieces.map((p, k) => {
           const before = new Set(x.pieces.slice(0, k));
           const mine = strongest(x.links.filter((l) => (l.from === p && before.has(l.to)) || (l.to === p && before.has(l.from))));
-          return { ...hit(p), text: all[p]!.lines.slice(0, 1).map(plain), reasons: mine.map((l) => why(l)) };
+          const asks = need(all[p]!);
+          return { ...hit(p), ...(asks ? { need: asks } : {}), text: all[p]!.lines.slice(0, 1).map(plain), reasons: mine.map((l) => why(l)) };
         }),
+      };
+    },
+    /** Ce qui met le build en danger, et comment y répondre. start : la compétence dont on parle, montrée d'abord. */
+    survival(name: string, build: Build, stage: Stage, bd: BuildData, lang: Lang, opt: { topic?: Topic; start?: number }): SurvivalView {
+      const o = ownedOf(ix, build, stage, bd, lang), own = o.ix.data.entries, list = survival(o, build, stage, tree.links, data.terms, lang, opt.topic);
+      const wanted = opt.start === undefined ? undefined : all[opt.start]?.en, first = (id: string) => Number(!!(wanted && id.endsWith(`-${wanted}`))) + Number(!!(opt.topic && (id === opt.topic.toLowerCase() || id.endsWith(`-${opt.topic}`))));
+      const show = (v: number) => (Math.round(v * 10) / 10).toLocaleString('fr-FR').replace(/\s/g, ' ');
+      return {
+        name, stage: stage.title,
+        problems: list && [...list].sort((a, b) => first(b.id) - first(a.id)).map((p) => ({
+          id: p.id, title: p.title, detail: p.detail, sure: p.sure, ...(p.none && !p.solutions.length ? { none: p.none } : {}),
+          solutions: p.solutions.map((s) => ({
+            kind: s.kind, ...(s.entry !== undefined ? { i: s.entry } : {}), text: plain(s.text), cost: plain(s.cost), loses: s.loses.map(plain), lines: (s.lines ?? []).map(plain), ...(s.test ? { test: s.test } : {}),
+            ...(s.before !== undefined && s.after !== undefined ? { change: `${show(s.before)} → ${show(s.after)} ${p.unit}` } : {}),
+            instead: (s.instead ?? []).map((x) => ({ name: plain(own[x]!.name), ...swap(own[x]!, all[s.entry!]!) })),
+          })),
+        })),
       };
     },
     buildIdea(name: string, build: Build, stage: Stage, bd: BuildData, lang: Lang, opt: BuildAsk): BuildIdea | null {

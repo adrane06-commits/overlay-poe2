@@ -230,7 +230,8 @@ const SLOTS = [(e: GameEntry) => e.kind === 'gem', isSupport, isSupport, (e: Gam
  * Une idée : une compétence, deux soutiens, un unique, un passif, un passif d'ascendance et une rune, chacun relié par un texte à une pièce déjà là.
  * start : pièce imposée ; theme : thème imposé. Une place sans candidat reste vide plutôt que remplie au hasard.
  */
-export function idea(ix: Index, opt: { start?: number; theme?: string; seed: number }, tries = 30): Idea | null {
+export interface IdeaAsk { start?: number; theme?: string; seed: number; /** Pièce permise (classe choisie), et ce qui la rapproche ou l'éloigne (1 : neutre). */ ok?: (i: number) => boolean; weigh?: (i: number) => number }
+export function idea(ix: Index, opt: IdeaAsk, tries = 30): Idea | null {
   const rnd = random(opt.seed), all = ix.data.entries;
   const pick = <T,>(l: T[]) => l[Math.floor(rnd() * l.length)];
   let first = opt.start;
@@ -238,7 +239,7 @@ export function idea(ix: Index, opt: { start?: number; theme?: string; seed: num
     const themes = opt.theme ? [opt.theme] : Object.keys(THEMES).filter((t) => !isStyle(t));
     for (let k = 0; k < 20 && first === undefined; k++) {
       const b = ix.by[pick(themes)!]!;
-      first = pick([...b.give, ...b.want].filter((i) => isSkill(all[i]!) && !all[i]!.granted));
+      first = pick([...b.give, ...b.want].filter((i) => isSkill(all[i]!) && !all[i]!.granted && (!opt.ok || opt.ok(i))));
     }
     // aucune compétence ne porte ce thème : on part d'autre chose
     first ??= pick([...ix.by[opt.theme ?? 'freeze']!.give, ...ix.by[opt.theme ?? 'freeze']!.want]);
@@ -251,11 +252,11 @@ export function idea(ix: Index, opt: { start?: number; theme?: string; seed: num
     const found = new Map<number, Partner>();
     for (const p of pieces) for (const c of partners(ix, p, pieces.length === 1 ? opt.theme : undefined, skill)) {
       const e = all[c.entry]!;
-      if (!slot(e) || e.granted || pieces.includes(c.entry) || !pieces.every((q) => compatible(all[q]!, e))) continue;
+      if (!slot(e) || e.granted || (opt.ok && !opt.ok(c.entry)) || pieces.includes(c.entry) || !pieces.every((q) => compatible(all[q]!, e))) continue;
       const old = found.get(c.entry);
       found.set(c.entry, old ? { entry: c.entry, score: old.score + c.score, links: [...old.links, ...c.links] } : c);
     }
-    const best = [...found.values()].sort((a, b) => b.score - a.score || a.entry - b.entry).slice(0, 8);
+    const best = [...found.values()].map((c) => (opt.weigh ? { ...c, score: c.score * opt.weigh(c.entry) } : c)).sort((a, b) => b.score - a.score || a.entry - b.entry).slice(0, 8);
     const c = pick(best);
     if (c) { pieces.push(c.entry); links.push(...c.links); }
   }
@@ -265,7 +266,26 @@ export function idea(ix: Index, opt: { start?: number; theme?: string; seed: num
   return { pieces, links, themes };
 }
 
-const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ').replace(/œ/g, 'oe').replace(/\s+/g, ' ').trim();
+/** Une idée tient mieux quand ses pièces servent la pièce de départ, et quand le lien marche dans les deux sens. */
+export function strength(ix: Index, x: Idea): number {
+  const first = x.pieces[0]!;
+  return x.pieces.slice(1).reduce((n, p) => {
+    const mine = x.links.filter((l) => l.from === p || l.to === p), near = mine.filter((l) => l.from === first || l.to === first), top = (l: Link[]) => Math.max(0, ...l.map((k) => ix.weight[k.theme]!));
+    const both = near.some((l) => l.from === p) && near.some((l) => l.to === p);
+    return n + top(near) + 0.4 * top(mine) + (both ? 1 : 0);
+  }, 0);
+}
+/** La plus solide de plusieurs idées tirées au hasard. */
+export function bestIdea(ix: Index, opt: IdeaAsk, draws = 8): Idea | null {
+  let best: Idea | null = null, top = -1;
+  for (let k = 0; k < draws; k++) {
+    const x = idea(ix, { ...opt, seed: (opt.seed + k * 7919) | 0 }), s = x ? strength(ix, x) : -1;
+    if (s > top) { best = x; top = s; }
+  }
+  return best;
+}
+
+export const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ').replace(/œ/g, 'oe').replace(/\s+/g, ' ').trim();
 export const plain = (s: string) => s.replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (_m, k: string, t?: string) => t ?? k);
 /** Recherche dans les noms (français, anglais) puis dans les textes : tous les mots, dans n'importe quel ordre. */
 export function makeSearch(data: GameData): (query: string, kind?: string) => number[] {
