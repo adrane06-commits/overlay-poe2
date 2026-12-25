@@ -7,7 +7,7 @@ import type { BoostView, DamageView } from '../../main/game.ts';
 
 const props = defineProps<{ keep: boolean; texts: boolean; /** Fiche de la compétence demandée. */ skill: number | undefined }>();
 defineEmits<{ open: [i: number] }>();
-const KIND: Record<string, string> = { passive: 'Passif', rune: 'Rune', unique: 'Unique', support: 'Soutien' };
+const KIND: Record<string, string> = { gem: 'Gemme', passive: 'Passif', rune: 'Rune', unique: 'Unique', support: 'Soutien' };
 const GOALS: [Goal, string][] = [['damage', 'Frapper plus fort'], ['survive', 'Encaisser plus'], ['plan', 'Plan complet']], goal = ref<Goal>('damage');
 const view = shallowRef<DamageView | null>(null), boost = shallowRef<BoostView | null>(null), group = ref(0), error = ref(''), more = ref(false);
 const now = computed(() => view.value?.skills.find((s) => s.group === group.value));
@@ -56,7 +56,7 @@ start();
       <template v-if="texts"><p v-for="l in s.lines" :key="l" class="small meta">Texte du jeu : {{ l }}</p></template>
     </div>
     <button v-if="list.length > shown.length" class="small" @click="more = true">{{ list.length - 4 }} autre{{ list.length > 5 ? 's' : '' }} solution{{ list.length > 5 ? 's' : '' }}</button>
-    <p v-if="!error && (!boost || boost.left)" class="small meta">{{ goal === 'plan' ? 'Je cherche le meilleur changement suivant, une trentaine de secondes en tout…' : goal === 'survive' ? 'J\'essaie les passifs, les uniques et les runes un par un…' : 'J\'essaie les passifs, les soutiens, les uniques et les runes un par un…' }}</p>
+    <p v-if="!error && (!boost || boost.left)" class="small meta">{{ goal === 'plan' ? 'Je cherche le meilleur changement suivant, une trentaine de secondes en tout…' : goal === 'survive' ? 'J\'essaie les passifs, les gemmes, les uniques et les runes un par un…' : 'J\'essaie les passifs, les gemmes, les soutiens, les uniques et les runes un par un…' }}</p>
     <p v-else-if="!error && !list.length" class="hint">Aucun changement simple n'améliore ce chiffre.</p>
     <details class="small"><summary>D'où viennent ces chiffres</summary><p class="meta">Du vrai moteur de Path of Building PoE2 (gratuit, licence MIT), sur ton PC, avec les réglages écrits dans ton build. « Coup encaissé » est la moyenne du plus gros coup de chaque type (physique, feu, froid, foudre, chaos) que tu peux prendre sans mourir, Vie, Mana et barrières pleins ; il ne dit rien des petits coups répétés ni des dégâts sur la durée. Le plan ne propose ni unique, ni clé de voûte, ni soutien à condition, au plus 8 points de passif, et ne regarde pas les prix. Hors du plan, chaque changement est essayé seul : deux gains ne s'additionnent pas. Un soutien enlevé peut te servir à autre chose que ces dégâts. Un changement d'objet ne remplace pas ses autres lignes utiles : lis ce que tu perds.</p></details>
   </template>

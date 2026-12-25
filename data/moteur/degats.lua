@@ -182,7 +182,29 @@ local function solve(id, q, pool)
 	end end
 	report("passive", found, 6)
 
-	-- 2. soutiens (sans effet sur les coups que l'on encaisse)
+	-- 2. niveau des gemmes : jusqu'au plus haut que permet le niveau du personnage, dans ce groupe et dans les autres (hérauts, étendards…)
+	found = {}
+	for k, group in ipairs(build.skillsTab.socketGroupList) do
+		-- source : compétence donnée par un objet ou un passif, elle ne se monte pas
+		for i, g in ipairs(group.enabled and not group.source and group.gemList or {}) do
+			local e, d, from = g.gemData and g.gemData.grantedEffect, g.gemData, g.level
+			if e and not e.support and g.enabled then
+				local to = from
+				for n = from + 1, math.min(d.naturalMaxLevel or 1, #e.levels) do if (e.levels[n].levelRequirement or 1) <= build.characterLevel then to = n end end
+				if to > from then
+					-- les attributs demandés suivent le niveau
+					local function set(n) g.level = n build.skillsTab:ProcessSocketGroup(group) end
+					set(to)
+					local gain = fast() - before
+					set(from)
+					if gain > before * 0.002 then found[#found + 1] = { key = k * 100 + i, rate = gain, on = function() set(to) end, off = function() set(from) end, gem = g, send = { en = d.name, from = from, to = to } } end
+				end
+			end
+		end
+	end
+	report("gem", found, 4)
+
+	-- 3. soutiens (sans effet sur les coups que l'on encaisse)
 	if goal ~= "survive" then
 	-- soutiens : l'apport de chacun posé en plus, puis l'échange exact des meilleurs avec chaque soutien en place
 	local group = build.skillsTab.socketGroupList[q.group]
@@ -222,7 +244,7 @@ local function solve(id, q, pool)
 	report("support", found, 9)
 	end
 
-	-- 3. uniques (pas dans le plan : leur prix et leurs autres lignes décident)
+	-- 4. uniques (pas dans le plan : leur prix et leurs autres lignes décident)
 	if not pool then
 	-- à valeurs moyennes, à la place de l'objet porté
 	found = {}
@@ -244,7 +266,7 @@ local function solve(id, q, pool)
 	report("unique", found, 5)
 	end
 
-	-- 4. runes : chacune à la place de chaque rune posée, ou dans une châsse vide
+	-- 5. runes : chacune à la place de chaque rune posée, ou dans une châsse vide
 	found = {}
 	for name, slot in pairs(items.slots) do
 		local item = slot.selItemId and items.items[slot.selItemId]
@@ -286,7 +308,7 @@ function new_item(item)
 	return n
 end
 
---- Le plan : à chaque pas, le changement qui rapporte le plus par point (une rune ou un soutien compte pour un), posé pour de bon, puis tout est remesuré.
+--- Le plan : à chaque pas, le changement qui rapporte le plus par point (une gemme montée, une rune ou un soutien compte pour un), posé pour de bon, puis tout est remesuré.
 -- Un pas ne fait jamais perdre plus de 2 % de dégâts ou de survie, ni manquer d'Esprit ou d'attributs.
 local STEPS, POINTS = 10, 8
 local function plan(id, q)
@@ -333,6 +355,10 @@ local function plan(id, q)
 				local n, add, ids = f.node, {}, {}
 				for _, p in ipairs(n.path) do add[p] = true ids[#ids + 1] = tostring(p.id) end
 				if n.ascendancyName and asc + #ids <= 8 or not n.ascendancyName and spent + #ids <= POINTS then nodes(add, ids, { n }, { id = tostring(n.id), en = n.dn, ascendancy = n.ascendancyName and true or nil }) end
+			elseif f.part == "gem" and not fixed[f.gem] then
+				f.on()
+				try(nil, 1, { kind = "gem", en = f.send.en, from = f.send.from, to = f.send.to }, function() f.on() fixed[f.gem] = true end)
+				f.off()
 			elseif f.part == "support" and not f.send.cond and not f.send.lineage then
 				local count, twice = 0, false
 				for i, g in ipairs(gems) do if g.gemData and g.gemData.grantedEffect.support then count = count + 1 if i ~= f.at and (g.gemData.gemFamily or g.gemData.name) == (f.d.gemFamily or f.d.name) or g.gemData == f.d then twice = true end end end

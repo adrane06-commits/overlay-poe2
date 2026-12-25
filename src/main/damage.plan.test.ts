@@ -32,9 +32,18 @@ describe.skipIf(!ready)('encaisser plus et plan complet', () => {
   afterAll(() => { engine.stop(); other.stop(); });
   const survive = async (e: typeof engine, xml: string) => { const parts: EnginePart[] = [], load = await e.load(xml, xml, {}); await e.solve(load.main, 'survive', (p) => parts.push(p)); return { parts, main: load.main }; };
 
+  it('niveau de gemme : le plus haut que permet le personnage, même chiffre qu’un build écrit ainsi ; pas les compétences données par un objet', { timeout: 100_000 }, async () => {
+    const low = witchhunter().replace('level="16"', 'level="11"'), parts: EnginePart[] = [], load = await other.load('g', low, {});
+    await other.solve(load.main, 'damage', (p) => parts.push(p));
+    const gems = parts.find((p) => p.part === 'gem')!.list;
+    expect(gems.map((g) => [g.en, g.from, g.to])).toEqual([['Boneshatter', 11, 18]]); // niveau 18 : personnage 78 ; niveau 19 : 84
+    const again = await other.load('g2', low.replace('level="11"', 'level="18"'), {});
+    expect(again.groups.find((g) => g.group === again.main)!.dps).toBeCloseTo(gems[0]!.after, 3);
+  });
+
   it('chaque chiffre annoncé est celui du build refait, et le plan laisse le build intact', { timeout: 100_000 }, async () => {
     const { parts, main } = await survive(engine, witchhunter()), was = parts[0]!.was, steps: EngineStep[] = [];
-    expect(parts.map((p) => p.part)).toEqual(['passive', 'unique', 'rune']);
+    expect(parts.map((p) => p.part)).toEqual(['passive', 'gem', 'unique', 'rune']);
     expect(parts[0]!.before).toBeCloseTo((was.PhysicalMaximumHitTaken! * was.FireMaximumHitTaken! * was.ColdMaximumHitTaken! * was.LightningMaximumHitTaken! * was.ChaosMaximumHitTaken!) ** 0.2, 3);
     // un passif qui donne une compétence (barrière d'Égide magique) compte, avec celui qui l'étend au physique et au chaos
     const ward = parts[0]!.list.find((f) => f.also)!;

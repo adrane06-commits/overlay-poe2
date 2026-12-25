@@ -37,6 +37,10 @@ describe('solutions de dégâts en phrases', () => {
     const rune: EnginePart = { part: 'rune', goal: 'survive', before: 4000, was: hit, list: [{ en: "The Greatwolf's Rune of Willpower", old: 'None', slot: 'Body Armour', after: 4600, now: hit }] };
     expect(solutions(rune, all, () => undefined, plain)[0]!.test).toMatch(/Mana plein/);
   });
+  it('gemme à monter : le niveau visé, celui d’aujourd’hui, l’attribut qui manquerait', () => {
+    const [s] = solutions({ part: 'gem', before: 100, was, list: [{ en: 'Eviscerate', from: 15, to: 18, after: 125, now: { ...was, ReqStr: 130 } }] }, all, () => undefined, plain);
+    expect([s!.text, s!.cost, s!.change, s!.loses]).toEqual(['Monte Éviscération au niveau 18', 'niveau 15 aujourd’hui', '100 → 125 dégâts par seconde (+25 %)', ['il te manquerait 10 de Force']]);
+  });
   it('plan : chaque pas comparé au précédent, puis le total', () => {
     const steps: EngineStep[] = [{ plan: 0, now: { dps: 100, survive: 4000 } }, { plan: 1, kind: 'support', en: 'Fire Penetration II', now: { dps: 150, survive: 4000 } }, { plan: 2, kind: 'passive', en: 'In Your Face', id: 'x', path: ['1', '2'], now: { dps: 180, survive: 4400 } }];
     expect(planned(steps, all, () => undefined, plain).map((s) => [s.text, s.cost, s.change])).toEqual([
