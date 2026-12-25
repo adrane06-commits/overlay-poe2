@@ -1,0 +1,5 @@
+Path of Building PoE2, licence MIT (LICENSE.md)
+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2
+commit cce19dded62c037ef570ebbcb7080dc18adb83cb du 2026-12-24
+arbres gardés : 0_5, 1_0
+Copié par scripts/fetch-pob.ts, aucun fichier modifié.
