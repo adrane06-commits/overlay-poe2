@@ -2,7 +2,8 @@
 import type { GameEntry } from './types.ts';
 
 export type Stats = Record<string, number>;
-export interface EngineGroup { group: number; name: string; dps: number; hit: Stats; minion?: true }
+/** gem : la gemme du groupe, quand name est celui d'une créature ou d'une partie de la compétence. */
+export interface EngineGroup { group: number; name: string; gem?: string; dps: number; hit: Stats; minion?: true }
 export interface EngineLoad { groups: EngineGroup[]; main: number; level: number; boss?: string }
 /** en : nom anglais ; path : passifs à prendre ; old : rune ou soutien remplacé ; cond : ne marche que sous une condition que le calcul suppose remplie. */
 export interface EngineFind { en: string; id?: string; path?: string[]; ascendancy?: true; old?: string; slot?: string; item?: string; corrupted?: true; lineage?: true; cond?: true; after: number; now: Stats }
@@ -26,6 +27,10 @@ export function side(was: Stats, now: Stats): { loses: string[]; wins: string[] 
     return Math.abs(rate) >= 0.01 && (unit || Math.abs(b - a) >= 30) ? [{ rate, text: `${fr} : ${nice(a)} → ${nice(b)}${unit}` }] : [];
   }).sort((a, b) => Math.abs(b.rate) - Math.abs(a.rate));
   const loses = moved.filter((m) => m.rate < 0).slice(0, 5).map((m) => m.text), wins = moved.filter((m) => m.rate > 0).slice(0, 3).map((m) => m.text);
+  for (const [k, fr] of [['ManaCost', 'mana'], ['LifeCost', 'Vie']] as const) {
+    const a = was[k] ?? 0, b = now[k] ?? 0;
+    if (Math.abs(b - a) >= Math.max(1, a * 0.05)) (b > a ? loses : wins).push(`coût en ${fr} : ${nice(a)} → ${nice(b)}`);
+  }
   // la marge au-dessus du plafond ne change rien aujourd'hui, mais elle manquera au prochain changement d'objet
   for (const [k, fr] of [['Fire', 'au feu'], ['Cold', 'au froid'], ['Lightning', 'à la foudre']] as const) {
     const a = was[`${k}ResistOverCap`] ?? 0, b = now[`${k}ResistOverCap`] ?? 0;
@@ -35,6 +40,9 @@ export function side(was: Stats, now: Stats): { loses: string[]; wins: string[] 
     const lack = (now[req] ?? 0) - (now[have] ?? 0);
     if (lack > 0 && lack > (was[req] ?? 0) - (was[have] ?? 0)) loses.unshift(`il te manquerait ${nice(lack)} de ${fr}`);
   }
+  // un objet qui donnait l'Esprit d'une compétence : elle s'éteindrait
+  const short = -(now.SpiritUnreserved ?? 0);
+  if (short > 0 && short > -(was.SpiritUnreserved ?? 0)) loses.unshift(`il te manquerait ${nice(short)} d’Esprit pour tes compétences actives`);
   return { loses, wins };
 }
 

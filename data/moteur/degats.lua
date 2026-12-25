@@ -23,8 +23,8 @@ os.execute, os.remove, os.rename, io.popen = nil, function() end, function() end
 
 dofile("HeadlessWrapper.lua")
 ConPrintf = function() end
-local KEYS = { "Life", "EnergyShield", "Armour", "Evasion", "Spirit", "EffectiveBlockChance", "FireResist", "ColdResist", "LightningResist", "ChaosResist", "FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
-	"PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken", "ManaCost", "ReqStr", "ReqDex", "ReqInt", "Str", "Dex", "Int" }
+local KEYS = { "Life", "EnergyShield", "Armour", "Evasion", "Spirit", "SpiritUnreserved", "EffectiveBlockChance", "FireResist", "ColdResist", "LightningResist", "ChaosResist", "FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
+	"PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken", "ManaCost", "LifeCost", "ReqStr", "ReqDex", "ReqInt", "Str", "Dex", "Int" }
 local HIT = { "TotalDPS", "AverageDamage", "Speed", "CritChance", "CritMultiplier", "HitChance", "IgniteDPS", "BleedDPS", "PoisonDPS", "CullingDPS", "TotalDotDPS" }
 
 local function num(v) return type(v) == "number" and v == v and v < math.huge and v > -math.huge and v or 0 end
@@ -46,7 +46,11 @@ end
 
 local function load(q)
 	if type(q.xml) ~= "string" or not q.xml:find("<PathOfBuilding2", 1, true) then error("ce n'est pas un build de Path of Building PoE2", 0) end
+	-- Path of Building ouvrirait une fenêtre d'erreur et garderait un build à moitié lu (mauvaise classe, arbre vide) : aucun chiffre alors
+	local refused
+	__mainObject__.ShowErrMsg = function(_, text, ...) refused = refused or tostring(text):format(...):gsub("%^%d", "") end
 	loadBuildFromXML(q.xml, "overlay")
+	if refused then error("Path of Building ne lit pas ce build en entier (" .. refused .. ")", 0) end
 	if not build.spec or not build.calcsTab.mainOutput then error("build illisible") end
 	if q.spec and build.treeTab.specList[q.spec] then build.treeTab:SetActiveSpec(q.spec) end
 	if q.skills and build.skillsTab.skillSets[q.skills] then build.skillsTab:SetActiveSkillSet(q.skills) end
@@ -60,7 +64,7 @@ local function load(q)
 			local o = build.calcsTab.mainOutput
 			if dps(o) > 0 then
 				local shown = build.calcsTab.mainEnv.player.mainSkill
-				out[#out + 1] = { group = i, name = shown and shown.activeEffect.grantedEffect.name or effect and effect.name or g.displayLabel, dps = dps(o), hit = pick(o, HIT), minion = num(o.Minion and o.Minion.CombinedDPS) > 0 or nil }
+				out[#out + 1] = { group = i, name = shown and shown.activeEffect.grantedEffect.name or effect and effect.name or g.displayLabel, gem = gem and (gem.gemData and gem.gemData.name or gem.nameSpec) or nil, dps = dps(o), hit = pick(o, HIT), minion = num(o.Minion and o.Minion.CombinedDPS) > 0 or nil }
 			end
 		end
 	end
@@ -147,7 +151,7 @@ local function solve(id, q)
 				gems[at] = new
 				local gain = fast() - before
 				gems[at] = old
-				if gain > before * 0.002 then found[#found + 1] = { key = d.name .. at, same = d.name, rate = gain, on = function() gems[at] = new end, off = function() gems[at] = old end, send = { en = d.name, old = old and old.gemData.name or nil, lineage = d.grantedEffect.isLineage and true or nil, cond = b.cond } } end
+				if gain > before * 0.002 then found[#found + 1] = { key = d.name .. at, same = d.gemFamily or d.name, rate = gain, on = function() gems[at] = new end, off = function() gems[at] = old end, send = { en = d.name, old = old and old.gemData.name or nil, lineage = d.grantedEffect.isLineage and true or nil, cond = b.cond } } end
 			end
 			::next::
 		end
@@ -199,7 +203,7 @@ local function solve(id, q)
 						if new.runes[i] ~= rune.name then goto continue end
 						local over = { repSlotName = name, repItem = new }
 						local gain = fast(over) - before
-						if gain > before * 0.002 then found[#found + 1] = { key = name .. rune.name .. old, same = name .. (rune.label or ""), rate = gain, over = over, send = { en = rune.name, old = old, slot = name, item = item.title or item.baseName, corrupted = closed and true or nil } } end
+						if gain > before * 0.002 then found[#found + 1] = { key = name .. rune.name .. old, same = name .. (rune.label or rune.name):gsub("[%d%.%-%(%)]+", "#"), rate = gain, over = over, send = { en = rune.name, old = old, slot = name, item = item.title or item.baseName, corrupted = closed and true or nil } } end
 						::continue::
 					end
 				end

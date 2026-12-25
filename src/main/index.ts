@@ -721,7 +721,7 @@ else app.whenReady().then(async () => {
     try {
       if (boosting && !boosting.startsWith(`${x.key}|`)) damage.cancel();
       const load = await damage.load(x.key, decodePob(x.s.code), x.stage.sets ?? {});
-      return load.groups.length ? theGame().damage(x.key, x.b.name, x.stage, load) : { error: 'Path of Building ne trouve aucune compétence qui fait des dégâts dans cette étape.' };
+      return load.groups.length ? theGame().damage(x.key, x.b.name, x.stage, load) : { error: 'Path of Building ne sait calculer les dégâts d’aucune compétence de cette étape.' };
     } catch (e) { return { error: `Dégâts non calculés : ${(e as Error).message}` }; }
   });
   ipcMain.handle('game-boost', async (_e, group: unknown) => {

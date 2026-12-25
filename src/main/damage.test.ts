@@ -13,6 +13,18 @@ if (!ready) console.warn('Moteur de dégâts NON TESTÉ : pas de LuaJIT (variabl
 const xml = (f: string) => decodePob(readFileSync(new URL(`../engine/fixtures/${f}.txt`, import.meta.url), 'utf8').trim());
 const bd = loadBuildData('1.0.0'), lang = loadLang('fr'), game = makeGame(loadGame('1.0.0'), loadTree('1.0.0'));
 
+// Une Sorcière avec une seule compétence de créatures et un sceptre : ni attaque, ni dégâts à soi.
+const witch = (spec = 'classInternalId="1" ascendClassId="0"') => `<PathOfBuilding2><Build level="80" className="Witch" mainSocketGroup="1" targetVersion="0_1"/><Tree activeSpec="1"><Spec treeVersion="1_0" ${spec} nodes=""/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1"><Gem enabled="true" nameSpec="Skeletal Sniper" gemId="${Object.keys(bd.gems).find((k) => bd.gems[k]!.en === 'Skeletal Sniper')}" level="16" quality="0" count="1"/></Skill></SkillSet></Skills>
+<Items activeItemSet="1"><Item id="1">
+Rarity: RARE
+Test
+Rattling Sceptre
+Item Level: 80
+Sockets: S S
+Implicits: 0
+</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items><Config/></PathOfBuilding2>`;
+
 describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
   const engine = makeDamage();
   afterAll(() => engine.stop());
@@ -41,6 +53,22 @@ describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
     const main = first.groups.find((g) => g.group === first.main)!;
     expect(main.dps).toBeGreaterThan(0);
     expect(main.dps).toBeLessThan(20_000);
+  });
+
+  it('créatures : nom français, un seul niveau de chaque soutien, Esprit qui manquerait signalé', { timeout: 60_000 }, async () => {
+    const b = parseBuild(witch(), bd, lang), stage = b.stages[0]!, load = await engine.load('w', witch(), stage.sets!), parts: EnginePart[] = [];
+    const [skill] = game.damage('w', 'x', stage, load).skills;
+    expect(skill!.i).toBeDefined();
+    expect(skill!.name).not.toMatch(/Skeletal|Minion/);
+    await engine.solve(load.main, (p) => parts.push(p));
+    const list = game.boost(b, stage, bd, lang, parts), names = list.filter((s) => s.kind === 'support').map((s) => s.text.replace(/ I+$/, ''));
+    expect(new Set(names).size).toBe(names.length);
+    expect(list.some((s) => s.kind === 'passive')).toBe(true);
+    expect(list.find((s) => s.loses.some((l) => /d’Esprit pour tes compétences actives/.test(l)))?.kind).toBe('unique');
+  });
+
+  it('un build que Path of Building ne lit pas en entier ne donne aucun chiffre', { timeout: 60_000 }, async () => {
+    await expect(engine.load('x', witch('classId="1"'), {})).rejects.toThrow('ne lit pas ce build en entier');
   });
 
   it('un build illisible ou un arrêt donne une erreur claire, et la suite remarche', { timeout: 60_000 }, async () => {

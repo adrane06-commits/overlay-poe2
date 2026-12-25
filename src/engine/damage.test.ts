@@ -12,6 +12,8 @@ describe('solutions de dégâts en phrases', () => {
     const s = side(was, { ...was, Armour: 7330, Evasion: 40, FireResistOverCap: 0, Life: 1560, ReqStr: 140 });
     expect(s.loses).toEqual(['il te manquerait 20 de Force', 'Armure : 13 562 → 7 330', 'marge de résistance au feu : 14 → 0 %']);
     expect(s.wins).toEqual([]);
+    expect(side({ ManaCost: 100, SpiritUnreserved: 10 }, { ManaCost: 120, SpiritUnreserved: -20 }).loses).toEqual(['il te manquerait 20 d’Esprit pour tes compétences actives', 'coût en mana : 100 → 120']);
+    expect(side({ ManaCost: 139 }, { ManaCost: 107 }).wins).toEqual(['coût en mana : 139 → 107']);
   });
   it('un soutien à condition passe après les sûrs, un unique en dernier, chacun avec son avertissement', () => {
     const part = (part: EnginePart['part'], f: Partial<EnginePart['list'][0]>): EnginePart => ({ part, before: 100, was, list: [{ en: '', after: 150, now: was, ...f }] });

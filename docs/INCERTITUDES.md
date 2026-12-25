@@ -521,4 +521,5 @@ Calculés par le moteur de Path of Building PoE2 lui-même (data/moteur/pob, com
 - **DG4. Soutiens à condition** (Gloire, distance à parcourir, créature à sacrifier…) : Path of Building suppose la condition toujours remplie. Ils sont repérés par des mots de leur texte anglais et passent après les autres, avec un avertissement ; un soutien dont le texte n'emploie pas ces mots peut manquer.
 - **DG5. Uniques proposés** : valeurs moyennes, sans rune. Ceux dont les lignes sont tirées au hasard dans une longue liste (Loreweave…) ne sont pas proposés.
 - **DG6. Une solution à la fois** : passifs à 5 points au plus, un soutien, un unique ou une rune ; les combinaisons ne sont pas cherchées. Pour les passifs et les soutiens, un premier tri rapide garde les plus prometteurs : un effet qui ne sert qu'avec son voisin peut être manqué.
+- **DG8. Compétences que Path of Building ne calcule pas** (Totem d'onde de choc, par exemple) : elles n'apparaissent pas dans la liste. Si aucune n'est calculable, le panneau le dit. Un build qu'il ne lit pas en entier ne donne aucun chiffre.
 - **DG7. Jamais essayé sous un vrai Windows** : luajit.exe a seulement tourné sous Wine.

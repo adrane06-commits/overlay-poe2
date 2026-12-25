@@ -145,7 +145,7 @@ export function makeGame(data: GameData, tree: Tree) {
       if (stage.tree && stage.tree !== PATCH_NAME) warn.push(`Arbre de la version ${stage.tree} : des passifs ont pu changer depuis.`);
       return {
         key, name, stage: stage.title, main: main?.group ?? load.groups[0]?.group ?? 0, level: load.level, boss: BOSS[load.boss ?? 'None'] ?? 'un ennemi ordinaire', warn,
-        skills: load.groups.map((g) => { const i = all.findIndex((e) => e.kind === 'gem' && e.en === g.name); return { group: g.group, ...(i < 0 ? {} : { i }), name: i < 0 ? OWN_SKILLS[g.name] ?? g.name : plain(all[i]!.name), dps: nice(g.dps), detail: explain(g) }; }),
+        skills: load.groups.map((g) => { const at = (en?: string) => all.findIndex((e) => e.kind === 'gem' && e.en === en), i = at(g.name) >= 0 ? at(g.name) : at(g.gem); return { group: g.group, ...(i < 0 ? {} : { i }), name: i < 0 ? OWN_SKILLS[g.name] ?? g.name : plain(all[i]!.name), dps: nice(g.dps), detail: explain(g) }; }),
       };
     },
     /** ownedOf donne les fiches des passifs de cette classe ; les numéros de l'arbre passent par bd.passives. */
