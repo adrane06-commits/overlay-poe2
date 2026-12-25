@@ -51,7 +51,7 @@ describe('chiffres d’un objet copié en jeu', () => {
       if (e.kind !== 'unique' || e.varies || !e.stats) continue;
       const lines = e.lines.map((l) => l.replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (_m, k: string, t?: string) => t ?? k).replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$1').replace(/^\+-/, '-'));
       const en = readCopied(lines.map((l) => `{ Modificateur }\n${l}\n--------`).join('\n'), '', '', true, fr).mods.map((m) => m.en ?? '');
-      const opt = { weapon: slotOf(e.cls!) === 'Arme', base: e.def, arm: e.arm }, got = itemStats(en, opt);
+      const opt = { weapon: slotOf(e.cls!) === 'Arme', base: e.def, arm: e.arm, piece: e.piece }, got = itemStats(en, opt);
       for (const k of Object.keys(e.stats)) if (!got[k] || (/^(aps|crit|edps|cdps|pMin|armour|evasion|es)$/.test(k) && (got[k]![0] < e.stats[k]![0] - 0.011 || got[k]![0] > e.stats[k]![1] + 0.011))) bad.push(`${e.en} ${k} ${got[k]} / ${e.stats[k]}`);
     }
     expect(bad).toEqual([]);

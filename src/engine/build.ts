@@ -143,6 +143,9 @@ export function frLine(line: string, lang: Lang): string | null {
   if (bonded) { const rest = frLine(bonded[1]!, lang); return rest && `Bonded : ${rest}`; }
   const fr = lang.en?.[lineKey(line)] ?? lowerTexts(lang).get(lineKey(line).toLowerCase());
   if (!fr) {
+    // compétence donnée à un niveau que nos textes n'ont pas : même phrase que les autres, avec le nom français de la gemme
+    const skill = line.match(/^Grants Skill: Level (\S+) (.+)$/), name = skill && lang.gems?.[skill[2]!];
+    if (name) return `Octroie l'Aptitude: Niveau ${skill[1]} ${name}`;
     const rest = line.startsWith('-') ? frLine(line.slice(1), lang) : null; // « -(20-5)% to all Elemental Resistances »
     return rest && /^\d/.test(rest) ? `-${rest}` : null;
   }

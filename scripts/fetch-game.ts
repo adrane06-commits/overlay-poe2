@@ -4,7 +4,7 @@
 // et la liste des gemmes et passifs réellement en jeu (RePoE exporte aussi ce qui n'est pas sorti).
 import { readFile, writeFile } from 'node:fs/promises';
 import { plain, readRoles, skillThemes, weaponsIn, slotOf } from '../src/engine/synergy.ts';
-import { isArmour, isAttackWeapon, itemStats, type Defence, type WeaponBase } from '../src/engine/itemstats.ts';
+import { isArmour, isAttackWeapon, itemStats, type Defence, type Piece, type WeaponBase } from '../src/engine/itemstats.ts';
 import type { GameEntry } from '../src/engine/types.ts';
 
 const REPOE_COMMIT = 'a81cb43314612d1f577f0ad08f413cc8a6f92f64'; // repoe-fork/poe2, 24/12/2026 (« Export 1.0.1.2.2 »)
@@ -227,9 +227,13 @@ if (process.env.VOIR) console.log(wrong.join('\n'));
 const defence = (b: any) => ['armour', 'evasion', 'energy_shield', 'ward'].map((k) => b.properties[k]?.max ?? 0) as Defence;
 const defs = new Map<string, Map<string, Defence>>();
 for (const b of Object.values<any>(bases)) if (isArmour(b.item_class) && b.release_state === 'released') {
+  if (/^(TowerShield|Targe|CrestShield|Buckler)$/.test(b.item_class) && !b.properties.block) { console.log(`bouclier sans blocage dans RePoE, pas comparé : ${b.name}`); continue; }
   const d = defence(b);
   defs.set(b.name, (defs.get(b.name) ?? new Map<string, Defence>()).set(d.join(), d));
 }
+// Blocage et malus de vitesse de la base ; même prudence si deux bases en jeu partagent un nom.
+const pieceIn = (b: any): Piece | undefined => { const block = b.properties.block, slow = b.properties.movement_speed; return isArmour(b.item_class) && (block || slow) ? { ...(block ? { block } : {}), ...(slow ? { slow: slow / 100 } : {}) } : undefined; };
+const pieceOf = (name: string) => { const all = Object.values<any>(bases).filter((b) => b.name === name && isArmour(b.item_class) && b.release_state === 'released').map(pieceIn); return new Set(all.map((x) => JSON.stringify(x))).size === 1 ? all[0] : undefined; };
 const defOf = (name: string): Defence | undefined => { const d = defs.get(name); return d?.size === 1 ? [...d.values()][0] : undefined; };
 /** Armes : dégâts par sorte d'après Path of Building (RePoE met tout en physique, même la part de feu d'un « Molten Hammer »), durée d'attaque
  * de RePoE (Path of Building l'arrondit). Rien si deux bases en jeu du même nom diffèrent. */
@@ -295,11 +299,12 @@ for (const lua of await Promise.all(FILES.map((f) => pob(`src/Data/Uniques/${f}.
   const typeId = rest.map((l) => l.match(/^Base Type Id: (\S+)/)?.[1]).find((k) => k && bases[k]?.name === base); // tranche entre deux bases du même nom
   const keys = Object.keys(bases).filter((k) => bases[k].name === base), baseKey = typeId ?? keys.find((k) => bases[k].release_state === 'released') ?? keys[0], cls: string = baseKey ? bases[baseKey].item_class : info.cls;
   const def = isArmour(cls) ? (typeId ? defence(bases[typeId]) : defOf(base)) : undefined, arm = isAttackWeapon(cls) ? (typeId ? armById.get(typeId) : armOf(base)) : undefined;
-  const stats = itemStats(fixed, { weapon: slotOf(cls) === 'Arme', base: def, arm });
+  const piece = isArmour(cls) ? (typeId ? pieceIn(bases[typeId]) : pieceOf(base)) : undefined;
+  const stats = itemStats(fixed, { weapon: slotOf(cls) === 'Arme', base: def, arm, piece });
   if (!baseKey) console.log(`base inconnue : ${en} (${base})`);
   add({
     kind: 'unique', name: info.fr || en!, en: en!, sub: `Unique · ${baseKey ? basesFr[baseKey].name : base} · ${className(cls)}`, pairs, slot: slotOf(cls), cls,
-    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}), ...(isArmour(cls) ? (def ? { def } : { noDef: true as const }) : isAttackWeapon(cls) ? (arm ? { arm } : { noDef: true as const }) : {}),
+    ...(slotOf(cls) === 'Arme' ? { weapons: [cls] } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(fixed.length < body.length ? { varies: true as const } : {}), ...(isArmour(cls) ? (def ? { def, ...(piece ? { piece } : {}) } : { noDef: true as const }) : isAttackWeapon(cls) ? (arm ? { arm } : { noDef: true as const }) : {}),
   }, true);
 }
 console.log(`uniques : ${uniqueSeen.size}, ${found} lignes retrouvées dans les textes du jeu, ${lost} gardées en anglais ; sans texte : ${[...uniqueInfo.keys()].filter((n) => !uniqueSeen.has(n)).length}`);
@@ -353,7 +358,7 @@ for (const [k, b] of Object.entries<any>(bases)) {
   const p = b.properties, val: [string, any][] = [['Armure', p.armour?.max], ["Bouclier d'énergie", p.energy_shield?.max], ['Évasion', p.evasion?.max], ['Sauvegarde runique', p.ward?.max], ['Blocage', p.block && `${p.block} %`],
     ['Dégâts physiques', p.physical_damage_max && `${p.physical_damage_min}-${p.physical_damage_max}`], ['Coup critique', p.critical_strike_chance && `${p.critical_strike_chance / 100} %`], ['Attaques par seconde', p.attack_time && (1000 / p.attack_time).toFixed(2)]];
   const shown = val.filter(([, v]) => v).map(([n, v]) => `${n} : ${v}`).join(' · ');
-  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class, ...(isArmour(b.item_class) && defOf(b.name) ? { def: defOf(b.name) } : {}), ...(isAttackWeapon(b.item_class) && armOf(b.name) ? { arm: armOf(b.name) } : {}),
+  add({ kind: 'base', name: basesFr[k].name || b.name, en: b.name, sub: `${className(b.item_class)} · niveau ${b.drop_level}`, cls: b.item_class, ...(isArmour(b.item_class) && defOf(b.name) ? { def: defOf(b.name), ...(pieceOf(b.name) ? { piece: pieceOf(b.name) } : {}) } : {}), ...(isAttackWeapon(b.item_class) && armOf(b.name) ? { arm: armOf(b.name) } : {}),
     pairs: [...(shown ? [[`= ${shown}`, shown] as Pair] : []), ...b.implicits.filter((m: string) => mods[m]?.text).map((m: string): Pair => [mods[m].text, modsFr[m]?.text])] }, false);
 }
 const range = (t: string) => t.replace(/[+-]?\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#');

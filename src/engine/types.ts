@@ -105,6 +105,8 @@ export interface GameEntry {
   rest?: string[]; // objet du build importé : ses lignes qui n'entrent dans aucun chiffre
   /** Base d'armure, ou unique posé dessus : défenses de la base (itemstats.ts, Defence). Objet du build : sa qualité ; noDef : pièce d'armure dont la base est inconnue ou a plusieurs valeurs. */
   def?: [number, number, number, number]; quality?: number; noDef?: true;
+  /** Même base : blocage et malus de vitesse (itemstats.ts, Piece). */
+  piece?: { block?: number; slow?: number };
   /** Arme d'attaque : ce qu'elle frappe sans mods (itemstats.ts, WeaponBase). noDef vaut aussi pour elle. */
   arm?: { ms: number; crit: number; dmg: Partial<Record<'Physical' | 'Fire' | 'Cold' | 'Lightning' | 'Chaos', [number, number]>> };
 }

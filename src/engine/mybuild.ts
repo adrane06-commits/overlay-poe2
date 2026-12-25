@@ -36,8 +36,9 @@ export function ownedOf(ix: Index, build: Build, stage: Stage, bd: BuildData, la
     const lines = itemPhrases(item, lang).filter((l) => l.kind !== 'optional' && !/^Bonded:/.test(l.en)).map((l) => l.en.replace(/\n/g, ' '));
     const def = base?.def ?? (known && (!item.base || base) ? known.def : undefined); // deux bases du même nom : celle de l'unique
     const arm = base?.arm ?? (known && (!item.base || base) ? known.arm : undefined);
+    const piece = base?.piece ?? (known && (!item.base || base) ? known.piece : undefined);
     // sans les runes : elles se remettent sur le nouvel objet
-    const mods = itemPhrases(item, lang).filter((l) => l.kind === 'implicit' || l.kind === 'mod').map((l) => l.en), opt = { weapon: slotOf(cls) === 'Arme', base: def, arm };
+    const mods = itemPhrases(item, lang).filter((l) => l.kind === 'implicit' || l.kind === 'mod').map((l) => l.en), opt = { weapon: slotOf(cls) === 'Arme', base: def, arm, piece };
     const stats = itemStats(mods, opt), idle = uncounted(mods, opt), rest = mods.filter((_, i) => idle[i]).map((l) => frLine(l, lang) ?? l);
     const own = isArmour(cls) || isAttackWeapon(cls) ? (def || arm ? { quality: item.quality ?? 0 } : { noDef: true as const }) : {};
     const name = item.rarity === 'unique' ? known?.name ?? lang.uniques?.[item.name] ?? item.name : base && (item.name === item.base || !item.base) ? base.name : item.name;

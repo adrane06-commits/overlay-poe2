@@ -88,3 +88,24 @@ describe('chiffres comparables d’un objet', () => {
     expect(itemStats(['Alternating every 5 seconds:', '100% increased Armour', '100% increased Evasion Rating', '+5 to Strength'], { base: [22, 0, 0, 0] })).toEqual({ armour: [22, 22], strength: [5, 5] });
   });
 });
+
+describe('blocage, poids et autres lignes sans condition', () => {
+  const piece = { block: 26, slow: -3 };
+  it('bouclier : (base + ajouts) × (1 + %), coupé à l’entier ; le malus de vitesse reste à part', () => {
+    expect(itemStats(['19% increased Block chance'], { piece })).toEqual({ block: [30, 30], slow: [-3, -3] }); // 26 × 1,19 = 30,94
+    expect(itemStats(['+2% to Block chance', '10% increased Block chance', '10% increased Movement Speed'], { piece })).toEqual({ block: [30, 30], slow: [-3, -3], move: [10, 10] });
+    expect(itemStats(['10% increased Block chance'])).toEqual({ blockPct: [10, 10] }); // amulette : pas de bouclier à elle
+  });
+  it('régénération, seuil d’étourdissement, précision, niveaux d’Aptitudes', () => {
+    expect(itemStats(['8.5 Life Regeneration per second', '+100 to Stun Threshold', '+50 to Accuracy Rating', '+2 to Level of all Melee Skills', '+1 to Level of all Fire Spell Skills']))
+      .toEqual({ regen: [8.5, 8.5], stun: [100, 100], accuracy: [50, 50], 'all Melee Skills': [2, 2], 'all Fire Spell Skills': [1, 1] });
+    expect(itemStats(['8 Life Regeneration per second per Socket filled', '10% increased Block chance while Sprinting', '+1 to Level of all Corrupted Skill Gems'])).toEqual({});
+  });
+  it('sur une arme, le critique et l’élémentaire restent ceux de l’arme', () => {
+    expect(itemStats(['10% increased Critical Hit Chance', '20% increased Elemental Damage with Attacks'], { weapon: true })).toEqual({});
+  });
+  it('toutes les bases de bouclier de même nom et mêmes valeurs ont leur blocage', () => {
+    const b = loadGame('1.0.0').entries.find((e) => e.kind === 'base' && e.en === 'Vaal Tower Shield')!;
+    expect(b.piece).toEqual({ block: 26, slow: -3 });
+  });
+});

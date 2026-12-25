@@ -35,14 +35,14 @@ export function makeGame(data: GameData) {
     if ([from.en, to.en].includes("Kalandra's Touch")) return { diff: [], note: 'copie l’autre bague : pas de comparaison' };
     // même qualité des deux côtés : celle de l'objet porté (elle se remet sur le nouvel objet)
     const blind = (isArmour(to.cls) || isAttackWeapon(to.cls)) && !!(from.noDef || to.noDef), at = (e: GameEntry) => (isArmour(e.cls) || isAttackWeapon(e.cls) ? withQuality(e.stats ?? {}, from.quality ?? 0) : e.stats ?? {});
-    const base: string[] = [...DEFENCES, 'dps', 'pdps', 'edps', 'cdps', 'aps', 'crit'], a = at(from), b = at(to);
+    const base: string[] = [...DEFENCES, 'block', 'slow', 'dps', 'pdps', 'edps', 'cdps', 'aps', 'crit'], a = at(from), b = at(to);
     // une seule sorte de dégâts des deux côtés : le total suffit
     const kinds = ['pdps', 'edps', 'cdps'].filter((k) => a[k] || b[k]);
     const diff = compareStats(a, b).filter((d) => !(blind && base.includes(d.key)) && !(kinds.length === 1 && d.key === kinds[0])).map((d) => ({ text: showDiff(d.key, d.diff), sign: d.diff[0] >= 0 ? 1 as const : d.diff[1] <= 0 ? -1 as const : 0 as const }));
     const arms = isAttackWeapon(to.cls);
     // ce que le jeu n'inclut pas dans les dégâts affichés sur l'arme : le dire, sinon l'écart trompe
     const extra = arms ? [from, to].flatMap((e) => { const l = e.lines.map(plain).filter((t) => EXTRA.test(t)).slice(0, 5); return l.length ? [`Non compté sur ${plain(e.name)} : ${l.map((t) => `« ${t} »`).join(', ')}`] : []; }) : [];
-    const notes = [...(arms && from.cls !== to.cls ? ['ce n’est pas la même sorte d’arme'] : []), ...extra, ...(blind ? [isAttackWeapon(to.cls) ? 'valeurs de la base pas sûres : dégâts non comparés' : 'base non reconnue : Armure, Évasion et Bouclier d’énergie non comparés'] : []), ...(to.varies ? ['cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées'] : [])];
+    const notes = [...(arms && from.cls !== to.cls ? ['ce n’est pas la même sorte d’arme'] : []), ...extra, ...(blind ? [isAttackWeapon(to.cls) ? 'valeurs de la base pas sûres : dégâts non comparés' : 'base non reconnue : Armure, Évasion, Bouclier d’énergie, blocage et poids non comparés'] : []), ...(to.varies ? ['cet unique existe en plusieurs variantes : leurs lignes propres ne sont pas comptées'] : [])];
     return { diff, ...(notes.length ? { note: notes.join(' ; ') } : {}) };
   };
   return {
@@ -98,8 +98,8 @@ export function makeGame(data: GameData) {
       const base = all.find((e) => e.kind === 'base' && e.en === c.baseName), cls = base?.cls ?? '';
       if (build.source !== 'pob' || !cls || /Jewel|Flask/.test(cls)) return null;
       const known = c.unique ? all.find((e) => e.kind === 'unique' && (e.name === c.name || e.en === c.name)) : undefined;
-      const def = base?.def ?? known?.def, arm = base?.arm ?? known?.arm, slot = slotOf(cls);
-      const { stats, sure, rest } = copiedStats(c, { weapon: slot === 'Arme', base: def, arm });
+      const def = base?.def ?? known?.def, arm = base?.arm ?? known?.arm, piece = base?.piece ?? known?.piece, slot = slotOf(cls);
+      const { stats, sure, rest } = copiedStats(c, { weapon: slot === 'Arme', base: def, arm, piece });
       const me: GameEntry = { kind: 'base', name: c.name, en: known?.en ?? c.name, sub: '', cls, lines: c.mods.map((m) => m.fr), stats, ...((def || arm) && sure ? {} : { noDef: true as const }) };
       const o = ownedOf(ix, build, stage, bd, lang), own = o.ix.data.entries;
       const same = o.items.map((i) => own[i]!).filter((e) => (slot === 'Arme' ? e.cls === cls : e.slot === slot));

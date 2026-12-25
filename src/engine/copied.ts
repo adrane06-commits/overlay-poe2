@@ -1,5 +1,5 @@
 // Chiffres comparables d'un objet copié en jeu (client français) : chaque ligne est ramenée à son texte anglais, puis lue par itemstats.ts.
-import { itemStats, uncounted, withQuality, type Defence, type Stats, type WeaponBase } from './itemstats.ts';
+import { itemStats, uncounted, withQuality, type Defence, type Piece, type Stats, type WeaponBase } from './itemstats.ts';
 import type { Lang } from './parseItem.ts';
 
 /** baseName : nom anglais ; mods : lignes françaises sans leurs plages, et en anglais (null : texte inconnu, ou bonus pas permanent) ; shown : totaux affichés par le jeu. */
@@ -7,7 +7,7 @@ export interface Copied { name: string; baseName: string; unique: boolean; mods:
 
 const NUM = /\d+(?:\.\d+)?/g;
 /** Le jeu écrit « de Vitesse… » ou « de la Vitesse… », « de Rareté » ou « de la Rareté » selon l'objet : même texte pour nous. */
-const key = (l: string) => l.replace(/^[+-](?=[\d#])/, '').replace(NUM, '#').replace(/’/g, "'").replace(/(^|[ (])(?:de la |de l'|du |des |de |d')/gi, '$1~').toLowerCase();
+const key = (l: string) => l.replace(/^[+-](?=[\d#])| \+(?=[\d#])/g, (x) => (x[0] === ' ' ? ' ' : '')).replace(NUM, '#').replace(/’/g, "'").replace(/(^|[ (])(?:de la |de l'|du |des |de |d')/gi, '$1~').toLowerCase();
 const inverted = new WeakMap<Lang, Map<string, string>>();
 /** Texte français → anglais. Deux textes anglais pour un même texte français : celui qu'itemstats.ts sait lire. */
 function english(lang: Lang): Map<string, string> {
@@ -36,6 +36,7 @@ export function toEnglish(line: string, lang: Lang): string | null {
 
 const TOTALS: [RegExp, string][] = [
   [/^Armure\s*:/, 'armour'], [/^Score d['’]Évasion\s*:/, 'evasion'], [/^Bouclier d['’]énergie\s*:/i, 'es'],
+  [/^Chances de Blocage\s*:/i, 'block'],
   [/^Chances de Touche critique\s*:/, 'crit'], [/^Attaques par seconde\s*:/, 'aps'],
 ];
 export function readCopied(text: string, baseName: string, name: string, unique: boolean, lang: Lang): Copied {
@@ -64,12 +65,12 @@ export function readCopied(text: string, baseName: string, name: string, unique:
 }
 
 /** Ses chiffres sans les runes, les lignes (françaises) qu'ils ne comptent pas, et si nos totaux (runes et qualité comprises) sont bien ceux que le jeu affiche. */
-export function copiedStats(c: Copied, opt: { weapon: boolean; base?: Defence; arm?: WeaponBase }): { stats: Stats; sure: boolean; rest: string[] } {
+export function copiedStats(c: Copied, opt: { weapon: boolean; base?: Defence; arm?: WeaponBase; piece?: Piece }): { stats: Stats; sure: boolean; rest: string[] } {
   const en = c.mods.map((m) => m.en ?? ''), idle = uncounted(en, opt);
   const stats = itemStats(en, opt), full = withQuality(itemStats([...en, ...c.runes], opt), c.quality);
   const near = (a: number, b: number, by: number) => Math.abs(a - b) <= by + 1e-6;
   const sure = opt.arm
     ? near(full.aps![0], c.shown.aps ?? 0, 0) && near(full.crit![0], c.shown.crit ?? 0, 0) && near((full.pdps?.[0] ?? 0) / full.aps![0], c.shown.phys ?? 0, 1)
-    : !opt.base || (['armour', 'evasion', 'es'] as const).every((k) => near(full[k]?.[0] ?? 0, c.shown[k] ?? 0, 1));
+    : !opt.base || (['armour', 'evasion', 'es'] as const).every((k) => near(full[k]?.[0] ?? 0, c.shown[k] ?? 0, 1)) && (!opt.piece?.block || near(full.block![0], c.shown.block ?? 0, 0));
   return { stats, sure, rest: c.mods.filter((_, i) => idle[i]).map((m) => m.fr) };
 }
