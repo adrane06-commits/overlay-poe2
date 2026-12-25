@@ -1,7 +1,8 @@
 -- Dégâts du build importé, calculés par le vrai moteur de Path of Building (dossier voisin, licence MIT), sans fenêtre ni Internet.
 -- Lancé par src/main/damage.ts. Une demande JSON par ligne en entrée ; les réponses commencent par « @@ », tout le reste est ignoré.
 --   {"cmd":"load","id":1,"xml":"…","spec":1,"skills":1,"items":1}  → les compétences et leurs dégâts
---   {"cmd":"solve","id":2,"group":9}                               → les meilleures améliorations, par morceaux
+--   {"cmd":"solve","id":2,"group":9,"goal":"damage"}               → les meilleures améliorations, une par une, par morceaux ; goal "survive" : pour encaisser des coups plus gros
+--   {"cmd":"plan","id":3,"group":9}                                → une suite de changements, chacun mesuré avec les précédents en place, pour les dégâts et la survie
 arg = {}
 package.path = "../lua/?.lua;../lua/?/init.lua;" .. package.path
 local write, flush, lines = io.write, io.flush, io.lines()
@@ -24,12 +25,18 @@ os.execute, os.remove, os.rename, io.popen = nil, function() end, function() end
 dofile("HeadlessWrapper.lua")
 ConPrintf = function() end
 local KEYS = { "Life", "EnergyShield", "Armour", "Evasion", "Spirit", "SpiritUnreserved", "EffectiveBlockChance", "FireResist", "ColdResist", "LightningResist", "ChaosResist", "FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
-	"PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken", "ManaCost", "LifeCost", "ReqStr", "ReqDex", "ReqInt", "Str", "Dex", "Int" }
+	"PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken", "ManaCost", "LifeCost", "ReqStr", "ReqDex", "ReqInt", "Str", "Dex", "Int", "Mana", "LifeRegenRecovery" }
 local HIT = { "TotalDPS", "AverageDamage", "Speed", "CritChance", "CritMultiplier", "HitChance", "IgniteDPS", "BleedDPS", "PoisonDPS", "CullingDPS", "TotalDotDPS" }
 
 local function num(v) return type(v) == "number" and v == v and v < math.huge and v > -math.huge and v or 0 end
 local function dps(o) return num(o.CombinedDPS) + num(o.Minion and o.Minion.CombinedDPS) end
 local function pick(o, keys) local t = {} for _, k in ipairs(keys) do t[k] = num(o[k]) end return t end
+
+-- Encaisser : la moyenne (géométrique) du plus gros coup de chaque type qui ne tue pas, Vie, Mana et barrières pleins
+local TYPES = { "Physical", "Fire", "Cold", "Lightning", "Chaos" }
+local function survive(o) local n = 1 for _, t in ipairs(TYPES) do n = n * num(o[t .. "MaximumHitTaken"]) end return n ^ 0.2 end
+local GOAL = { damage = dps, survive = survive, plan = function(o) return (dps(o) * survive(o)) ^ 0.5 end }
+local function stats(o) local t = pick(o, KEYS) t.dps, t.survive = dps(o), survive(o) return t end
 
 -- Soutiens qui changent la façon de jouer ou demandent une condition, d'après leur texte : Path of Building la suppose toujours remplie
 local COND = { "requirement", "only be used", "cannot be used", "only takes effect", "consume", "over time", "Ancestral Boost", "maximum Rage", "how close", "depending on", "Empowered", "Runic Ward cost", "Infusion", "Remnant",
@@ -46,7 +53,8 @@ local function use(index)
 	runCallback("OnFrame")
 end
 
-local function load(q)
+local last
+local function open_build(q)
 	if type(q.xml) ~= "string" or not q.xml:find("<PathOfBuilding2", 1, true) then error("ce n'est pas un build de Path of Building PoE2", 0) end
 	-- Path of Building ouvrirait une fenêtre d'erreur et garderait un build à moitié lu (mauvaise classe, arbre vide) : aucun chiffre alors
 	local refused
@@ -58,6 +66,11 @@ local function load(q)
 	if q.skills and build.skillsTab.skillSets[q.skills] then build.skillsTab:SetActiveSkillSet(q.skills) end
 	if q.items and build.itemsTab.itemSets[q.items] then build.itemsTab:SetActiveItemSet(q.items) end
 	if q.config and build.configTab.configSets and build.configTab.configSets[q.config] then build.configTab:SetActiveConfigSet(q.config) end
+	last = q
+end
+
+local function load(q)
+	open_build(q)
 	local main, out = build.mainSocketGroup, {}
 	for i, g in ipairs(build.skillsTab.socketGroupList) do
 		local gem, effect = gemOf(g)
@@ -80,13 +93,52 @@ local function load(q)
 	return { groups = out, main = main, level = build.characterLevel, boss = boss and boss.val or nil }
 end
 
+--- Un passif qui donne une compétence (la barrière d'Égide magique…) : l'essai à blanc du moteur l'oublie. Il faut le prendre, mesurer, puis le rendre.
+local function grants(add) for n in pairs(add) do for _, l in ipairs(n.sd or {}) do if l:find("Grants Skill", 1, true) then return true end end end end
+local function taken(add, group)
+	local spec, ids, had = build.spec, {}, {}
+	for i in pairs(spec.allocNodes) do had[i] = true end
+	for n in pairs(add) do ids[#ids + 1] = n.id end
+	table.sort(ids)
+	for _, i in ipairs(ids) do if not spec.nodes[i].alloc then spec:AllocNode(spec.nodes[i]) end end
+	use(group)
+	local o = build.calcsTab.mainOutput
+	-- prendre un passif prend aussi le chemin qui y mène : tout ce qui n'était pas là avant est rendu
+	local extra = {}
+	for i in pairs(spec.allocNodes) do if not had[i] then extra[#extra + 1] = i end end
+	for _, i in ipairs(extra) do if spec.nodes[i].alloc then spec:DeallocNode(spec.nodes[i]) end end
+	use(group)
+	return o
+end
+
+--- Paires de passifs d'ascendance que les points restants permettent ; ascendGain (solve) : ce que chacun donne seul.
+function ascendancy_pairs(spec, asc)
+	local list, out = {}, {}
+	for _, n in pairs(spec.nodes) do
+		if n.ascendancyName and not n.alloc and n.path and n.type == "Notable" and not n.isMultipleChoice and not n.isMultipleChoiceOption and asc + (n.pathDist or 1000) <= 8 then list[#list + 1] = n end
+	end
+	table.sort(list, function(a, b) if a.pathDist ~= b.pathDist then return a.pathDist < b.pathDist end return a.id < b.id end) -- dans l'ordre où on les prend
+	for i, a in ipairs(list) do for j = i + 1, #list do
+		local b, add, ids = list[j], {}, {}
+		for _, n in ipairs({ a, b }) do for _, p in ipairs(n.path) do if not add[p] then add[p] = true ids[#ids + 1] = tostring(p.id) end end end
+		if asc + #ids <= 8 then out[#out + 1] = { a = a, b = b, add = add, ids = ids } end
+	end end
+	return out
+end
+
 --- Les solutions testées une par une : {gain, …}. « full » refait le calcul complet pour montrer ce qui change à côté.
-local function solve(id, q)
+--- pool : au lieu de répondre, y ranger tout ce qui a été trouvé (pour le plan).
+local function solve(id, q, pool)
 	use(q.group)
+	local goal = q.goal or "damage"
+	local score = GOAL[goal]
 	local calc, base = build.calcsTab:GetMiscCalculator()
-	local before, spec, items = dps(base), build.spec, build.itemsTab
-	local fast = function(over) return dps(calc(over, false, nil, true)) end
+	local before, spec, items = score(base), build.spec, build.itemsTab
+	-- les coups encaissés demandent le calcul complet ; les dégâts seuls s'en passent
+	local full = function(over) if over and over.addNodes and grants(over.addNodes) then local o = taken(over.addNodes, q.group) calc = build.calcsTab:GetMiscCalculator() return o end return calc(over, false) end
+	local fast = function(over) if over and over.addNodes and grants(over.addNodes) then return score(full(over)) end return score(calc(over, false, nil, goal == "damage")) end
 	local function report(part, found, keep)
+		if pool then for _, f in ipairs(found) do f.part = part pool[#pool + 1] = f end send(id, { step = part }) return end
 		table.sort(found, function(a, b) if a.rate ~= b.rate then return a.rate > b.rate end return a.key < b.key end)
 		local out, seen = {}, {}
 		for _, f in ipairs(found) do
@@ -94,13 +146,13 @@ local function solve(id, q)
 			if not seen[f.same or f.key] then
 				seen[f.same or f.key] = true
 				if f.on then f.on() end
-				local o = calc(f.over, false)
+				local o = full(f.over)
 				if f.off then f.off() end
-				f.send.after, f.send.now = dps(o), pick(o, KEYS)
+				f.send.after, f.send.now = score(o), stats(o)
 				out[#out + 1] = f.send
 			end
 		end
-		send(id, { part = part, before = before, was = pick(base, KEYS), list = out })
+		send(id, { part = part, goal = goal, before = before, was = stats(base), list = out })
 	end
 
 	-- 1. passifs : l'effet de chacun seul, puis le chemin entier des plus prometteurs
@@ -119,11 +171,20 @@ local function solve(id, q)
 		local n, add, ids = nodes[i].n, {}, {}
 		for _, p in ipairs(n.path) do add[p] = true ids[#ids + 1] = tostring(p.id) end
 		local gain = fast({ addNodes = add }) - before
-		if gain > before * 0.002 then found[#found + 1] = { key = n.id, same = n.dn, rate = gain / #ids, over = { addNodes = add }, send = { id = tostring(n.id), en = n.dn, path = ids, ascendancy = n.ascendancyName and true or nil } } end
+		if gain > before * 0.002 then found[#found + 1] = { key = n.id, same = n.dn, rate = gain / #ids, over = { addNodes = add }, node = n, send = { id = tostring(n.id), en = n.dn, path = ids, ascendancy = n.ascendancyName and true or nil } } end
 	end
+	for _, n in pairs(spec.nodes) do n.ascendGain = nil end
+	for _, f in ipairs(found) do f.node.ascendGain = f.rate * #f.send.path end
+	-- deux passifs d'ascendance qui ne valent que l'un avec l'autre (une barrière, et ce qui l'étend)
+	if not pool then for _, p in ipairs(ascendancy_pairs(spec, asc)) do
+		local gain = fast({ addNodes = p.add }) - before
+		if gain > before * 0.002 and gain > 1.1 * (math.max(0, p.a.ascendGain or 0) + math.max(0, p.b.ascendGain or 0)) then found[#found + 1] = { key = p.a.id + p.b.id / 1e6, rate = gain / #p.ids, over = { addNodes = p.add }, send = { id = tostring(p.a.id), en = p.a.dn, also = tostring(p.b.id), alsoEn = p.b.dn, path = p.ids, ascendancy = true } } end
+	end end
 	report("passive", found, 6)
 
-	-- 2. soutiens : l'apport de chacun posé en plus, puis l'échange exact des meilleurs avec chaque soutien en place
+	-- 2. soutiens (sans effet sur les coups que l'on encaisse)
+	if goal ~= "survive" then
+	-- soutiens : l'apport de chacun posé en plus, puis l'échange exact des meilleurs avec chaque soutien en place
 	local group = build.skillsTab.socketGroupList[q.group]
 	local gems, active = group.gemList, build.calcsTab.mainEnv.player.mainSkill
 	found = {}
@@ -153,14 +214,17 @@ local function solve(id, q)
 				gems[at] = new
 				local gain = fast() - before
 				gems[at] = old
-				if gain > before * 0.002 then found[#found + 1] = { key = d.name .. at, same = d.gemFamily or d.name, rate = gain, on = function() gems[at] = new end, off = function() gems[at] = old end, send = { en = d.name, old = old and old.gemData.name or nil, lineage = d.grantedEffect.isLineage and true or nil, cond = b.cond } } end
+				if gain > before * 0.002 then found[#found + 1] = { key = d.name .. at, same = d.gemFamily or d.name, rate = gain, on = function() gems[at] = new end, off = function() gems[at] = old end, d = d, at = at, gem = gem, send = { en = d.name, old = old and old.gemData.name or nil, lineage = d.grantedEffect.isLineage and true or nil, cond = b.cond } } end
 			end
 			::next::
 		end
 	end
 	report("support", found, 9)
+	end
 
-	-- 3. uniques, à valeurs moyennes, à la place de l'objet porté
+	-- 3. uniques (pas dans le plan : leur prix et leurs autres lignes décident)
+	if not pool then
+	-- à valeurs moyennes, à la place de l'objet porté
 	found = {}
 	-- ceux dont les lignes sont tirées dans une longue liste (Loreweave, Megalomaniac…) : aucun tirage n'est « le bon », pas proposés
 	local drawn = {}
@@ -178,6 +242,7 @@ local function solve(id, q)
 		end
 	end
 	report("unique", found, 5)
+	end
 
 	-- 4. runes : chacune à la place de chaque rune posée, ou dans une châsse vide
 	found = {}
@@ -205,7 +270,7 @@ local function solve(id, q)
 						if new.runes[i] ~= rune.name then goto continue end
 						local over = { repSlotName = name, repItem = new }
 						local gain = fast(over) - before
-						if gain > before * 0.002 then found[#found + 1] = { key = name .. rune.name .. old, same = name .. (rune.label or rune.name):gsub("[%d%.%-%(%)]+", "#"), rate = gain, over = over, send = { en = rune.name, old = old, slot = name, item = item.title or item.baseName, corrupted = closed and true or nil } } end
+						if gain > before * 0.002 then found[#found + 1] = { key = name .. rune.name .. old, same = name .. (rune.label or rune.name):gsub("[%d%.%-%(%)]+", "#"), rate = gain, over = over, slot = slot, i = i, rune = rune, send = { en = rune.name, old = old, slot = name, item = item.title or item.baseName, corrupted = closed and true or nil } } end
 						::continue::
 					end
 				end
@@ -221,12 +286,93 @@ function new_item(item)
 	return n
 end
 
+--- Le plan : à chaque pas, le changement qui rapporte le plus par point (une rune ou un soutien compte pour un), posé pour de bon, puis tout est remesuré.
+-- Un pas ne fait jamais perdre plus de 2 % de dégâts ou de survie, ni manquer d'Esprit ou d'attributs.
+local STEPS, POINTS = 10, 8
+local function plan(id, q)
+	local pool, spec, items = {}, build.spec, build.itemsTab
+	q.goal = "plan"
+	solve(id, q, pool)
+	local gems, spent, fixed, used = build.skillsTab.socketGroupList[q.group].gemList, 0, {}, {}
+	local function legal(was, o)
+		if dps(o) < dps(was) * 0.98 or survive(o) < survive(was) * 0.98 then return false end
+		for _, t in ipairs(TYPES) do if num(o[t .. "MaximumHitTaken"]) < num(was[t .. "MaximumHitTaken"]) * 0.9 then return false end end
+		if num(o.SpiritUnreserved) < 0 and num(o.SpiritUnreserved) < num(was.SpiritUnreserved) then return false end
+		for _, a in ipairs({ "Str", "Dex", "Int" }) do
+			local lack = num(o["Req" .. a]) - num(o[a])
+			if lack > 0 and lack > num(was["Req" .. a]) - num(was[a]) then return false end
+		end
+		return true
+	end
+	for step = 0, STEPS do
+		use(q.group)
+		local calc, base = build.calcsTab:GetMiscCalculator()
+		local asc, best = 0, nil
+		for _, n in pairs(spec.allocNodes) do if n.ascendancyName and n.type ~= "AscendClassStart" then asc = asc + 1 end end
+		if step == 0 then send(id, { plan = 0, now = stats(base) }) else
+			local sent = fixed.sent
+			sent.now, sent.plan = stats(base), step
+			send(id, sent)
+		end
+		if step == STEPS then break end
+		local function try(over, cost, sent, apply)
+			local o
+			if over and over.addNodes and grants(over.addNodes) then o = taken(over.addNodes, q.group) calc = build.calcsTab:GetMiscCalculator() else o = calc(over, false) end
+			local rate = math.log(math.max(GOAL.plan(o), 1e-9) / GOAL.plan(base)) / cost
+			if rate > 0.004 and (not best or rate > best.rate) and legal(base, o) then best = { rate = rate, sent = sent, apply = apply } end
+		end
+		local function nodes(add, ids, list, sent)
+			sent.kind, sent.path = "passive", ids
+			try({ addNodes = add }, #ids, sent, function()
+				for _, n in ipairs(list) do spec:AllocNode(spec.nodes[n.id]) end
+				if not sent.ascendancy then spent = spent + #ids end
+			end)
+		end
+		for _, f in ipairs(pool) do
+			if f.part == "passive" and f.node.type ~= "Keystone" and not f.node.alloc and f.node.path then -- une clé de voûte change la façon de jouer
+				local n, add, ids = f.node, {}, {}
+				for _, p in ipairs(n.path) do add[p] = true ids[#ids + 1] = tostring(p.id) end
+				if n.ascendancyName and asc + #ids <= 8 or not n.ascendancyName and spent + #ids <= POINTS then nodes(add, ids, { n }, { id = tostring(n.id), en = n.dn, ascendancy = n.ascendancyName and true or nil }) end
+			elseif f.part == "support" and not f.send.cond and not f.send.lineage then
+				local count, twice = 0, false
+				for i, g in ipairs(gems) do if g.gemData and g.gemData.grantedEffect.support then count = count + 1 if i ~= f.at and (g.gemData.gemFamily or g.gemData.name) == (f.d.gemFamily or f.d.name) or g.gemData == f.d then twice = true end end end
+				local at = f.send.old and f.at or #gems + 1
+				if not twice and not fixed["gem" .. at] and (f.send.old or count < 5) then
+					local old, new = gems[at], f.gem(f.d)
+					gems[at] = new
+					try(nil, 1, { kind = "support", en = f.d.name, old = old and old.gemData.name or nil }, function() gems[at] = new fixed["gem" .. at] = true end)
+					gems[at] = old
+				end
+			elseif f.part == "rune" and not fixed[f.send.slot .. f.i] and not (f.rune.limit and used[f.rune.name]) then
+				local item = items.items[f.slot.selItemId]
+				if f.from ~= item then
+					f.from, f.new = item, new_item(item)
+					f.new.runes[f.i] = f.rune.name
+					f.new:UpdateRunes()
+					f.new:BuildAndParseRaw()
+				end
+				try({ repSlotName = f.send.slot, repItem = f.new }, 1, { kind = "rune", en = f.rune.name, old = f.send.old, slot = f.send.slot, item = f.send.item }, function()
+					f.new.id = f.slot.selItemId
+					items.items[f.slot.selItemId] = f.new
+					fixed[f.send.slot .. f.i], used[f.rune.name] = true, true
+				end)
+			end
+		end
+		for _, p in ipairs(ascendancy_pairs(spec, asc)) do nodes(p.add, p.ids, { p.a, p.b }, { id = tostring(p.a.id), en = p.a.dn, also = tostring(p.b.id), alsoEn = p.b.dn, ascendancy = true }) end
+		if not best then break end
+		best.apply()
+		fixed.sent = best.sent
+	end
+	-- le build reprend son état d'origine : les autres questions portent sur lui
+	open_build(last)
+end
+
 main = __mainObject__.main
 send(0, { ready = true })
 for line in lines do
 	local q = json.decode(line)
 	if q then
-		local ok, r = pcall(function() if q.cmd == "load" then return load(q) end solve(q.id, q) return { done = true } end)
+		local ok, r = pcall(function() if q.cmd == "load" then return load(q) end (q.cmd == "plan" and plan or solve)(q.id, q) return { done = true } end)
 		send(q.id, ok and r or { error = tostring(r) })
 	end
 end

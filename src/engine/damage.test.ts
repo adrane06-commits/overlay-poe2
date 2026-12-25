@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ranked, side, solutions, type EnginePart } from './damage.ts';
+import { planned, ranked, side, solutions, total, type EnginePart, type EngineStep } from './damage.ts';
 import { loadGame } from './loadPatch.ts';
 import { makeAsk } from './question.ts';
 import { plain } from './synergy.ts';
@@ -27,6 +27,21 @@ describe('solutions de dégâts en phrases', () => {
     expect(list[0]!.change).toBe('100 → 120 dégâts par seconde (+20 %)');
     expect(list[1]!.test).toMatch(/toujours remplie.*lignée/);
     expect(list[1]!.lines.at(-1)).toMatch(/^Charge perpétuelle, enlevé : /);
+  });
+  it('encaisser plus : ce que l’on perd en dégâts, la barrière et le Mana supposés pleins', () => {
+    const hit = { ...was, dps: 1000, survive: 4000 }, part: EnginePart = { part: 'passive', goal: 'survive', before: 4000, was: hit, list: [{ en: 'Obsessive Rituals', id: 'a', also: 'b', alsoEn: 'Ceremonial Ablution', path: ['1', '2', '3', '4'], ascendancy: true, after: 9000, now: { ...hit, dps: 900, Armour: 7000 } }] };
+    const [s] = solutions(part, all, () => undefined, plain);
+    expect([s!.text, s!.cost, s!.change]).toEqual(['Prends « Rituels obsessionnels » et « Ablution cérémonielle »', '4 points d’ascendance', '4 000 → 9 000 de coup encaissé (+125 %)']);
+    expect(s!.loses).toEqual(['Armure : 13 562 → 7 000', 'Dégâts par seconde : 1 000 → 900']);
+    expect(s!.test).toMatch(/barrière pleine/);
+    const rune: EnginePart = { part: 'rune', goal: 'survive', before: 4000, was: hit, list: [{ en: "The Greatwolf's Rune of Willpower", old: 'None', slot: 'Body Armour', after: 4600, now: hit }] };
+    expect(solutions(rune, all, () => undefined, plain)[0]!.test).toMatch(/Mana plein/);
+  });
+  it('plan : chaque pas comparé au précédent, puis le total', () => {
+    const steps: EngineStep[] = [{ plan: 0, now: { dps: 100, survive: 4000 } }, { plan: 1, kind: 'support', en: 'Fire Penetration II', now: { dps: 150, survive: 4000 } }, { plan: 2, kind: 'passive', en: 'In Your Face', id: 'x', path: ['1', '2'], now: { dps: 180, survive: 4400 } }];
+    expect(planned(steps, all, () => undefined, plain).map((s) => [s.text, s.cost, s.change])).toEqual([
+      ['Mets Pénétration du feu II', 'dans une place libre', 'dégâts 100 → 150'], ['Prends « Dans ta tronche »', '2 points de passif', 'dégâts 150 → 180 ; coup encaissé 4 000 → 4 400']]);
+    expect(total(steps)).toBe('En tout : dégâts 100 → 180 ; coup encaissé 4 000 → 4 400 ; 2 points de passif');
   });
   it('comprend les questions sur les dégâts, sans les confondre avec ceux que l’on prend', () => {
     const ask = makeAsk(all), about = (q: string) => ask(q)?.about;

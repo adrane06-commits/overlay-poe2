@@ -37,10 +37,10 @@ describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
     // le code vient d'une version plus ancienne : le panneau le dit
     expect(game.damage('a', 'x', stage, load).warn[0]).toMatch(/autre version de Path of Building/);
     const parts: EnginePart[] = [];
-    await engine.solve(load.main, (p) => parts.push(p));
+    await engine.solve(load.main, 'damage', (p) => parts.push(p));
     expect(parts.map((p) => p.part)).toEqual(['passive', 'support', 'unique', 'rune']);
     for (const p of parts) { expect(p.before).toBeCloseTo(quake.dps, 3); expect(p.list.length).toBeGreaterThan(0); for (const f of p.list) expect(f.after).toBeGreaterThan(p.before); }
-    const list = game.boost(b, stage, bd, lang, parts);
+    const list = game.boost(b, stage, bd, lang, parts).list;
     expect(list.length).toBe(parts.reduce((n, p) => n + p.list.length, 0));
     expect(list.filter((s) => s.i === undefined).map((s) => s.text)).toEqual([]); // tout a sa fiche en français
     expect(list.every((s) => /^\d.* → \d.* dégâts par seconde \(\+/.test(s.change))).toBe(true);
@@ -60,8 +60,8 @@ describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
     const [skill] = game.damage('w', 'x', stage, load).skills;
     expect(skill!.i).toBeDefined();
     expect(skill!.name).not.toMatch(/Skeletal|Minion/);
-    await engine.solve(load.main, (p) => parts.push(p));
-    const list = game.boost(b, stage, bd, lang, parts), names = list.filter((s) => s.kind === 'support').map((s) => s.text.replace(/ I+$/, ''));
+    await engine.solve(load.main, 'damage', (p) => parts.push(p));
+    const list = game.boost(b, stage, bd, lang, parts).list, names = list.filter((s) => s.kind === 'support').map((s) => s.text.replace(/ I+$/, ''));
     expect(new Set(names).size).toBe(names.length);
     expect(list.some((s) => s.kind === 'passive')).toBe(true);
     expect(list.find((s) => s.loses.some((l) => /d’Esprit pour tes compétences actives/.test(l)))?.kind).toBe('unique');
@@ -70,7 +70,7 @@ describe.skipIf(!ready)('dégâts par le moteur de Path of Building', () => {
   it('un soutien qui empêche de geler ou qui prend de la Vie est signalé', { timeout: 60_000 }, async () => {
     const xml = witch().replace(/nameSpec="Skeletal Sniper" gemId="[^"]*"/, `nameSpec="Ice Nova" gemId="${Object.keys(bd.gems).find((k) => bd.gems[k]!.en === 'Ice Nova')}"`);
     const load = await engine.load('n', xml, {}), parts: EnginePart[] = [];
-    await engine.solve(load.main, (p) => parts.push(p));
+    await engine.solve(load.main, 'damage', (p) => parts.push(p));
     const l = parts.find((p) => p.part === 'support')!.list;
     for (const en of ['Elemental Focus', 'Extraction']) expect(l.find((s) => s.en === en)?.cond, en).toBe(true);
   });

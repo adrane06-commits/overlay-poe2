@@ -4,10 +4,10 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
-import type { EngineLoad, EnginePart } from '../engine/damage.ts';
+import type { EngineLoad, EnginePart, EngineStep } from '../engine/damage.ts';
 
 export interface Sets { spec: number; skills?: number; items?: number; config?: number }
-type Reply = { id: number; ready?: true; error?: string; done?: true } & Partial<EngineLoad> & Partial<EnginePart>;
+type Reply = { id: number; ready?: true; error?: string; done?: true } & Partial<EngineLoad> & Partial<EnginePart> & Partial<Pick<EngineStep, 'plan'>>;
 interface Job { id: number; ask: object; on: (r: Reply) => void; end: (e?: Error) => void }
 
 /** Le dossier du moteur ; dans l'installateur il est à côté de l'archive de l'appli (asarUnpack). */
@@ -80,7 +80,9 @@ export function makeDamage({ idle = 5 * 60_000, silent = 60_000, exe = luajit() 
       return got;
     },
     /** Les améliorations testées une par une ; on : à chaque sorte finie (passifs, soutiens, uniques, runes). */
-    solve: (group: number, on: (p: EnginePart) => void) => send({ cmd: 'solve', group }, (r) => { if (r.part) on(r as EnginePart); }),
+    solve: (group: number, goal: 'damage' | 'survive', on: (p: EnginePart) => void) => send({ cmd: 'solve', goal, group }, (r) => { if (r.part) on(r as EnginePart); }),
+    /** Une suite de changements, chacun mesuré avec les précédents en place ; le premier pas (0) est le build tel qu'il est. */
+    plan: (group: number, on: (s: EngineStep) => void) => send({ cmd: 'plan', group }, (r) => { if (r.plan !== undefined) on(r as unknown as EngineStep); }),
     /** Le joueur est passé à autre chose : un calcul en cours ne sert plus. */
     cancel() { if (running || jobs.length) stop(); },
     stop: () => stop(),

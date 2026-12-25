@@ -85,7 +85,7 @@ async function fromUnique() {
   <p v-else-if="heard" class="small">J'ai compris : <strong>{{ heard.said }}</strong> <button class="small" @click="forget(); next(true)">Effacer</button></p>
   <div v-if="onBuild" class="ask">
     <button :class="{ on: about === 'survival' }" @click="about = 'survival'">Ce qui cloche</button>
-    <button :class="{ on: about === 'damage' }" @click="about = 'damage'">Mes dégâts</button>
+    <button :class="{ on: about === 'damage' }" @click="about = 'damage'">Dégâts et survie</button>
     <button :class="{ on: about === 'idea' }" @click="about = 'idea'">Synergies</button>
     <button v-if="about === 'survival'" @click="card?.next()">Autre problème</button>
   </div>

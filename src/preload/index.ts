@@ -28,7 +28,7 @@ contextBridge.exposeInMainWorld('overlay', {
   gameBuild: (opt: unknown) => ipcRenderer.invoke('game-build', opt),
   gameSurvival: (opt: unknown) => ipcRenderer.invoke('game-survival', opt),
   gameDamage: () => ipcRenderer.invoke('game-damage'),
-  gameBoost: (group: number) => ipcRenderer.invoke('game-boost', group),
+  gameBoost: (group: number, goal: string) => ipcRenderer.invoke('game-boost', group, goal),
   onBoost: (cb: (b: unknown) => void) => { const on = (_e: unknown, b: unknown) => cb(b); ipcRenderer.on('boost', on); return () => { ipcRenderer.off('boost', on); }; },
   gameAsk: (q: string) => ipcRenderer.invoke('game-ask', q),
   gameVersus: (copied: unknown) => ipcRenderer.invoke('game-versus', copied),

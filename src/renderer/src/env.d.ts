@@ -52,7 +52,7 @@ interface Window {
     gameEntry(i: number): Promise<import('../../main/game.ts').Card | null>;
     gameSurvival(opt: { topic?: import('../../engine/survival.ts').Topic; start?: number }): Promise<import('../../main/game.ts').SurvivalView | null>;
     gameDamage(): Promise<import('../../main/game.ts').DamageView | { error: string } | null>;
-    gameBoost(group: number): Promise<import('../../main/game.ts').BoostView | { error: string } | null>;
+    gameBoost(group: number, goal: import('../../engine/damage.ts').Goal): Promise<import('../../main/game.ts').BoostView | { error: string } | null>;
     /** Les solutions déjà trouvées, pendant le calcul. Rend de quoi arrêter d'écouter. */
     onBoost(cb: (b: import('../../main/game.ts').BoostView) => void): () => void;
     gameAsk(q: string): Promise<import('../../engine/question.ts').Asked | null>;

@@ -7,7 +7,7 @@ import type { Build, Stage } from '../engine/build.ts';
 import type { Lang } from '../engine/parseItem.ts';
 import { slotOf } from '../engine/synergy.ts';
 import { CLASSES, makeAsk, type Asked } from '../engine/question.ts';
-import { explain, nice, ranked, solutions, type DamageSolution, type EngineLoad, type EnginePart } from '../engine/damage.ts';
+import { explain, hits, nice, planned, ranked, solutions, total, type DamageSolution, type EngineLoad, type EnginePart, type EngineStep, type Goal } from '../engine/damage.ts';
 import { survival, type Topic } from '../engine/survival.ts';
 import type { BuildData, GameData, GameEntry, Tree } from '../engine/types.ts';
 
@@ -32,7 +32,8 @@ export interface SurvivalView { name: string; stage: string; /** null : ce build
 /** Dégâts du build suivi, compétence par compétence. i : fiche de la compétence ; warn : pourquoi le chiffre peut étonner. */
 export interface DamageView { key: string; name: string; stage: string; skills: { group: number; i?: number; name: string; dps: string; detail: string }[]; main: number; level: number; boss: string; warn: string[] }
 /** left : sortes de solutions encore en calcul (0 : fini). */
-export interface BoostView { key: string; group: number; list: DamageSolution[]; left: number }
+/** head : les coups encaissés aujourd'hui, ou le plan du début à la fin. */
+export interface BoostView { key: string; group: number; goal: Goal; head: string; list: DamageSolution[]; left: number }
 export interface IdeaOpt { start?: number; theme?: string; cls?: string; ascendancy?: string; seed: number }
 export interface BuildAsk { skill?: number; theme?: string; seed: number }
 
@@ -149,9 +150,10 @@ export function makeGame(data: GameData, tree: Tree) {
       };
     },
     /** ownedOf donne les fiches des passifs de cette classe ; les numéros de l'arbre passent par bd.passives. */
-    boost(build: Build, stage: Stage, bd: BuildData, lang: Lang, parts: EnginePart[]): DamageSolution[] {
-      const o = ownedOf(ix, build, stage, bd, lang);
-      return ranked(parts.flatMap((p) => solutions(p, all, (id) => o.at.get(bd.passives[id] ?? ''), plain)));
+    boost(build: Build, stage: Stage, bd: BuildData, lang: Lang, parts: EnginePart[], steps?: EngineStep[]): Pick<BoostView, 'head' | 'list'> {
+      const o = ownedOf(ix, build, stage, bd, lang), find = (id: string) => o.at.get(bd.passives[id] ?? '');
+      if (steps) return { head: total(steps), list: planned(steps, all, find, plain) };
+      return { head: parts[0]?.goal === 'survive' ? hits(parts[0].was) : '', list: ranked(parts.flatMap((p) => solutions(p, all, find, plain))) };
     },
     buildIdea(name: string, build: Build, stage: Stage, bd: BuildData, lang: Lang, opt: BuildAsk): BuildIdea | null {
       const o = ownedOf(ix, build, stage, bd, lang), own = o.ix.data.entries;

@@ -511,7 +511,7 @@ Source des formules : Path of Building PoE2 (`src/Modules/CalcDefence.lua`, `Cal
 - **S6. Pas calculé** dans « Ce qui cloche » : Vie et Armure en plus, blocage, uniques proposés (leur effet est cité, sans « après »), Vie rendue par le Drain.
 - **S7. Barre de questions** : reconnaît des mots, ne raisonne pas. Une phrase inhabituelle peut être mal rangée ; la ligne « J'ai compris » montre toujours ce qui a été retenu.
 
-## Dégâts du build (onglet Théorie, « Mes dégâts », 25/12/2026)
+## Dégâts du build (onglet Théorie, « Dégâts et survie », 25/12/2026)
 
 Calculés par le moteur de Path of Building PoE2 lui-même (data/moteur/pob, commit cce19dd du 24/12/2026, aucun fichier modifié), pas par une formule à nous. Contrôle : un build exporté avec la version actuelle retombe sur ses chiffres à la décimale ; luajit.exe (Wine) et la version Linux donnent 747 valeurs identiques sur 747.
 
@@ -523,4 +523,7 @@ Calculés par le moteur de Path of Building PoE2 lui-même (data/moteur/pob, com
 - **DG6. Une solution à la fois** : passifs à 5 points au plus, un soutien, un unique ou une rune ; les combinaisons ne sont pas cherchées. Pour les passifs et les soutiens, un premier tri rapide garde les plus prometteurs : un effet qui ne sert qu'avec son voisin peut être manqué.
 - **DG8. Compétences que Path of Building ne calcule pas** (Totem d'onde de choc, par exemple) : elles n'apparaissent pas dans la liste. Si aucune n'est calculable, le panneau le dit. Un build qu'il ne lit pas en entier ne donne aucun chiffre.
 - **DG9. Une seule cible, une seule compétence** : le chiffre ne dit rien du nettoyage d'un groupe (Ricochet, Volt et Zone d'effet y servent, et l'outil propose parfois de les enlever). Pour une armée de créatures, chaque sorte est comptée à part, jamais ensemble. Écrit dans le panneau.
+- **DG10. « Coup encaissé »** : moyenne géométrique du plus gros coup de chaque type (physique, feu, froid, foudre, chaos) que Path of Building dit supportable, Vie, Mana et barrières pleins. Rien sur les petits coups répétés, les dégâts sur la durée, le blocage ni la régénération. Peser les cinq types à égalité est notre choix, pas une règle du jeu.
+- **DG11. Plan complet** : à chaque pas, le changement qui rapporte le plus (dégâts × coup encaissé) par point, une rune ou un soutien comptant pour un point ; ce n'est donc pas forcément la meilleure combinaison possible. Au plus 10 pas et 8 points de passif, 2 % de perte tolérés sur chaque chiffre ; ni unique, ni clé de voûte, ni soutien à condition ou de lignée ; prix non regardés. Les autres compétences du build ne sont pas mesurées.
+- **DG12. Passifs qui donnent une compétence** : l'essai à blanc de Path of Building les oublie (barrière d'Égide magique) ; ils sont donc pris, mesurés, puis rendus. Vérifié : même chiffre qu'un build écrit avec ces passifs.
 - **DG7. Jamais essayé sous un vrai Windows** : luajit.exe a seulement tourné sous Wine.
